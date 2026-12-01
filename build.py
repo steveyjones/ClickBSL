@@ -2,7 +2,7 @@
 Run: python3 build.py   then commit and push. GHL pages load the built files live from GitHub."""
 import json, pathlib
 ROOT = pathlib.Path(__file__).parent
-REPO = 'steveyjones/clickbsl-pages'
+REPO = 'steveyjones/ClickBSL'
 shell = (ROOT / 'src/shell.html').read_text()
 PAGES = [
     ('ops', 'ClickBSL Bookings', ['ops', 'admin', 'finance'], 'bookings'),
