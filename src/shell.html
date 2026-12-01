@@ -109,6 +109,23 @@ async function q(p) { const { data, error } = await p; if (error) throw error; r
 function flash(text, err) { S.ui.flash = { text, err }; draw(); setTimeout(() => { if (S.ui.flash && S.ui.flash.text === text) { S.ui.flash = null; draw(); } }, 4000); }
 const flashHtml = () => S.ui.flash ? `<div class="msg ${S.ui.flash.err ? 'err' : ''}">${esc(S.ui.flash.text)}</div>` : '';
 
+// ---------- staff "view as" (interpreter + client portals) ----------
+const isStaff = () => (S.me?.roles || []).some(r => ['admin', 'ops', 'finance'].includes(r));
+async function subjectFor(roles) {
+  if (S.me.roles.some(r => roles.includes(r))) return { subject: S.me, viewAs: false, people: [] };
+  const people = await q(sb.from('people').select('*').overlaps('roles', roles).order('first_name'));
+  const subject = people.find(p => p.id === S.ui.as) || people[0] || null;
+  return { subject, viewAs: true, people };
+}
+const fullName = p => [p.first_name, p.last_name].filter(Boolean).join(' ') || p.email || 'Unnamed';
+function viewAsBar(V, what) {
+  if (!V.viewAs) return '';
+  return `<div class="msg" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;background:#fde0ef"><b>Staff view</b> Viewing as
+    <select data-change="view-as">${V.people.map(p => `<option value="${p.id}" ${V.subject && p.id === V.subject.id ? 'selected' : ''}>${esc(fullName(p))}</option>`).join('')}</select>
+    <span class="small">Read-only: this is exactly what this ${what} sees.</span></div>`;
+}
+const READONLY = () => S.data?.V?.viewAs;
+
 // ---------- shell ----------
 function frame(body) {
   return `<div class="top"><img src="${LOGO}" alt="ClickBSL"><div class="pt">${esc(TITLE)}</div><div class="sp"></div>`
@@ -179,8 +196,12 @@ root.addEventListener('click', async e => {
     if (act === 'restart') { S.ui.login = { step: 'email' }; return draw(); }
     if (act === 'signout') { await sb.auth.signOut(); S.user = S.me = S.data = null; S.ui = {}; return draw(); }
     if (act === 'refresh') { return load(); }
+    if (READONLY() && !['sel', 'pick', 'period', 'cancel', 'keep'].includes(act)) return flash('Staff view is read-only. Sign in as the person to make changes.', true);
     await ACT(act, t, e);
   } catch (err) { flash(err.message || String(err), true); }
+});
+root.addEventListener('change', e => {
+  if (e.target.dataset.change === 'view-as') { S.ui.as = e.target.value; S.data = null; draw(); load(); }
 });
 root.addEventListener('keydown', e => {
   if (e.key !== 'Enter') return;

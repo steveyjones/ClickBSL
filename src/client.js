@@ -1,14 +1,17 @@
 // ===== Client portal =====
 async function LOAD() {
-  const me = S.me.id;
+  const V = await subjectFor(['client', 'booker']);
+  if (!V.subject) return { V, subj: null, bookings: [], funding: [] };
+  const me = V.subject.id;
   const [bookings, funding] = await Promise.all([
     q(sb.from('bookings').select('*').or(`client_id.eq.${me},booker_id.eq.${me}`).order('starts_at', { ascending: false })),
     q(sb.from('funding_accounts').select('*').eq('holder_id', me).order('end_date', { ascending: false })),
   ]);
-  return { bookings, funding };
+  return { V, subj: V.subject, bookings, funding };
 }
 
 function VIEW(D) {
+  if (!D.subj) return viewAsBar(D.V, 'client') + '<div class="card"><div class="empty">No clients on file yet.</div></div>';
   const now = new Date();
   const up = D.bookings.filter(b => b.status !== 'cancelled' && (!endOf(b) || endOf(b) >= now)).reverse();
   const past = D.bookings.filter(b => !up.includes(b)).slice(0, 25);
@@ -26,7 +29,7 @@ function VIEW(D) {
     ${C === b.id ? `<tr><td colspan="5"><div class="msg">${startOf(b) && startOf(b) - now < 48 * 36e5 ? '<b>This booking is within 48 hours, so a late-cancellation charge may apply.</b><br>' : ''}
       <div class="row"><input id="cx-reason" placeholder="Reason (optional)" style="flex:1;min-width:200px"><button class="sm mag" data-act="confirm-cancel" data-id="${b.id}">Yes, cancel booking</button><button class="sm sec" data-act="keep">Keep it</button></div></div></td></tr>` : ''}`;
 
-  return `<div class="row" style="justify-content:space-between"><div><h1>Hi ${esc(S.me.first_name || '')}</h1><div class="muted">Your ClickBSL bookings and funding</div></div>
+  return viewAsBar(D.V, 'client') + `<div class="row" style="justify-content:space-between"><div><h1>Hi ${esc(D.subj.first_name || '')}</h1><div class="muted">Your ClickBSL bookings and funding</div></div>
     ${BOOK_URL ? `<a class="btn" href="${esc(BOOK_URL)}" style="background:#E6007E">Book support</a>` : ''}</div>
   <div class="tiles">
     ${tile('Upcoming bookings', up.length, up[0] ? 'next: ' + fdate(up[0].start_date) : '')}

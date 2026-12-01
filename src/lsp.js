@@ -1,18 +1,20 @@
 // ===== Interpreter / CSW portal (LSP) =====
 async function LOAD() {
-  const me = S.me.id;
+  const V = await subjectFor(['interpreter']);
+  if (!V.subject) return { V, offers: [], jobs: [], avail: [], subj: null };
+  const me = V.subject.id;
   const [offers, jobs, avail, meRow] = await Promise.all([
     q(sb.from('booking_offers').select('*, booking:bookings(*)').eq('interpreter_id', me).eq('status', 'sent')),
     q(sb.from('bookings').select('*').or(`interpreter_id.eq.${me},coworker_id.eq.${me}`).neq('status', 'cancelled').order('starts_at')),
     q(sb.from('availability').select('*').eq('interpreter_id', me).gte('ends_at', new Date().toISOString()).order('starts_at')),
     q(sb.from('people').select('*').eq('id', me).single()),
   ]);
-  S.me = meRow;
-  return { offers: offers.filter(o => o.booking), jobs, avail };
+  return { V, subj: meRow, offers: offers.filter(o => o.booking), jobs, avail };
 }
 
 function VIEW(D) {
-  const me = S.me, now = new Date(), t0 = today();
+  if (!D.subj) return viewAsBar(D.V, 'interpreter') + '<div class="card"><div class="empty">No interpreters on file yet.</div></div>';
+  const me = D.subj, now = new Date(), t0 = today();
   const upcoming = D.jobs.filter(b => endOf(b) && endOf(b) >= now);
   const week = upcoming.filter(b => startOf(b) < addDays(t0, 8));
   const mStart = new Date(t0.getFullYear(), t0.getMonth(), 1), mEnd = new Date(t0.getFullYear(), t0.getMonth() + 1, 1);
@@ -21,7 +23,7 @@ function VIEW(D) {
   const docs = [['NRCPD registration', me.nrcpd_expiry], ['DBS check', me.dbs_expiry], ['Insurance', me.insurance_expiry]];
   const docBad = docs.filter(([, d]) => docRag(d)[0] !== 'g').length;
 
-  return `<div class="row" style="justify-content:space-between"><div><h1>Hi ${esc(me.first_name || '')}</h1><div class="muted">${now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</div></div>
+  return viewAsBar(D.V, 'interpreter') + `<div class="row" style="justify-content:space-between"><div><h1>Hi ${esc(me.first_name || '')}</h1><div class="muted">${now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</div></div>
     <div class="toggle">On-demand: ${me.on_demand_online ? 'Online' : 'Offline'} <button class="sw ${me.on_demand_online ? 'on' : ''}" data-act="online" aria-label="Toggle on-demand availability"></button></div></div>
   <div class="tiles">
     ${tile('Job offers', D.offers.length, 'waiting for your answer', D.offers.length ? 'a' : '')}
@@ -53,7 +55,7 @@ function VIEW(D) {
 }
 
 async function ACT(act, t) {
-  if (act === 'online') { await q(sb.from('people').update({ on_demand_online: !S.me.on_demand_online }).eq('id', S.me.id)); return load(); }
+  if (act === 'online') { await q(sb.from('people').update({ on_demand_online: !S.data.subj.on_demand_online }).eq('id', S.data.subj.id)); return load(); }
   if (act === 'offer') {
     const yes = t.dataset.yes === '1';
     const { data, error } = await sb.rpc('respond_offer', { p_offer: t.dataset.id, p_accept: yes });
@@ -70,7 +72,7 @@ async function ACT(act, t) {
     const f = root.querySelector('#av-from').value, to = root.querySelector('#av-to').value || f;
     if (!f) return flash('Pick a start date.', true);
     if (to < f) return flash('End date is before start date.', true);
-    await q(sb.from('availability').insert({ interpreter_id: S.me.id, kind: 'unavailable', starts_at: new Date(f + 'T00:00:00').toISOString(), ends_at: addDays(new Date(to + 'T00:00:00'), 1).toISOString(), note: root.querySelector('#av-note').value || null }));
+    await q(sb.from('availability').insert({ interpreter_id: S.data.subj.id, kind: 'unavailable', starts_at: new Date(f + 'T00:00:00').toISOString(), ends_at: addDays(new Date(to + 'T00:00:00'), 1).toISOString(), note: root.querySelector('#av-note').value || null }));
     return load();
   }
   if (act === 'del-off') { await q(sb.from('availability').delete().eq('id', t.dataset.id)); return load(); }

@@ -18,6 +18,10 @@ body{overflow-x:hidden}
 #cbx .stat{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.2);border-radius:99px;padding:8px 16px;font-size:14px;font-weight:600}
 #cbx .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px;margin-top:-80px}
 #cbx .card{background:#fff;border-radius:22px;padding:30px 30px 26px;border:1px solid #e2e8f2;box-shadow:0 18px 40px -20px rgba(4,25,63,.35);display:flex;flex-direction:column;position:relative;overflow:hidden}
+#cbx .card.wide{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:10px 40px;align-items:start}
+#cbx .card.wide ul{grid-template-columns:1fr 1fr;margin:0}
+#cbx .card.wide .go{grid-column:1}
+@media (max-width:980px){#cbx .card.wide{grid-template-columns:1fr}#cbx .card.wide ul{grid-template-columns:1fr}}
 #cbx .card::before{content:"";position:absolute;inset:0 0 auto 0;height:6px;background:var(--c)}
 #cbx .tag{display:inline-flex;align-items:center;gap:8px;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--c)}
 #cbx .ic{width:46px;height:46px;border-radius:14px;background:var(--bg);display:grid;place-items:center;margin-bottom:14px}
@@ -52,8 +56,9 @@ body{overflow-x:hidden}
   <header class="hero"><div class="in">
     <div class="brand"><img src="https://assets.cdn.filesafe.space/jWVYkhK8m7JctGKdVpG4/media/de763ecc-6098-461a-9899-d89da1ae49da.png" alt="ClickBSL"><span>Platform preview</span></div>
     <h1>One connected platform for <em>every</em> ClickBSL booking.</h1>
-    <p class="lead">Four portals, one live database, fully synced with the CRM. Clients book and track support, interpreters manage their work, the bookings team fills jobs fast and management sees the whole picture.</p>
+    <p class="lead">A public booking form and four portals on one live database, fully synced with the CRM. Clients book and track support, interpreters manage their work, the bookings team fills jobs fast and management sees the whole picture.</p>
     <div class="stats">
+      <div class="stat">Public booking form</div>
       <div class="stat">4 role-based portals</div>
       <div class="stat">Live two-way CRM sync</div>
       <div class="stat">Secure email sign-in</div>
@@ -63,6 +68,26 @@ body{overflow-x:hidden}
 
   <main class="in" style="padding:0 32px">
     <div class="grid">
+
+      <section class="card wide" style="--c:#04193f;--bg:#e3e8f1">
+        <div>
+          <div class="ic"><svg viewBox="0 0 24 24"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg></div>
+          <div class="tag">Anyone, no login needed</div>
+          <h2>Public Booking Form</h2>
+          <p class="who">The front door. Deaf people, employers and organisations book support in a couple of minutes, one simple question at a time.</p>
+          <a class="go" href="https://link.clickmovements.com/preview/yLmjyzG2ycc0YbNzBGEa?notrack=true" target="_blank" rel="noopener">Open Booking Form <svg viewBox="0 0 24 24"><path d="M7 17 17 7M8 7h9v9"/></svg></a>
+        </div>
+        <ul>
+          <li><span><b>Connect now</b> for an on-demand video interpreter, or <b>book ahead</b></span></li>
+          <li><span><b>In person, remote video or live captions</b> (AI speech-to-text)</span></li>
+          <li><span><b>BSL interpreter or Communication Support Worker</b> (CSW)</span></li>
+          <li><span><b>Calendar up to 12 months ahead</b>, with repeat bookings (weekly, fortnightly, monthly)</span></li>
+          <li><span><b>Appointment type</b> and interpreter preferences, including a named interpreter</span></li>
+          <li><span><b>Funding captured up front</b>: Access to Work, employer, public body or self-pay</span></li>
+          <li><span><b>Booking for someone else</b>, with invoice details and PO numbers</span></li>
+          <li><span><b>Goes straight into the CRM and the portals</b>. Nothing is retyped.</span></li>
+        </ul>
+      </section>
 
       <section class="card" style="--c:#004899;--bg:#e3edf9">
         <div class="ic"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M8 15h3"/></svg></div>

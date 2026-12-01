@@ -65,7 +65,7 @@ const SUPABASE_URL = 'https://wkfdcfxutaqmapbdqrpg.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_H24niZwUjLOKGCUUagjOng_GumCkEU9';
 const PORTAL = 'lsp';
 const TITLE = 'ClickBSL Interpreter Portal';
-const ROLES = ["interpreter"];
+const ROLES = ["interpreter", "admin", "ops", "finance"];
 const BOOK_URL = ''; // set to the public booking page URL to show a "Book support" button
 const LOGO = 'https://assets.cdn.filesafe.space/jWVYkhK8m7JctGKdVpG4/media/de763ecc-6098-461a-9899-d89da1ae49da.png';
 
@@ -108,6 +108,23 @@ const overlaps = (a1, a2, b1, b2) => a1 < b2 && b1 < a2;
 async function q(p) { const { data, error } = await p; if (error) throw error; return data; }
 function flash(text, err) { S.ui.flash = { text, err }; draw(); setTimeout(() => { if (S.ui.flash && S.ui.flash.text === text) { S.ui.flash = null; draw(); } }, 4000); }
 const flashHtml = () => S.ui.flash ? `<div class="msg ${S.ui.flash.err ? 'err' : ''}">${esc(S.ui.flash.text)}</div>` : '';
+
+// ---------- staff "view as" (interpreter + client portals) ----------
+const isStaff = () => (S.me?.roles || []).some(r => ['admin', 'ops', 'finance'].includes(r));
+async function subjectFor(roles) {
+  if (S.me.roles.some(r => roles.includes(r))) return { subject: S.me, viewAs: false, people: [] };
+  const people = await q(sb.from('people').select('*').overlaps('roles', roles).order('first_name'));
+  const subject = people.find(p => p.id === S.ui.as) || people[0] || null;
+  return { subject, viewAs: true, people };
+}
+const fullName = p => [p.first_name, p.last_name].filter(Boolean).join(' ') || p.email || 'Unnamed';
+function viewAsBar(V, what) {
+  if (!V.viewAs) return '';
+  return `<div class="msg" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;background:#fde0ef"><b>Staff view</b> Viewing as
+    <select data-change="view-as">${V.people.map(p => `<option value="${p.id}" ${V.subject && p.id === V.subject.id ? 'selected' : ''}>${esc(fullName(p))}</option>`).join('')}</select>
+    <span class="small">Read-only: this is exactly what this ${what} sees.</span></div>`;
+}
+const READONLY = () => S.data?.V?.viewAs;
 
 // ---------- shell ----------
 function frame(body) {
@@ -179,8 +196,12 @@ root.addEventListener('click', async e => {
     if (act === 'restart') { S.ui.login = { step: 'email' }; return draw(); }
     if (act === 'signout') { await sb.auth.signOut(); S.user = S.me = S.data = null; S.ui = {}; return draw(); }
     if (act === 'refresh') { return load(); }
+    if (READONLY() && !['sel', 'pick', 'period', 'cancel', 'keep'].includes(act)) return flash('Staff view is read-only. Sign in as the person to make changes.', true);
     await ACT(act, t, e);
   } catch (err) { flash(err.message || String(err), true); }
+});
+root.addEventListener('change', e => {
+  if (e.target.dataset.change === 'view-as') { S.ui.as = e.target.value; S.data = null; draw(); load(); }
 });
 root.addEventListener('keydown', e => {
   if (e.key !== 'Enter') return;
@@ -192,19 +213,21 @@ sb.auth.onAuthStateChange((ev) => { if (ev === 'SIGNED_IN' && !S.me) boot(); });
 // ---------- portal ----------
 // ===== Interpreter / CSW portal (LSP) =====
 async function LOAD() {
-  const me = S.me.id;
+  const V = await subjectFor(['interpreter']);
+  if (!V.subject) return { V, offers: [], jobs: [], avail: [], subj: null };
+  const me = V.subject.id;
   const [offers, jobs, avail, meRow] = await Promise.all([
     q(sb.from('booking_offers').select('*, booking:bookings(*)').eq('interpreter_id', me).eq('status', 'sent')),
     q(sb.from('bookings').select('*').or(`interpreter_id.eq.${me},coworker_id.eq.${me}`).neq('status', 'cancelled').order('starts_at')),
     q(sb.from('availability').select('*').eq('interpreter_id', me).gte('ends_at', new Date().toISOString()).order('starts_at')),
     q(sb.from('people').select('*').eq('id', me).single()),
   ]);
-  S.me = meRow;
-  return { offers: offers.filter(o => o.booking), jobs, avail };
+  return { V, subj: meRow, offers: offers.filter(o => o.booking), jobs, avail };
 }
 
 function VIEW(D) {
-  const me = S.me, now = new Date(), t0 = today();
+  if (!D.subj) return viewAsBar(D.V, 'interpreter') + '<div class="card"><div class="empty">No interpreters on file yet.</div></div>';
+  const me = D.subj, now = new Date(), t0 = today();
   const upcoming = D.jobs.filter(b => endOf(b) && endOf(b) >= now);
   const week = upcoming.filter(b => startOf(b) < addDays(t0, 8));
   const mStart = new Date(t0.getFullYear(), t0.getMonth(), 1), mEnd = new Date(t0.getFullYear(), t0.getMonth() + 1, 1);
@@ -213,7 +236,7 @@ function VIEW(D) {
   const docs = [['NRCPD registration', me.nrcpd_expiry], ['DBS check', me.dbs_expiry], ['Insurance', me.insurance_expiry]];
   const docBad = docs.filter(([, d]) => docRag(d)[0] !== 'g').length;
 
-  return `<div class="row" style="justify-content:space-between"><div><h1>Hi ${esc(me.first_name || '')}</h1><div class="muted">${now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</div></div>
+  return viewAsBar(D.V, 'interpreter') + `<div class="row" style="justify-content:space-between"><div><h1>Hi ${esc(me.first_name || '')}</h1><div class="muted">${now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</div></div>
     <div class="toggle">On-demand: ${me.on_demand_online ? 'Online' : 'Offline'} <button class="sw ${me.on_demand_online ? 'on' : ''}" data-act="online" aria-label="Toggle on-demand availability"></button></div></div>
   <div class="tiles">
     ${tile('Job offers', D.offers.length, 'waiting for your answer', D.offers.length ? 'a' : '')}
@@ -245,7 +268,7 @@ function VIEW(D) {
 }
 
 async function ACT(act, t) {
-  if (act === 'online') { await q(sb.from('people').update({ on_demand_online: !S.me.on_demand_online }).eq('id', S.me.id)); return load(); }
+  if (act === 'online') { await q(sb.from('people').update({ on_demand_online: !S.data.subj.on_demand_online }).eq('id', S.data.subj.id)); return load(); }
   if (act === 'offer') {
     const yes = t.dataset.yes === '1';
     const { data, error } = await sb.rpc('respond_offer', { p_offer: t.dataset.id, p_accept: yes });
@@ -262,7 +285,7 @@ async function ACT(act, t) {
     const f = root.querySelector('#av-from').value, to = root.querySelector('#av-to').value || f;
     if (!f) return flash('Pick a start date.', true);
     if (to < f) return flash('End date is before start date.', true);
-    await q(sb.from('availability').insert({ interpreter_id: S.me.id, kind: 'unavailable', starts_at: new Date(f + 'T00:00:00').toISOString(), ends_at: addDays(new Date(to + 'T00:00:00'), 1).toISOString(), note: root.querySelector('#av-note').value || null }));
+    await q(sb.from('availability').insert({ interpreter_id: S.data.subj.id, kind: 'unavailable', starts_at: new Date(f + 'T00:00:00').toISOString(), ends_at: addDays(new Date(to + 'T00:00:00'), 1).toISOString(), note: root.querySelector('#av-note').value || null }));
     return load();
   }
   if (act === 'del-off') { await q(sb.from('availability').delete().eq('id', t.dataset.id)); return load(); }

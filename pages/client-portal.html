@@ -65,7 +65,7 @@ const SUPABASE_URL = 'https://wkfdcfxutaqmapbdqrpg.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_H24niZwUjLOKGCUUagjOng_GumCkEU9';
 const PORTAL = 'client';
 const TITLE = 'ClickBSL My Bookings';
-const ROLES = ["client", "booker"];
+const ROLES = ["client", "booker", "admin", "ops", "finance"];
 const BOOK_URL = ''; // set to the public booking page URL to show a "Book support" button
 const LOGO = 'https://assets.cdn.filesafe.space/jWVYkhK8m7JctGKdVpG4/media/de763ecc-6098-461a-9899-d89da1ae49da.png';
 
@@ -108,6 +108,23 @@ const overlaps = (a1, a2, b1, b2) => a1 < b2 && b1 < a2;
 async function q(p) { const { data, error } = await p; if (error) throw error; return data; }
 function flash(text, err) { S.ui.flash = { text, err }; draw(); setTimeout(() => { if (S.ui.flash && S.ui.flash.text === text) { S.ui.flash = null; draw(); } }, 4000); }
 const flashHtml = () => S.ui.flash ? `<div class="msg ${S.ui.flash.err ? 'err' : ''}">${esc(S.ui.flash.text)}</div>` : '';
+
+// ---------- staff "view as" (interpreter + client portals) ----------
+const isStaff = () => (S.me?.roles || []).some(r => ['admin', 'ops', 'finance'].includes(r));
+async function subjectFor(roles) {
+  if (S.me.roles.some(r => roles.includes(r))) return { subject: S.me, viewAs: false, people: [] };
+  const people = await q(sb.from('people').select('*').overlaps('roles', roles).order('first_name'));
+  const subject = people.find(p => p.id === S.ui.as) || people[0] || null;
+  return { subject, viewAs: true, people };
+}
+const fullName = p => [p.first_name, p.last_name].filter(Boolean).join(' ') || p.email || 'Unnamed';
+function viewAsBar(V, what) {
+  if (!V.viewAs) return '';
+  return `<div class="msg" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;background:#fde0ef"><b>Staff view</b> Viewing as
+    <select data-change="view-as">${V.people.map(p => `<option value="${p.id}" ${V.subject && p.id === V.subject.id ? 'selected' : ''}>${esc(fullName(p))}</option>`).join('')}</select>
+    <span class="small">Read-only: this is exactly what this ${what} sees.</span></div>`;
+}
+const READONLY = () => S.data?.V?.viewAs;
 
 // ---------- shell ----------
 function frame(body) {
@@ -179,8 +196,12 @@ root.addEventListener('click', async e => {
     if (act === 'restart') { S.ui.login = { step: 'email' }; return draw(); }
     if (act === 'signout') { await sb.auth.signOut(); S.user = S.me = S.data = null; S.ui = {}; return draw(); }
     if (act === 'refresh') { return load(); }
+    if (READONLY() && !['sel', 'pick', 'period', 'cancel', 'keep'].includes(act)) return flash('Staff view is read-only. Sign in as the person to make changes.', true);
     await ACT(act, t, e);
   } catch (err) { flash(err.message || String(err), true); }
+});
+root.addEventListener('change', e => {
+  if (e.target.dataset.change === 'view-as') { S.ui.as = e.target.value; S.data = null; draw(); load(); }
 });
 root.addEventListener('keydown', e => {
   if (e.key !== 'Enter') return;
@@ -192,15 +213,18 @@ sb.auth.onAuthStateChange((ev) => { if (ev === 'SIGNED_IN' && !S.me) boot(); });
 // ---------- portal ----------
 // ===== Client portal =====
 async function LOAD() {
-  const me = S.me.id;
+  const V = await subjectFor(['client', 'booker']);
+  if (!V.subject) return { V, subj: null, bookings: [], funding: [] };
+  const me = V.subject.id;
   const [bookings, funding] = await Promise.all([
     q(sb.from('bookings').select('*').or(`client_id.eq.${me},booker_id.eq.${me}`).order('starts_at', { ascending: false })),
     q(sb.from('funding_accounts').select('*').eq('holder_id', me).order('end_date', { ascending: false })),
   ]);
-  return { bookings, funding };
+  return { V, subj: V.subject, bookings, funding };
 }
 
 function VIEW(D) {
+  if (!D.subj) return viewAsBar(D.V, 'client') + '<div class="card"><div class="empty">No clients on file yet.</div></div>';
   const now = new Date();
   const up = D.bookings.filter(b => b.status !== 'cancelled' && (!endOf(b) || endOf(b) >= now)).reverse();
   const past = D.bookings.filter(b => !up.includes(b)).slice(0, 25);
@@ -218,7 +242,7 @@ function VIEW(D) {
     ${C === b.id ? `<tr><td colspan="5"><div class="msg">${startOf(b) && startOf(b) - now < 48 * 36e5 ? '<b>This booking is within 48 hours, so a late-cancellation charge may apply.</b><br>' : ''}
       <div class="row"><input id="cx-reason" placeholder="Reason (optional)" style="flex:1;min-width:200px"><button class="sm mag" data-act="confirm-cancel" data-id="${b.id}">Yes, cancel booking</button><button class="sm sec" data-act="keep">Keep it</button></div></div></td></tr>` : ''}`;
 
-  return `<div class="row" style="justify-content:space-between"><div><h1>Hi ${esc(S.me.first_name || '')}</h1><div class="muted">Your ClickBSL bookings and funding</div></div>
+  return viewAsBar(D.V, 'client') + `<div class="row" style="justify-content:space-between"><div><h1>Hi ${esc(D.subj.first_name || '')}</h1><div class="muted">Your ClickBSL bookings and funding</div></div>
     ${BOOK_URL ? `<a class="btn" href="${esc(BOOK_URL)}" style="background:#E6007E">Book support</a>` : ''}</div>
   <div class="tiles">
     ${tile('Upcoming bookings', up.length, up[0] ? 'next: ' + fdate(up[0].start_date) : '')}

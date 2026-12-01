@@ -7,8 +7,8 @@ shell = (ROOT / 'src/shell.html').read_text()
 PAGES = [
     ('ops', 'ClickBSL Bookings', ['ops', 'admin', 'finance'], 'bookings'),
     ('mgmt', 'ClickBSL Management', ['admin', 'ops', 'finance'], 'management'),
-    ('lsp', 'ClickBSL Interpreter Portal', ['interpreter'], 'interpreter-portal'),
-    ('client', 'ClickBSL My Bookings', ['client', 'booker'], 'client-portal'),
+    ('lsp', 'ClickBSL Interpreter Portal', ['interpreter', 'admin', 'ops', 'finance'], 'interpreter-portal'),
+    ('client', 'ClickBSL My Bookings', ['client', 'booker', 'admin', 'ops', 'finance'], 'client-portal'),
 ]
 LOADER = '''<!-- ClickBSL {title}: paste once into a GHL Custom Code element. It always loads the latest version from GitHub. -->
 <div id="cbsl-mount"><div style="font-family:Montserrat,system-ui,sans-serif;padding:40px;color:#04193f">Loading…</div></div>
