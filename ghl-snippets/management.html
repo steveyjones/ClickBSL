@@ -1,0 +1,29 @@
+<!-- ClickBSL ClickBSL Management: paste once into a GHL Custom Code element. It always loads the latest version from GitHub. -->
+<div id="cbsl-mount"><div style="font-family:Montserrat,system-ui,sans-serif;padding:40px;color:#04193f">Loading…</div></div>
+<script>
+(async function () {
+  var url = 'https://raw.githubusercontent.com/steveyjones/clickbsl-pages/main/pages/management.html?v=' + Date.now();
+  var mount = document.getElementById('cbsl-mount');
+  try {
+    var res = await fetch(url, { cache: 'no-store' });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    var tpl = document.createElement('template');
+    tpl.innerHTML = await res.text();
+    var scripts = Array.from(tpl.content.querySelectorAll('script'));
+    scripts.forEach(function (s) { s.remove(); });
+    mount.innerHTML = '';
+    mount.appendChild(tpl.content);
+    for (var i = 0; i < scripts.length; i++) {
+      await new Promise(function (done, fail) {
+        var s = document.createElement('script');
+        if (scripts[i].src) { s.src = scripts[i].src; s.onload = done; s.onerror = fail; }
+        else { s.textContent = scripts[i].textContent; }
+        document.body.appendChild(s);
+        if (!scripts[i].src) done();
+      });
+    }
+  } catch (e) {
+    mount.innerHTML = '<div style="font-family:system-ui;padding:40px;color:#9b1f1f">Sorry, this page could not load. Please refresh. (' + e.message + ')</div>';
+  }
+})();
+</script>

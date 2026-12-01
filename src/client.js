@@ -1,0 +1,55 @@
+// ===== Client portal =====
+async function LOAD() {
+  const me = S.me.id;
+  const [bookings, funding] = await Promise.all([
+    q(sb.from('bookings').select('*').or(`client_id.eq.${me},booker_id.eq.${me}`).order('starts_at', { ascending: false })),
+    q(sb.from('funding_accounts').select('*').eq('holder_id', me).order('end_date', { ascending: false })),
+  ]);
+  return { bookings, funding };
+}
+
+function VIEW(D) {
+  const now = new Date();
+  const up = D.bookings.filter(b => b.status !== 'cancelled' && (!endOf(b) || endOf(b) >= now)).reverse();
+  const past = D.bookings.filter(b => !up.includes(b)).slice(0, 25);
+  const t0 = today(), mStart = new Date(t0.getFullYear(), t0.getMonth(), 1);
+  const monthMins = D.bookings.filter(b => b.status !== 'cancelled' && startOf(b) && startOf(b) >= mStart && startOf(b) < now).reduce((s, b) => s + (b.actual_minutes || b.duration_minutes || 0), 0);
+  const act = D.funding.filter(f => ['active', 'low'].includes(f.status));
+  const left = act.reduce((s, f) => s + Number(f.amount_remaining || 0), 0);
+  const C = S.ui.cancel;
+
+  const row = (b, canCancel) => `<tr><td><b>${when(b)}</b><div class="muted small">${hrs(b.duration_minutes)} · ${esc(b.reference)}</div></td>
+    <td>${svc(b.service)} · ${who(b)}<div class="muted small">${where(b)}</div></td>
+    <td>${b.interpreter_name ? esc(b.interpreter_name) + (b.coworker_name ? ' + ' + esc(b.coworker_name) : '') : '<span class="muted">Being arranged</span>'}${b.meeting_link ? `<div><a href="${esc(b.meeting_link)}" target="_blank" rel="noopener">Join link</a></div>` : ''}</td>
+    <td>${badge(b.status)}</td>
+    <td style="text-align:right">${canCancel && !['completed', 'timesheet_in', 'invoiced', 'paid'].includes(b.status) ? `<button class="sm sec" data-act="cancel" data-id="${b.id}">Cancel</button>` : ''}</td></tr>
+    ${C === b.id ? `<tr><td colspan="5"><div class="msg">${startOf(b) && startOf(b) - now < 48 * 36e5 ? '<b>This booking is within 48 hours, so a late-cancellation charge may apply.</b><br>' : ''}
+      <div class="row"><input id="cx-reason" placeholder="Reason (optional)" style="flex:1;min-width:200px"><button class="sm mag" data-act="confirm-cancel" data-id="${b.id}">Yes, cancel booking</button><button class="sm sec" data-act="keep">Keep it</button></div></div></td></tr>` : ''}`;
+
+  return `<div class="row" style="justify-content:space-between"><div><h1>Hi ${esc(S.me.first_name || '')}</h1><div class="muted">Your ClickBSL bookings and funding</div></div>
+    ${BOOK_URL ? `<a class="btn" href="${esc(BOOK_URL)}" style="background:#E6007E">Book support</a>` : ''}</div>
+  <div class="tiles">
+    ${tile('Upcoming bookings', up.length, up[0] ? 'next: ' + fdate(up[0].start_date) : '')}
+    ${tile('This month', hrs(monthMins), 'of support so far')}
+    ${tile('Funding left', act.length ? gbp(left) : '–', act.length ? act.length + ' active award' + (act.length > 1 ? 's' : '') : 'no funding on file', act.some(f => fundAlert(f)) ? 'a' : act.length ? 'g' : '')}
+  </div>
+  <div class="card"><h2>Upcoming</h2>${up.length ? `<table><tr><th>When</th><th>Support</th><th>Interpreter</th><th>Status</th><th></th></tr>${up.map(b => row(b, true)).join('')}</table>` : '<div class="empty">No upcoming bookings.</div>'}</div>
+  <div class="grid g2" style="margin-top:16px">
+    <div class="card"><h2>Funding</h2>${D.funding.length ? D.funding.map(f => { const a = fundAlert(f); return `<div style="margin-bottom:16px"><div class="row" style="justify-content:space-between"><b>${esc(label(f.funding_type) === 'Atw' ? 'Access to Work' : label(f.funding_type))}${f.atw_reference ? ' · ' + esc(f.atw_reference) : ''}</b>${badge(f.status)}</div>
+      <div class="bar" style="margin:8px 0"><i style="width:${funded(f)}%;background:${funded(f) >= 90 ? '#d43b3b' : '#004899'}"></i></div>
+      <div class="small muted">${f.award_amount ? `${gbp(f.amount_used)} used of ${gbp(f.award_amount)} · <b>${gbp(f.amount_remaining)} left</b>` : f.minutes_allowance ? `${num(f.minutes_used)} of ${num(f.minutes_allowance)} minutes used` : ''} · ends ${fdatey(f.end_date)}</div>
+      ${a === 'ending' ? '<div class="msg small">Your award ends soon. Start your renewal with Access to Work now so support isn\'t interrupted.</div>' : a === 'low' ? '<div class="msg small">Your funding is running low. Talk to us or Access to Work about topping it up.</div>' : ''}</div>`; }).join('') : '<div class="empty">No funding on file.</div>'}</div>
+    <div class="card"><h2>Past and cancelled</h2>${past.length ? `<table><tr><th>When</th><th>Support</th><th>Interpreter</th><th>Status</th><th></th></tr>${past.map(b => row(b, false)).join('')}</table>` : '<div class="empty">Nothing yet.</div>'}</div>
+  </div>`;
+}
+
+async function ACT(act, t) {
+  if (act === 'cancel') { S.ui.cancel = t.dataset.id; return draw(); }
+  if (act === 'keep') { S.ui.cancel = null; return draw(); }
+  if (act === 'confirm-cancel') {
+    const { data, error } = await sb.rpc('cancel_booking', { p_booking: t.dataset.id, p_reason: root.querySelector('#cx-reason')?.value || '' });
+    if (error) return flash(error.message, true);
+    S.ui.cancel = null; await load();
+    return flash(data === 'cancelled_late' ? 'Booking cancelled. As it was within 48 hours, a late-cancellation charge may apply.' : 'Booking cancelled.');
+  }
+}

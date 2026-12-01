@@ -1,0 +1,305 @@
+<!-- ClickBSL ClickBSL Bookings — paste into a GHL page as a Custom Code element. Full-screen, live from Supabase. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.46.1/dist/umd/supabase.min.js"></script>
+<style>
+body{overflow-x:hidden}
+#cbsl{color-scheme:light;position:fixed!important;inset:0!important;z-index:2147483000;width:100vw!important;max-width:100vw!important;height:100vh;height:100dvh;margin:0!important;overflow-y:auto;overflow-x:hidden;box-sizing:border-box;background:#f3f6fb;font-family:Montserrat,system-ui,sans-serif;color:#04193f;font-size:14px;line-height:1.45}
+#cbsl *{box-sizing:border-box}
+#cbsl .top{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:16px;padding:12px 28px;background:#04193f;color:#fff}
+#cbsl .top img{height:30px}
+#cbsl .top .pt{font-weight:700;font-size:16px}
+#cbsl .top .sp{flex:1}
+#cbsl .top .who{font-size:13px;opacity:.85}
+#cbsl .wrap{max-width:1600px;margin:0 auto;padding:24px 28px 60px}
+#cbsl h1{font-size:24px;margin:0 0 4px;font-weight:800}
+#cbsl h2{font-size:16px;margin:0 0 12px;font-weight:700}
+#cbsl .muted{color:#5a6b86}
+#cbsl .small{font-size:12px}
+#cbsl .row{display:flex;gap:16px;flex-wrap:wrap;align-items:center}
+#cbsl .grid{display:grid;gap:16px}
+#cbsl .g2{grid-template-columns:repeat(auto-fit,minmax(420px,1fr))}
+#cbsl .g3{grid-template-columns:repeat(auto-fit,minmax(320px,1fr))}
+#cbsl .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin:18px 0}
+#cbsl .tile{background:#fff;border-radius:14px;padding:16px 18px;border:1px solid #e2e8f2;position:relative}
+#cbsl .tile .l{font-size:12px;color:#5a6b86;font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+#cbsl .tile .v{font-size:28px;font-weight:800;margin-top:4px}
+#cbsl .tile .s{font-size:12px;color:#5a6b86}
+#cbsl .tile.rag-g{border-left:5px solid #1a9e5c}#cbsl .tile.rag-a{border-left:5px solid #e8a317}#cbsl .tile.rag-r{border-left:5px solid #d43b3b}
+#cbsl .card{background:#fff;border-radius:14px;padding:18px 20px;border:1px solid #e2e8f2}
+#cbsl table{width:100%;border-collapse:collapse}
+#cbsl th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:#5a6b86;padding:8px 10px;border-bottom:1px solid #e2e8f2;white-space:nowrap}
+#cbsl td{padding:9px 10px;border-bottom:1px solid #eef2f8;vertical-align:top}
+#cbsl tr.sel td{background:#eaf1fb}
+#cbsl tr.click{cursor:pointer}#cbsl tr.click:hover td{background:#f6f9fd}
+#cbsl .b{display:inline-block;padding:2px 9px;border-radius:99px;font-size:11px;font-weight:700;background:#e9eef6;color:#04193f;white-space:nowrap}
+#cbsl .b.g{background:#dcf3e6;color:#11673d}#cbsl .b.a{background:#fdf0d5;color:#8a5a00}#cbsl .b.r{background:#fbe0e0;color:#9b1f1f}#cbsl .b.m{background:#fde0ef;color:#a1005a}#cbsl .b.bl{background:#dfeaf8;color:#004899}
+#cbsl button,#cbsl .btn{font:inherit;font-weight:700;border:0;border-radius:10px;padding:9px 16px;cursor:pointer;background:#004899;color:#fff;text-decoration:none;display:inline-block}
+#cbsl button.sec{background:#e9eef6;color:#04193f}#cbsl button.mag{background:#E6007E}#cbsl button.ghost{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.4)}
+#cbsl button.sm{padding:5px 11px;font-size:12px;border-radius:8px}
+#cbsl button:disabled{opacity:.5;cursor:default}
+#cbsl input,#cbsl select,#cbsl textarea{font:inherit;padding:9px 12px;border:1px solid #cfd8e6;border-radius:10px;background:#fff;color:#04193f}
+#cbsl textarea{width:100%;min-height:70px}
+#cbsl .seg{display:inline-flex;background:#e9eef6;border-radius:10px;padding:3px}
+#cbsl .seg button{background:transparent;color:#04193f;padding:6px 14px}
+#cbsl .seg button.on{background:#fff;box-shadow:0 1px 3px rgba(4,25,63,.15)}
+#cbsl .bar{height:9px;background:#e9eef6;border-radius:99px;overflow:hidden}
+#cbsl .bar i{display:block;height:100%;background:#004899}
+#cbsl .hbar{display:grid;grid-template-columns:130px 1fr 60px;gap:10px;align-items:center;margin:7px 0}
+#cbsl .login{max-width:420px;margin:10vh auto;background:#fff;border-radius:18px;padding:32px;border:1px solid #e2e8f2}
+#cbsl .login input{width:100%;margin:8px 0 14px}
+#cbsl .msg{padding:10px 14px;border-radius:10px;background:#eaf1fb;margin:10px 0;font-size:13px}
+#cbsl .msg.err{background:#fbe0e0;color:#9b1f1f}
+#cbsl .empty{padding:18px;text-align:center;color:#5a6b86}
+#cbsl .toggle{display:inline-flex;align-items:center;gap:10px;font-weight:700}
+#cbsl .sw{width:46px;height:26px;border-radius:99px;background:#cfd8e6;position:relative;cursor:pointer;border:0;padding:0}
+#cbsl .sw::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:.15s}
+#cbsl .sw.on{background:#1a9e5c}#cbsl .sw.on::after{left:23px}
+#cbsl .stack>*+*{margin-top:16px}
+@media (max-width:700px){#cbsl .wrap{padding:16px}#cbsl .g2,#cbsl .g3{grid-template-columns:1fr}#cbsl .top{padding:10px 16px}#cbsl .top .who{display:none}}
+</style>
+<div id="cbsl"><div class="wrap"><p class="muted">Loading…</p></div></div>
+<script>
+(function(){
+const SUPABASE_URL = 'https://wkfdcfxutaqmapbdqrpg.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_H24niZwUjLOKGCUUagjOng_GumCkEU9';
+const PORTAL = 'ops';
+const TITLE = 'ClickBSL Bookings';
+const ROLES = ["ops", "admin", "finance"];
+const BOOK_URL = ''; // set to the public booking page URL to show a "Book support" button
+const LOGO = 'https://assets.cdn.filesafe.space/jWVYkhK8m7JctGKdVpG4/media/de763ecc-6098-461a-9899-d89da1ae49da.png';
+
+const root = document.getElementById('cbsl');
+const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, storageKey: 'cbsl-auth', detectSessionInUrl: true } });
+const S = { me: null, user: null, ui: {} };
+
+// ---------- helpers ----------
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const gbp = v => v == null || v === '' ? '–' : '£' + Number(v).toLocaleString('en-GB', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+const num = v => Number(v || 0).toLocaleString('en-GB');
+const hrs = m => (Math.round((m || 0) / 6) / 10).toLocaleString('en-GB') + 'h';
+const d0 = d => { const x = new Date(d); x.setHours(0,0,0,0); return x; };
+const today = () => d0(new Date());
+const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+const pd = s => s ? new Date(s + (String(s).length === 10 ? 'T00:00:00' : '')) : null;
+const fdate = s => { const d = pd(s); return d ? d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) : '–'; };
+const fdatey = s => { const d = pd(s); return d ? d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '–'; };
+const daysTo = s => { const d = pd(s); return d ? Math.round((d0(d) - today()) / 864e5) : null; };
+const startOf = b => b.starts_at ? new Date(b.starts_at) : (b.start_date ? pd(b.start_date) : null);
+const endOf = b => { const s = startOf(b); return s ? new Date(s.getTime() + (b.duration_minutes || 60) * 6e4) : null; };
+const label = s => String(s ?? '').replace(/_/g, ' ').replace(/^./, c => c.toUpperCase());
+const SVC = { onsite: 'In person', remote: 'Remote video', on_demand: 'On demand' };
+const svc = s => SVC[s] || label(s);
+const STATUS_TONE = { requested: 'a', offered: 'bl', confirmed: 'g', in_progress: 'g', completed: 'g', timesheet_in: 'bl', invoiced: 'bl', paid: 'g', cancelled: 'r', unfilled: 'r', active: 'g', low: 'a', exhausted: 'r', expired: 'r', pending: 'a', sent: 'bl', accepted: 'g', declined: 'r' };
+const badge = s => `<span class="b ${STATUS_TONE[s] || ''}">${esc(label(s))}</span>`;
+const tile = (l, v, s = '', rag = '') => `<div class="tile ${rag ? 'rag-' + rag : ''}"><div class="l">${esc(l)}</div><div class="v">${v}</div><div class="s">${s}</div></div>`;
+const who = b => b.support_type === 'csw' ? 'CSW' : 'Interpreter';
+const when = b => `${fdate(b.start_date)} · ${esc(b.start_time || '')}`;
+const where = b => b.service === 'onsite' ? esc([b.town, b.postcode].filter(Boolean).join(', ') || 'In person') : esc(label(b.platform || 'video'));
+const funded = f => f.award_amount ? Math.min(100, Math.round(100 * (f.amount_used || 0) / f.award_amount)) : (f.minutes_allowance ? Math.min(100, Math.round(100 * (f.minutes_used || 0) / f.minutes_allowance)) : 0);
+const fundAlert = f => {
+  if (['exhausted', 'expired'].includes(f.status)) return f.status;
+  if (f.status === 'low' || funded(f) >= 90) return 'low';
+  const dt = daysTo(f.end_date); if (dt != null && dt <= 56) return 'ending';
+  return null;
+};
+const docRag = s => { const d = daysTo(s); return d == null ? ['r', 'Missing'] : d < 0 ? ['r', 'Expired'] : d <= 30 ? ['a', 'Due ' + fdatey(s)] : ['g', 'Valid to ' + fdatey(s)]; };
+const overlaps = (a1, a2, b1, b2) => a1 < b2 && b1 < a2;
+async function q(p) { const { data, error } = await p; if (error) throw error; return data; }
+function flash(text, err) { S.ui.flash = { text, err }; draw(); setTimeout(() => { if (S.ui.flash && S.ui.flash.text === text) { S.ui.flash = null; draw(); } }, 4000); }
+const flashHtml = () => S.ui.flash ? `<div class="msg ${S.ui.flash.err ? 'err' : ''}">${esc(S.ui.flash.text)}</div>` : '';
+
+// ---------- shell ----------
+function frame(body) {
+  return `<div class="top"><img src="${LOGO}" alt="ClickBSL"><div class="pt">${esc(TITLE)}</div><div class="sp"></div>`
+    + (S.user ? `<div class="who">${esc(S.me ? [S.me.first_name, S.me.last_name].filter(Boolean).join(' ') : S.user.email)}</div><button class="ghost sm" data-act="refresh">Refresh</button><button class="ghost sm" data-act="signout">Sign out</button>` : '')
+    + `</div><div class="wrap">${flashHtml()}${body}</div>`;
+}
+function loginView() {
+  const L = S.ui.login || (S.ui.login = { step: 'email' });
+  const body = L.step === 'email'
+    ? `<h1>Sign in</h1><p class="muted">Enter your email and we'll send you a sign-in code.</p>
+       <input id="cb-email" type="email" placeholder="you@example.com" value="${esc(L.email || '')}" autocomplete="email">
+       <button data-act="send-code" ${L.busy ? 'disabled' : ''}>${L.busy ? 'Sending…' : 'Email me a code'}</button>`
+    : `<h1>Check your email</h1><p class="muted">We sent a code to <b>${esc(L.email)}</b>. Enter it below, or click the link in the email.</p>
+       <input id="cb-code" inputmode="numeric" autocomplete="one-time-code" placeholder="Code">
+       <div class="row"><button data-act="verify" ${L.busy ? 'disabled' : ''}>${L.busy ? 'Checking…' : 'Sign in'}</button><button class="sec" data-act="restart">Use a different email</button></div>`;
+  return frame(`<div class="login"><img src="${LOGO}" alt="" style="height:34px;margin-bottom:18px;filter:none">${L.err ? `<div class="msg err">${esc(L.err)}</div>` : ''}${body}</div>`);
+}
+
+async function boot() {
+  const { data: { session } } = await sb.auth.getSession();
+  S.user = session?.user || null;
+  if (!S.user) return draw();
+  try {
+    const rows = await q(sb.from('people').select('*').eq('auth_user_id', S.user.id).limit(1));
+    S.me = rows[0] || null;
+  } catch (e) { S.me = null; }
+  if (!S.me || !S.me.roles.some(r => ROLES.includes(r))) { S.data = null; return draw(); }
+  await load();
+}
+async function load() {
+  try { S.data = await LOAD(); S.err = null; } catch (e) { S.err = e.message || String(e); }
+  draw();
+}
+function draw() {
+  if (!S.user) { root.innerHTML = loginView(); return; }
+  if (!S.me || !S.me.roles.some(r => ROLES.includes(r))) {
+    root.innerHTML = frame(`<div class="login"><h1>No access</h1><p class="muted">You're signed in as ${esc(S.user.email)}, but this page is for ${esc(ROLES.join(' / '))} accounts. Contact the ClickBSL team if you think this is wrong.</p></div>`);
+    return;
+  }
+  if (S.err) { root.innerHTML = frame(`<div class="msg err">Couldn't load data: ${esc(S.err)}</div>`); return; }
+  if (!S.data) { root.innerHTML = frame('<p class="muted">Loading…</p>'); return; }
+  const y = root.scrollTop;
+  root.innerHTML = frame(VIEW(S.data));
+  root.scrollTop = y;
+}
+
+root.addEventListener('click', async e => {
+  const t = e.target.closest('[data-act]'); if (!t) return;
+  const act = t.dataset.act, L = S.ui.login || {};
+  try {
+    if (act === 'send-code') {
+      const email = root.querySelector('#cb-email').value.trim().toLowerCase();
+      if (!/^\S+@\S+\.\S+$/.test(email)) { L.err = 'Please enter a valid email.'; return draw(); }
+      Object.assign(L, { email, busy: true, err: null }); draw();
+      const { error } = await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: true, emailRedirectTo: location.href.split('#')[0] } });
+      L.busy = false;
+      if (error) L.err = /not registered|403|signup/i.test(error.message) ? "That email isn't registered with ClickBSL." : error.message; else L.step = 'code';
+      return draw();
+    }
+    if (act === 'verify') {
+      const token = root.querySelector('#cb-code').value.replace(/\s/g, '');
+      L.busy = true; L.err = null; draw();
+      const { error } = await sb.auth.verifyOtp({ email: L.email, token, type: 'email' });
+      L.busy = false;
+      if (error) { L.err = 'That code didn\'t work. Check it, or request a new one.'; return draw(); }
+      return boot();
+    }
+    if (act === 'restart') { S.ui.login = { step: 'email' }; return draw(); }
+    if (act === 'signout') { await sb.auth.signOut(); S.user = S.me = S.data = null; S.ui = {}; return draw(); }
+    if (act === 'refresh') { return load(); }
+    await ACT(act, t, e);
+  } catch (err) { flash(err.message || String(err), true); }
+});
+root.addEventListener('keydown', e => {
+  if (e.key !== 'Enter') return;
+  if (e.target.id === 'cb-email') root.querySelector('[data-act="send-code"]')?.click();
+  if (e.target.id === 'cb-code') root.querySelector('[data-act="verify"]')?.click();
+});
+sb.auth.onAuthStateChange((ev) => { if (ev === 'SIGNED_IN' && !S.me) boot(); });
+
+// ---------- portal ----------
+// ===== Bookings & operations (Lucy / Sabrina) =====
+async function LOAD() {
+  const [bookings, funding, people, offers, avail] = await Promise.all([
+    q(sb.from('bookings').select('*').order('starts_at', { ascending: true, nullsFirst: false }).limit(2000)),
+    q(sb.from('funding_accounts').select('*').order('end_date')),
+    q(sb.from('people').select('*').contains('roles', ['interpreter'])),
+    q(sb.from('booking_offers').select('*')),
+    q(sb.from('availability').select('*').gte('ends_at', new Date().toISOString())),
+  ]);
+  return { bookings, funding, interpreters: people, offers, avail };
+}
+
+const OPEN = b => !b.interpreter_id && !['cancelled', 'completed', 'timesheet_in', 'invoiced', 'paid'].includes(b.status);
+
+function rank(b, D) {
+  const s = startOf(b), e = endOf(b), out = [];
+  for (const p of D.interpreters) {
+    const reasons = []; let score = 0, blocked = null;
+    const name = [p.first_name, p.last_name].filter(Boolean).join(' ');
+    if ((p.services || []).includes(b.service)) { score += 40; reasons.push(svc(b.service)); } else reasons.push('Service not listed');
+    if ((p.specialisms || []).includes(b.appointment_type)) { score += 20; reasons.push(label(b.appointment_type) + ' specialist'); }
+    if (b.interpreter_preference === 'female' && p.gender !== 'female') blocked = 'Client asked for a female interpreter';
+    if (b.interpreter_preference === 'male' && p.gender !== 'male') blocked = 'Client asked for a male interpreter';
+    if (b.preferred_interpreter && name.toLowerCase().includes(b.preferred_interpreter.toLowerCase().split(' ')[0])) { score += 50; reasons.push('Requested by client'); }
+    const nr = daysTo(p.nrcpd_expiry);
+    if (nr == null || (s && pd(p.nrcpd_expiry) < s)) { score -= 30; reasons.push('NRCPD not valid on the day'); } else score += 10;
+    if (s && e) {
+      const clash = D.bookings.find(x => x.id !== b.id && (x.interpreter_id === p.id || x.coworker_id === p.id) && x.status !== 'cancelled' && startOf(x) && overlaps(s, e, startOf(x), endOf(x)));
+      if (clash) blocked = 'Already booked (' + clash.reference + ')';
+      const off = D.avail.find(a => a.interpreter_id === p.id && a.kind === 'unavailable' && overlaps(s, e, new Date(a.starts_at), new Date(a.ends_at)));
+      if (off) blocked = 'Marked unavailable';
+    }
+    const offer = D.offers.find(o => o.booking_id === b.id && o.interpreter_id === p.id);
+    out.push({ p, name, score, reasons, blocked, offer });
+  }
+  return out.sort((a, b2) => (!!a.blocked - !!b2.blocked) || b2.score - a.score);
+}
+
+function VIEW(D) {
+  const now = new Date(), t0 = today(), t1 = addDays(t0, 1), w1 = addDays(t0, 8);
+  const live = D.bookings.filter(b => b.status !== 'cancelled');
+  const requests = D.bookings.filter(b => b.status === 'requested');
+  const unfilled = D.bookings.filter(b => OPEN(b) && (!startOf(b) || startOf(b) >= t0)).sort((a, b) => (startOf(a) || 0) - (startOf(b) || 0));
+  const urgent = unfilled.filter(b => startOf(b) && startOf(b) < w1);
+  const todays = live.filter(b => startOf(b) && startOf(b) >= t0 && startOf(b) < t1);
+  const alerts = D.funding.map(f => ({ f, a: fundAlert(f) })).filter(x => x.a);
+  const sheets = D.bookings.filter(b => b.status === 'timesheet_in');
+  const upcoming = live.filter(b => b.interpreter_id && startOf(b) && startOf(b) >= t0 && startOf(b) < addDays(t0, 15));
+  if (!S.ui.sel || !unfilled.find(b => b.id === S.ui.sel)) S.ui.sel = unfilled[0]?.id || null;
+  const sel = unfilled.find(b => b.id === S.ui.sel);
+  S.ui.pick = S.ui.pick || {};
+
+  let matches = '';
+  if (sel) {
+    const r = rank(sel, D);
+    matches = `<div class="card"><div class="row" style="justify-content:space-between"><div><h2 style="margin:0">${esc(sel.reference)} · ${esc(sel.client_name || '')}</h2>
+      <div class="muted small">${when(sel)} · ${hrs(sel.duration_minutes)} · ${svc(sel.service)} · ${where(sel)} · ${who(sel)}${sel.interpreters_needed > 1 ? ' · needs ' + sel.interpreters_needed : ''}</div>
+      <div class="muted small">${esc(label(sel.appointment_type))}${sel.preferred_interpreter ? ' · asked for ' + esc(sel.preferred_interpreter) : ''}${sel.interpreter_preference && !['any', 'specific'].includes(sel.interpreter_preference) ? ' · ' + esc(sel.interpreter_preference) + ' interpreter' : ''}${sel.funding_type ? ' · funding: ' + esc(label(sel.funding_type)) : ''}</div></div>
+      <button class="mag" data-act="send-offers" ${Object.values(S.ui.pick).some(Boolean) ? '' : 'disabled'}>Send offers</button></div>
+      ${sel.notes ? `<div class="msg small">${esc(sel.notes)}</div>` : ''}
+      ${r.length ? `<table style="margin-top:10px"><tr><th></th><th>Interpreter</th><th>Score</th><th>Why</th><th>Offer</th></tr>
+      ${r.map(m => `<tr><td>${m.blocked || m.offer ? '' : `<input type="checkbox" data-act="pick" data-id="${m.p.id}" ${S.ui.pick[m.p.id] ? 'checked' : ''}>`}</td>
+        <td><b>${esc(m.name)}</b><div class="muted small">${esc(m.p.base_postcode || '')}</div></td>
+        <td>${m.blocked ? '<span class="b r">No</span>' : `<b>${m.score}</b>`}</td>
+        <td class="small">${esc(m.blocked || m.reasons.join(' · '))}</td>
+        <td>${m.offer ? badge(m.offer.status) : ''}</td></tr>`).join('')}</table>`
+      : '<div class="empty">No interpreters on file yet. Add people with the interpreter role in Supabase.</div>'}
+      <p class="muted small">Offers are recorded here and shown in the interpreter's portal. The first to accept gets the job.</p></div>`;
+  }
+
+  return `<h1>Bookings</h1><div class="muted">${now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</div>
+  <div class="tiles">
+    ${tile('New requests', requests.length, 'waiting to be worked', requests.length ? 'a' : 'g')}
+    ${tile('Unfilled next 7 days', urgent.length, unfilled.length + ' unfilled in total', urgent.length ? 'r' : 'g')}
+    ${tile('Today', todays.length, todays.filter(b => !b.interpreter_id).length + ' without an interpreter')}
+    ${tile('Funding alerts', alerts.length, 'low, used up or ending soon', alerts.length ? 'a' : 'g')}
+    ${tile('Timesheets in', sheets.length, 'ready to check and invoice')}
+  </div>
+  <div class="grid" style="grid-template-columns:minmax(320px,1fr) 2fr">
+    <div class="card"><h2>Unfilled queue</h2>${unfilled.length ? `<table><tr><th>When</th><th>Client</th><th>Type</th></tr>
+      ${unfilled.map(b => `<tr class="click ${b.id === S.ui.sel ? 'sel' : ''}" data-act="sel" data-id="${b.id}"><td><b>${when(b)}</b><div class="muted small">${esc(b.reference)}</div></td><td>${esc(b.client_name || '–')}<div class="muted small">${esc(b.organisation || '')}</div></td><td>${svc(b.service)}<div>${badge(b.status)}</div></td></tr>`).join('')}</table>` : '<div class="empty">Nothing unfilled. 🎉</div>'}</div>
+    ${matches || '<div class="card"><div class="empty">Pick a booking from the queue to see matches.</div></div>'}
+  </div>
+  <div class="grid g2" style="margin-top:16px">
+    <div class="card"><h2>Funding alerts</h2>${alerts.length ? `<table><tr><th>Holder</th><th>Used</th><th>Ends</th><th>Status</th></tr>
+      ${alerts.map(({ f, a }) => `<tr><td><b>${esc(f.holder_name || f.reference)}</b><div class="muted small">${esc(f.atw_reference || f.reference)}</div></td><td style="min-width:140px"><div class="bar"><i style="width:${funded(f)}%;background:${funded(f) >= 90 ? '#d43b3b' : '#004899'}"></i></div><div class="small muted">${gbp(f.amount_remaining)} left of ${gbp(f.award_amount)}</div></td><td>${fdatey(f.end_date)}</td><td>${badge(a === 'ending' ? 'pending' : a).replace('Pending', 'Ending soon')}</td></tr>`).join('')}</table>` : '<div class="empty">No funding alerts.</div>'}</div>
+    <div class="card"><h2>Timesheets in</h2>${sheets.length ? `<table><tr><th>Booking</th><th>Interpreter</th><th>Booked</th><th>Actual</th></tr>
+      ${sheets.map(b => `<tr><td><b>${esc(b.reference)}</b><div class="muted small">${when(b)}</div></td><td>${esc(b.interpreter_name || '')}</td><td>${hrs(b.duration_minutes)}</td><td><b>${hrs(b.actual_minutes)}</b></td></tr>`).join('')}</table>` : '<div class="empty">No timesheets waiting.</div>'}</div>
+  </div>
+  <div class="card" style="margin-top:16px"><h2>Confirmed, next 14 days</h2>${upcoming.length ? `<table><tr><th>When</th><th>Client</th><th>Interpreter</th><th>Type</th><th>Where</th><th>Status</th></tr>
+    ${upcoming.map(b => `<tr><td><b>${when(b)}</b><div class="muted small">${esc(b.reference)}</div></td><td>${esc(b.client_name || '')}</td><td>${esc(b.interpreter_name || '')}${b.coworker_name ? '<div class="muted small">+ ' + esc(b.coworker_name) + '</div>' : ''}</td><td>${svc(b.service)}</td><td>${where(b)}</td><td>${badge(b.status)}</td></tr>`).join('')}</table>` : '<div class="empty">Nothing confirmed in the next 14 days.</div>'}</div>`;
+}
+
+async function ACT(act, t) {
+  if (act === 'sel') { S.ui.sel = t.dataset.id; S.ui.pick = {}; return draw(); }
+  if (act === 'pick') { S.ui.pick[t.dataset.id] = t.checked; return draw(); }
+  if (act === 'send-offers') {
+    const ids = Object.keys(S.ui.pick).filter(k => S.ui.pick[k]);
+    if (!ids.length) return;
+    const b = S.data.bookings.find(x => x.id === S.ui.sel);
+    const scores = Object.fromEntries(rank(b, S.data).map(m => [m.p.id, m]));
+    await q(sb.from('booking_offers').insert(ids.map(id => ({ booking_id: b.id, interpreter_id: id, score: scores[id]?.score, reasons: scores[id]?.reasons, expires_at: startOf(b)?.toISOString() || null }))));
+    if (b.status === 'requested' || b.status === 'unfilled') await q(sb.from('bookings').update({ status: 'offered' }).eq('id', b.id));
+    S.ui.pick = {};
+    await load();
+    return flash(`Offer sent to ${ids.length} interpreter${ids.length > 1 ? 's' : ''}.`);
+  }
+}
+
+
+boot();
+})();
+</script>

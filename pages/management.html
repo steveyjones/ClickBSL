@@ -1,0 +1,301 @@
+<!-- ClickBSL ClickBSL Management — paste into a GHL page as a Custom Code element. Full-screen, live from Supabase. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.46.1/dist/umd/supabase.min.js"></script>
+<style>
+body{overflow-x:hidden}
+#cbsl{color-scheme:light;position:fixed!important;inset:0!important;z-index:2147483000;width:100vw!important;max-width:100vw!important;height:100vh;height:100dvh;margin:0!important;overflow-y:auto;overflow-x:hidden;box-sizing:border-box;background:#f3f6fb;font-family:Montserrat,system-ui,sans-serif;color:#04193f;font-size:14px;line-height:1.45}
+#cbsl *{box-sizing:border-box}
+#cbsl .top{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:16px;padding:12px 28px;background:#04193f;color:#fff}
+#cbsl .top img{height:30px}
+#cbsl .top .pt{font-weight:700;font-size:16px}
+#cbsl .top .sp{flex:1}
+#cbsl .top .who{font-size:13px;opacity:.85}
+#cbsl .wrap{max-width:1600px;margin:0 auto;padding:24px 28px 60px}
+#cbsl h1{font-size:24px;margin:0 0 4px;font-weight:800}
+#cbsl h2{font-size:16px;margin:0 0 12px;font-weight:700}
+#cbsl .muted{color:#5a6b86}
+#cbsl .small{font-size:12px}
+#cbsl .row{display:flex;gap:16px;flex-wrap:wrap;align-items:center}
+#cbsl .grid{display:grid;gap:16px}
+#cbsl .g2{grid-template-columns:repeat(auto-fit,minmax(420px,1fr))}
+#cbsl .g3{grid-template-columns:repeat(auto-fit,minmax(320px,1fr))}
+#cbsl .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin:18px 0}
+#cbsl .tile{background:#fff;border-radius:14px;padding:16px 18px;border:1px solid #e2e8f2;position:relative}
+#cbsl .tile .l{font-size:12px;color:#5a6b86;font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+#cbsl .tile .v{font-size:28px;font-weight:800;margin-top:4px}
+#cbsl .tile .s{font-size:12px;color:#5a6b86}
+#cbsl .tile.rag-g{border-left:5px solid #1a9e5c}#cbsl .tile.rag-a{border-left:5px solid #e8a317}#cbsl .tile.rag-r{border-left:5px solid #d43b3b}
+#cbsl .card{background:#fff;border-radius:14px;padding:18px 20px;border:1px solid #e2e8f2}
+#cbsl table{width:100%;border-collapse:collapse}
+#cbsl th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:#5a6b86;padding:8px 10px;border-bottom:1px solid #e2e8f2;white-space:nowrap}
+#cbsl td{padding:9px 10px;border-bottom:1px solid #eef2f8;vertical-align:top}
+#cbsl tr.sel td{background:#eaf1fb}
+#cbsl tr.click{cursor:pointer}#cbsl tr.click:hover td{background:#f6f9fd}
+#cbsl .b{display:inline-block;padding:2px 9px;border-radius:99px;font-size:11px;font-weight:700;background:#e9eef6;color:#04193f;white-space:nowrap}
+#cbsl .b.g{background:#dcf3e6;color:#11673d}#cbsl .b.a{background:#fdf0d5;color:#8a5a00}#cbsl .b.r{background:#fbe0e0;color:#9b1f1f}#cbsl .b.m{background:#fde0ef;color:#a1005a}#cbsl .b.bl{background:#dfeaf8;color:#004899}
+#cbsl button,#cbsl .btn{font:inherit;font-weight:700;border:0;border-radius:10px;padding:9px 16px;cursor:pointer;background:#004899;color:#fff;text-decoration:none;display:inline-block}
+#cbsl button.sec{background:#e9eef6;color:#04193f}#cbsl button.mag{background:#E6007E}#cbsl button.ghost{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.4)}
+#cbsl button.sm{padding:5px 11px;font-size:12px;border-radius:8px}
+#cbsl button:disabled{opacity:.5;cursor:default}
+#cbsl input,#cbsl select,#cbsl textarea{font:inherit;padding:9px 12px;border:1px solid #cfd8e6;border-radius:10px;background:#fff;color:#04193f}
+#cbsl textarea{width:100%;min-height:70px}
+#cbsl .seg{display:inline-flex;background:#e9eef6;border-radius:10px;padding:3px}
+#cbsl .seg button{background:transparent;color:#04193f;padding:6px 14px}
+#cbsl .seg button.on{background:#fff;box-shadow:0 1px 3px rgba(4,25,63,.15)}
+#cbsl .bar{height:9px;background:#e9eef6;border-radius:99px;overflow:hidden}
+#cbsl .bar i{display:block;height:100%;background:#004899}
+#cbsl .hbar{display:grid;grid-template-columns:130px 1fr 60px;gap:10px;align-items:center;margin:7px 0}
+#cbsl .login{max-width:420px;margin:10vh auto;background:#fff;border-radius:18px;padding:32px;border:1px solid #e2e8f2}
+#cbsl .login input{width:100%;margin:8px 0 14px}
+#cbsl .msg{padding:10px 14px;border-radius:10px;background:#eaf1fb;margin:10px 0;font-size:13px}
+#cbsl .msg.err{background:#fbe0e0;color:#9b1f1f}
+#cbsl .empty{padding:18px;text-align:center;color:#5a6b86}
+#cbsl .toggle{display:inline-flex;align-items:center;gap:10px;font-weight:700}
+#cbsl .sw{width:46px;height:26px;border-radius:99px;background:#cfd8e6;position:relative;cursor:pointer;border:0;padding:0}
+#cbsl .sw::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:.15s}
+#cbsl .sw.on{background:#1a9e5c}#cbsl .sw.on::after{left:23px}
+#cbsl .stack>*+*{margin-top:16px}
+@media (max-width:700px){#cbsl .wrap{padding:16px}#cbsl .g2,#cbsl .g3{grid-template-columns:1fr}#cbsl .top{padding:10px 16px}#cbsl .top .who{display:none}}
+</style>
+<div id="cbsl"><div class="wrap"><p class="muted">Loading…</p></div></div>
+<script>
+(function(){
+const SUPABASE_URL = 'https://wkfdcfxutaqmapbdqrpg.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_H24niZwUjLOKGCUUagjOng_GumCkEU9';
+const PORTAL = 'mgmt';
+const TITLE = 'ClickBSL Management';
+const ROLES = ["admin", "ops", "finance"];
+const BOOK_URL = ''; // set to the public booking page URL to show a "Book support" button
+const LOGO = 'https://assets.cdn.filesafe.space/jWVYkhK8m7JctGKdVpG4/media/de763ecc-6098-461a-9899-d89da1ae49da.png';
+
+const root = document.getElementById('cbsl');
+const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, storageKey: 'cbsl-auth', detectSessionInUrl: true } });
+const S = { me: null, user: null, ui: {} };
+
+// ---------- helpers ----------
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const gbp = v => v == null || v === '' ? '–' : '£' + Number(v).toLocaleString('en-GB', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+const num = v => Number(v || 0).toLocaleString('en-GB');
+const hrs = m => (Math.round((m || 0) / 6) / 10).toLocaleString('en-GB') + 'h';
+const d0 = d => { const x = new Date(d); x.setHours(0,0,0,0); return x; };
+const today = () => d0(new Date());
+const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+const pd = s => s ? new Date(s + (String(s).length === 10 ? 'T00:00:00' : '')) : null;
+const fdate = s => { const d = pd(s); return d ? d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) : '–'; };
+const fdatey = s => { const d = pd(s); return d ? d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '–'; };
+const daysTo = s => { const d = pd(s); return d ? Math.round((d0(d) - today()) / 864e5) : null; };
+const startOf = b => b.starts_at ? new Date(b.starts_at) : (b.start_date ? pd(b.start_date) : null);
+const endOf = b => { const s = startOf(b); return s ? new Date(s.getTime() + (b.duration_minutes || 60) * 6e4) : null; };
+const label = s => String(s ?? '').replace(/_/g, ' ').replace(/^./, c => c.toUpperCase());
+const SVC = { onsite: 'In person', remote: 'Remote video', on_demand: 'On demand' };
+const svc = s => SVC[s] || label(s);
+const STATUS_TONE = { requested: 'a', offered: 'bl', confirmed: 'g', in_progress: 'g', completed: 'g', timesheet_in: 'bl', invoiced: 'bl', paid: 'g', cancelled: 'r', unfilled: 'r', active: 'g', low: 'a', exhausted: 'r', expired: 'r', pending: 'a', sent: 'bl', accepted: 'g', declined: 'r' };
+const badge = s => `<span class="b ${STATUS_TONE[s] || ''}">${esc(label(s))}</span>`;
+const tile = (l, v, s = '', rag = '') => `<div class="tile ${rag ? 'rag-' + rag : ''}"><div class="l">${esc(l)}</div><div class="v">${v}</div><div class="s">${s}</div></div>`;
+const who = b => b.support_type === 'csw' ? 'CSW' : 'Interpreter';
+const when = b => `${fdate(b.start_date)} · ${esc(b.start_time || '')}`;
+const where = b => b.service === 'onsite' ? esc([b.town, b.postcode].filter(Boolean).join(', ') || 'In person') : esc(label(b.platform || 'video'));
+const funded = f => f.award_amount ? Math.min(100, Math.round(100 * (f.amount_used || 0) / f.award_amount)) : (f.minutes_allowance ? Math.min(100, Math.round(100 * (f.minutes_used || 0) / f.minutes_allowance)) : 0);
+const fundAlert = f => {
+  if (['exhausted', 'expired'].includes(f.status)) return f.status;
+  if (f.status === 'low' || funded(f) >= 90) return 'low';
+  const dt = daysTo(f.end_date); if (dt != null && dt <= 56) return 'ending';
+  return null;
+};
+const docRag = s => { const d = daysTo(s); return d == null ? ['r', 'Missing'] : d < 0 ? ['r', 'Expired'] : d <= 30 ? ['a', 'Due ' + fdatey(s)] : ['g', 'Valid to ' + fdatey(s)]; };
+const overlaps = (a1, a2, b1, b2) => a1 < b2 && b1 < a2;
+async function q(p) { const { data, error } = await p; if (error) throw error; return data; }
+function flash(text, err) { S.ui.flash = { text, err }; draw(); setTimeout(() => { if (S.ui.flash && S.ui.flash.text === text) { S.ui.flash = null; draw(); } }, 4000); }
+const flashHtml = () => S.ui.flash ? `<div class="msg ${S.ui.flash.err ? 'err' : ''}">${esc(S.ui.flash.text)}</div>` : '';
+
+// ---------- shell ----------
+function frame(body) {
+  return `<div class="top"><img src="${LOGO}" alt="ClickBSL"><div class="pt">${esc(TITLE)}</div><div class="sp"></div>`
+    + (S.user ? `<div class="who">${esc(S.me ? [S.me.first_name, S.me.last_name].filter(Boolean).join(' ') : S.user.email)}</div><button class="ghost sm" data-act="refresh">Refresh</button><button class="ghost sm" data-act="signout">Sign out</button>` : '')
+    + `</div><div class="wrap">${flashHtml()}${body}</div>`;
+}
+function loginView() {
+  const L = S.ui.login || (S.ui.login = { step: 'email' });
+  const body = L.step === 'email'
+    ? `<h1>Sign in</h1><p class="muted">Enter your email and we'll send you a sign-in code.</p>
+       <input id="cb-email" type="email" placeholder="you@example.com" value="${esc(L.email || '')}" autocomplete="email">
+       <button data-act="send-code" ${L.busy ? 'disabled' : ''}>${L.busy ? 'Sending…' : 'Email me a code'}</button>`
+    : `<h1>Check your email</h1><p class="muted">We sent a code to <b>${esc(L.email)}</b>. Enter it below, or click the link in the email.</p>
+       <input id="cb-code" inputmode="numeric" autocomplete="one-time-code" placeholder="Code">
+       <div class="row"><button data-act="verify" ${L.busy ? 'disabled' : ''}>${L.busy ? 'Checking…' : 'Sign in'}</button><button class="sec" data-act="restart">Use a different email</button></div>`;
+  return frame(`<div class="login"><img src="${LOGO}" alt="" style="height:34px;margin-bottom:18px;filter:none">${L.err ? `<div class="msg err">${esc(L.err)}</div>` : ''}${body}</div>`);
+}
+
+async function boot() {
+  const { data: { session } } = await sb.auth.getSession();
+  S.user = session?.user || null;
+  if (!S.user) return draw();
+  try {
+    const rows = await q(sb.from('people').select('*').eq('auth_user_id', S.user.id).limit(1));
+    S.me = rows[0] || null;
+  } catch (e) { S.me = null; }
+  if (!S.me || !S.me.roles.some(r => ROLES.includes(r))) { S.data = null; return draw(); }
+  await load();
+}
+async function load() {
+  try { S.data = await LOAD(); S.err = null; } catch (e) { S.err = e.message || String(e); }
+  draw();
+}
+function draw() {
+  if (!S.user) { root.innerHTML = loginView(); return; }
+  if (!S.me || !S.me.roles.some(r => ROLES.includes(r))) {
+    root.innerHTML = frame(`<div class="login"><h1>No access</h1><p class="muted">You're signed in as ${esc(S.user.email)}, but this page is for ${esc(ROLES.join(' / '))} accounts. Contact the ClickBSL team if you think this is wrong.</p></div>`);
+    return;
+  }
+  if (S.err) { root.innerHTML = frame(`<div class="msg err">Couldn't load data: ${esc(S.err)}</div>`); return; }
+  if (!S.data) { root.innerHTML = frame('<p class="muted">Loading…</p>'); return; }
+  const y = root.scrollTop;
+  root.innerHTML = frame(VIEW(S.data));
+  root.scrollTop = y;
+}
+
+root.addEventListener('click', async e => {
+  const t = e.target.closest('[data-act]'); if (!t) return;
+  const act = t.dataset.act, L = S.ui.login || {};
+  try {
+    if (act === 'send-code') {
+      const email = root.querySelector('#cb-email').value.trim().toLowerCase();
+      if (!/^\S+@\S+\.\S+$/.test(email)) { L.err = 'Please enter a valid email.'; return draw(); }
+      Object.assign(L, { email, busy: true, err: null }); draw();
+      const { error } = await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: true, emailRedirectTo: location.href.split('#')[0] } });
+      L.busy = false;
+      if (error) L.err = /not registered|403|signup/i.test(error.message) ? "That email isn't registered with ClickBSL." : error.message; else L.step = 'code';
+      return draw();
+    }
+    if (act === 'verify') {
+      const token = root.querySelector('#cb-code').value.replace(/\s/g, '');
+      L.busy = true; L.err = null; draw();
+      const { error } = await sb.auth.verifyOtp({ email: L.email, token, type: 'email' });
+      L.busy = false;
+      if (error) { L.err = 'That code didn\'t work. Check it, or request a new one.'; return draw(); }
+      return boot();
+    }
+    if (act === 'restart') { S.ui.login = { step: 'email' }; return draw(); }
+    if (act === 'signout') { await sb.auth.signOut(); S.user = S.me = S.data = null; S.ui = {}; return draw(); }
+    if (act === 'refresh') { return load(); }
+    await ACT(act, t, e);
+  } catch (err) { flash(err.message || String(err), true); }
+});
+root.addEventListener('keydown', e => {
+  if (e.key !== 'Enter') return;
+  if (e.target.id === 'cb-email') root.querySelector('[data-act="send-code"]')?.click();
+  if (e.target.id === 'cb-code') root.querySelector('[data-act="verify"]')?.click();
+});
+sb.auth.onAuthStateChange((ev) => { if (ev === 'SIGNED_IN' && !S.me) boot(); });
+
+// ---------- portal ----------
+// ===== Management (Sarah) =====
+const OWNERS = ['Sarah', 'Sabrina', 'Lucy', 'Steve'];
+async function LOAD() {
+  const [bookings, funding, ledger, interpreters, actions, notes] = await Promise.all([
+    q(sb.from('bookings').select('*').limit(5000)),
+    q(sb.from('funding_accounts').select('*')),
+    q(sb.from('ledger_entries').select('*').limit(5000)),
+    q(sb.from('people').select('id,first_name,last_name,nrcpd_expiry,dbs_expiry,insurance_expiry').contains('roles', ['interpreter'])),
+    q(sb.from('meeting_actions').select('*').order('done').order('due_date', { nullsFirst: false })),
+    q(sb.from('meeting_notes').select('*').order('created_at', { ascending: false }).limit(5)),
+  ]);
+  return { bookings, funding, ledger, interpreters, actions, notes };
+}
+
+function period() {
+  const p = S.ui.period || 'month', t = today();
+  let from, to, prevFrom;
+  if (p === 'week') { const dow = (t.getDay() + 6) % 7; from = addDays(t, -dow); to = addDays(from, 7); prevFrom = addDays(from, -7); }
+  else if (p === 'year') { from = new Date(t.getFullYear(), 0, 1); to = new Date(t.getFullYear() + 1, 0, 1); prevFrom = new Date(t.getFullYear() - 1, 0, 1); }
+  else { from = new Date(t.getFullYear(), t.getMonth(), 1); to = new Date(t.getFullYear(), t.getMonth() + 1, 1); prevFrom = new Date(t.getFullYear(), t.getMonth() - 1, 1); }
+  return { p, from, to, prevFrom };
+}
+function stats(list) {
+  const live = list.filter(b => b.status !== 'cancelled');
+  const filled = live.filter(b => b.interpreter_id);
+  return {
+    n: live.length, mins: live.reduce((s, b) => s + (b.duration_minutes || 0), 0),
+    revenue: live.reduce((s, b) => s + Number(b.charge_total || 0), 0),
+    fill: live.length ? Math.round(100 * filled.length / live.length) : null,
+    cancelled: list.length - live.length, live,
+  };
+}
+const delta = (a, b) => b ? `${a >= b ? '▲' : '▼'} ${Math.abs(Math.round(100 * (a - b) / b))}% vs last` : 'no previous data';
+
+function VIEW(D) {
+  const P = period();
+  const inP = (b, f, t) => { const s = startOf(b); return s && s >= f && s < t; };
+  const cur = stats(D.bookings.filter(b => inP(b, P.from, P.to)));
+  const prev = stats(D.bookings.filter(b => inP(b, P.prevFrom, P.from)));
+  const alerts = D.funding.filter(fundAlert);
+  const owed = D.ledger.filter(l => l.direction === 'debit' && ['charge', 'minutes_used'].includes(l.entry_type) && ['pending', 'posted', 'invoiced'].includes(l.status)).reduce((s, l) => s + Number(l.amount || 0), 0);
+  const fundLeft = D.funding.filter(f => ['active', 'low'].includes(f.status)).reduce((s, f) => s + Number(f.amount_remaining || 0), 0);
+  const fillRag = cur.fill == null ? '' : cur.fill >= 90 ? 'g' : cur.fill >= 75 ? 'a' : 'r';
+  const bySvc = {}, byStatus = {};
+  for (const b of cur.live) { bySvc[b.service] = (bySvc[b.service] || 0) + Number(b.charge_total || 0); }
+  for (const b of D.bookings.filter(b => inP(b, P.from, P.to))) byStatus[b.status] = (byStatus[b.status] || 0) + 1;
+  const maxSvc = Math.max(1, ...Object.values(bySvc)), maxSt = Math.max(1, ...Object.values(byStatus));
+  const t0 = today(), w1 = addDays(t0, 8);
+  const attention = [
+    ...D.bookings.filter(b => !b.interpreter_id && !['cancelled', 'completed', 'timesheet_in', 'invoiced', 'paid'].includes(b.status) && startOf(b) && startOf(b) >= t0 && startOf(b) < w1)
+      .map(b => ['r', `Unfilled: ${b.reference} · ${b.client_name || ''}`, when(b)]),
+    ...alerts.map(f => [fundAlert(f) === 'ending' ? 'a' : 'r', `Funding ${fundAlert(f) === 'ending' ? 'ending' : fundAlert(f)}: ${f.holder_name || f.reference}`, 'ends ' + fdatey(f.end_date)]),
+    ...D.interpreters.flatMap(p => [['NRCPD', p.nrcpd_expiry], ['DBS', p.dbs_expiry], ['Insurance', p.insurance_expiry]]
+      .filter(([, d]) => { const x = daysTo(d); return x == null || x <= 30; })
+      .map(([k, d]) => [daysTo(d) == null || daysTo(d) < 0 ? 'r' : 'a', `${k}: ${[p.first_name, p.last_name].join(' ')}`, d ? fdatey(d) : 'missing'])),
+    ...D.actions.filter(a => !a.done && a.due_date && daysTo(a.due_date) < 0).map(a => ['a', `Overdue action: ${a.title}`, (a.owner || '') + ' · ' + fdatey(a.due_date)]),
+  ];
+  const score = OWNERS.map(o => { const mine = D.actions.filter(a => a.owner === o); return { o, open: mine.filter(a => !a.done).length, done: mine.filter(a => a.done).length, late: mine.filter(a => !a.done && a.due_date && daysTo(a.due_date) < 0).length }; });
+  const plabel = { week: 'This week', month: 'This month', year: 'This year' }[P.p];
+
+  return `<div class="row" style="justify-content:space-between"><div><h1>Management</h1><div class="muted">${plabel}: ${P.from.toLocaleDateString('en-GB')} – ${addDays(P.to, -1).toLocaleDateString('en-GB')}</div></div>
+    <div class="seg">${['week', 'month', 'year'].map(p => `<button data-act="period" data-p="${p}" class="${P.p === p ? 'on' : ''}">${label(p)}</button>`).join('')}</div></div>
+  <div class="tiles">
+    ${tile('Bookings', num(cur.n), delta(cur.n, prev.n))}
+    ${tile('Hours booked', hrs(cur.mins), delta(cur.mins, prev.mins))}
+    ${tile('Revenue (booked)', gbp(cur.revenue), delta(cur.revenue, prev.revenue))}
+    ${tile('Fill rate', cur.fill == null ? '–' : cur.fill + '%', 'target 90%', fillRag)}
+    ${tile('Cancellations', num(cur.cancelled), cur.n + cur.cancelled ? Math.round(100 * cur.cancelled / (cur.n + cur.cancelled)) + '% of bookings' : '', cur.cancelled ? 'a' : 'g')}
+    ${tile('Funding alerts', alerts.length, gbp(fundLeft) + ' funding left across clients', alerts.length ? 'a' : 'g')}
+    ${tile('Owed to ClickBSL', gbp(owed), 'charges not yet paid', owed ? 'a' : 'g')}
+  </div>
+  <div class="grid g3">
+    <div class="card"><h2>Revenue by service</h2>${Object.keys(bySvc).length ? Object.entries(bySvc).map(([k, v]) => `<div class="hbar"><div>${svc(k)}</div><div class="bar"><i style="width:${100 * v / maxSvc}%"></i></div><div><b>${gbp(v)}</b></div></div>`).join('') : '<div class="empty">No priced bookings in this period.</div>'}
+      <p class="muted small">Revenue only counts bookings with a charge set.</p></div>
+    <div class="card"><h2>Bookings by status</h2>${Object.keys(byStatus).length ? Object.entries(byStatus).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<div class="hbar"><div>${label(k)}</div><div class="bar"><i style="width:${100 * v / maxSt}%;background:${k === 'cancelled' ? '#d43b3b' : '#004899'}"></i></div><div><b>${v}</b></div></div>`).join('') : '<div class="empty">No bookings in this period.</div>'}</div>
+    <div class="card"><h2>Scorecard</h2><table><tr><th>Owner</th><th>Open</th><th>Done</th><th>Overdue</th></tr>
+      ${score.map(s => `<tr><td><b>${s.o}</b></td><td>${s.open}</td><td>${s.done}</td><td>${s.late ? `<span class="b r">${s.late}</span>` : '<span class="b g">0</span>'}</td></tr>`).join('')}</table>
+      <p class="muted small">Based on meeting actions below.</p></div>
+  </div>
+  <div class="grid g2" style="margin-top:16px">
+    <div class="card"><h2>Needs attention</h2>${attention.length ? `<table>${attention.map(([r, t, s]) => `<tr><td style="width:14px"><span class="b ${r}">●</span></td><td>${esc(t)}</td><td class="muted small" style="white-space:nowrap">${esc(s)}</td></tr>`).join('')}</table>` : '<div class="empty">Nothing needs attention.</div>'}</div>
+    <div class="card"><h2>Meeting actions</h2>
+      <div class="row" style="margin-bottom:10px"><input id="ma-title" placeholder="New action" style="flex:1;min-width:180px"><select id="ma-owner">${OWNERS.map(o => `<option>${o}</option>`).join('')}</select><input id="ma-due" type="date"><button data-act="add-action">Add</button></div>
+      ${D.actions.length ? `<table>${D.actions.map(a => `<tr><td style="width:24px"><input type="checkbox" data-act="toggle-action" data-id="${a.id}" ${a.done ? 'checked' : ''}></td><td style="${a.done ? 'text-decoration:line-through;color:#5a6b86' : ''}">${esc(a.title)}</td><td class="small">${esc(a.owner || '')}</td><td class="small ${!a.done && a.due_date && daysTo(a.due_date) < 0 ? '' : 'muted'}" style="white-space:nowrap">${a.due_date ? fdatey(a.due_date) : ''}</td></tr>`).join('')}</table>` : '<div class="empty">No actions yet.</div>'}
+      <h2 style="margin-top:18px">Meeting notes</h2><textarea id="mn-body" placeholder="Notes from this week's meeting"></textarea><div style="margin-top:8px"><button class="sec" data-act="add-note">Save note</button></div>
+      ${D.notes.map(n => `<div class="msg small"><b>${new Date(n.created_at).toLocaleDateString('en-GB')}${n.author ? ' · ' + esc(n.author) : ''}</b><br>${esc(n.body).replace(/\n/g, '<br>')}</div>`).join('')}
+    </div>
+  </div>`;
+}
+
+async function ACT(act, t) {
+  if (act === 'period') { S.ui.period = t.dataset.p; return draw(); }
+  if (act === 'add-action') {
+    const title = root.querySelector('#ma-title').value.trim(); if (!title) return;
+    await q(sb.from('meeting_actions').insert({ title, owner: root.querySelector('#ma-owner').value, due_date: root.querySelector('#ma-due').value || null }));
+    return load();
+  }
+  if (act === 'toggle-action') { await q(sb.from('meeting_actions').update({ done: t.checked }).eq('id', t.dataset.id)); return load(); }
+  if (act === 'add-note') {
+    const body = root.querySelector('#mn-body').value.trim(); if (!body) return;
+    await q(sb.from('meeting_notes').insert({ body, author: S.me.first_name }));
+    return load();
+  }
+}
+
+
+boot();
+})();
+</script>
