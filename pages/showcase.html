@@ -1,0 +1,156 @@
+<!-- ClickBSL platform showcase: paste into a GHL Custom Code element. Full-screen. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{overflow-x:hidden}
+#cbx{color-scheme:light;position:fixed!important;inset:0!important;z-index:2147483000;width:100vw!important;max-width:100vw!important;height:100vh;height:100dvh;margin:0!important;overflow-y:auto;overflow-x:hidden;box-sizing:border-box;background:#f3f6fb;font-family:Montserrat,system-ui,sans-serif;color:#04193f;line-height:1.5}
+#cbx *{box-sizing:border-box}
+#cbx a{color:inherit}
+#cbx .hero{background:radial-gradient(1200px 500px at 85% -10%,rgba(230,0,126,.35),transparent 60%),linear-gradient(135deg,#04193f 0%,#004899 100%);color:#fff;padding:56px 32px 120px}
+#cbx .in{max-width:1280px;margin:0 auto}
+#cbx .brand{display:flex;align-items:center;gap:14px;margin-bottom:44px}
+#cbx .brand img{height:38px;background:#fff;border-radius:10px;padding:6px 10px}
+#cbx .brand span{font-weight:700;opacity:.8;font-size:14px;letter-spacing:.06em;text-transform:uppercase}
+#cbx h1{font-size:clamp(32px,4.6vw,58px);line-height:1.08;font-weight:800;margin:0 0 18px;max-width:900px}
+#cbx h1 em{font-style:normal;color:#ff4fb0}
+#cbx .lead{font-size:clamp(16px,1.6vw,20px);max-width:760px;opacity:.9;margin:0}
+#cbx .stats{display:flex;flex-wrap:wrap;gap:12px;margin-top:30px}
+#cbx .stat{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.2);border-radius:99px;padding:8px 16px;font-size:14px;font-weight:600}
+#cbx .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px;margin-top:-80px}
+#cbx .card{background:#fff;border-radius:22px;padding:30px 30px 26px;border:1px solid #e2e8f2;box-shadow:0 18px 40px -20px rgba(4,25,63,.35);display:flex;flex-direction:column;position:relative;overflow:hidden}
+#cbx .card::before{content:"";position:absolute;inset:0 0 auto 0;height:6px;background:var(--c)}
+#cbx .tag{display:inline-flex;align-items:center;gap:8px;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--c)}
+#cbx .ic{width:46px;height:46px;border-radius:14px;background:var(--bg);display:grid;place-items:center;margin-bottom:14px}
+#cbx .ic svg{width:24px;height:24px;stroke:var(--c);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#cbx h2{font-size:24px;margin:6px 0 6px;font-weight:800}
+#cbx .who{color:#5a6b86;font-size:14px;margin:0 0 16px}
+#cbx ul{list-style:none;padding:0;margin:0 0 22px;display:grid;gap:9px}
+#cbx li{display:grid;grid-template-columns:20px 1fr;gap:10px;font-size:14.5px}
+#cbx li::before{content:"";width:18px;height:18px;margin-top:2px;border-radius:50%;background:var(--bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23004899' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center/11px no-repeat}
+#cbx li b{font-weight:700}
+#cbx .go{margin-top:auto;display:inline-flex;align-items:center;justify-content:center;gap:10px;background:var(--c);color:#fff;text-decoration:none;font-weight:700;border-radius:12px;padding:13px 20px;align-self:flex-start;transition:transform .15s,box-shadow .15s}
+#cbx .go:hover{transform:translateY(-1px);box-shadow:0 10px 20px -10px var(--c)}
+#cbx .go svg{width:18px;height:18px;stroke:#fff;fill:none;stroke-width:2.4}
+#cbx .sec{padding:56px 32px 20px}
+#cbx h3{font-size:26px;margin:0 0 6px;font-weight:800}
+#cbx .sub{color:#5a6b86;margin:0 0 24px}
+#cbx .flow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+#cbx .step{background:#fff;border:1px solid #e2e8f2;border-radius:18px;padding:20px}
+#cbx .step .n{width:30px;height:30px;border-radius:50%;background:#E6007E;color:#fff;font-weight:800;display:grid;place-items:center;font-size:14px;margin-bottom:10px}
+#cbx .step b{display:block;margin-bottom:4px}
+#cbx .step p{margin:0;font-size:14px;color:#5a6b86}
+#cbx .stack{display:flex;flex-wrap:wrap;gap:10px;margin-top:8px}
+#cbx .chip{background:#fff;border:1px solid #e2e8f2;border-radius:99px;padding:8px 14px;font-size:13.5px;font-weight:600}
+#cbx .chip i{font-style:normal;color:#E6007E;margin-right:6px}
+#cbx footer{padding:40px 32px 60px;color:#5a6b86;font-size:13px}
+#cbx .note{background:#fff;border:1px dashed #cfd8e6;border-radius:14px;padding:14px 18px;font-size:13.5px;color:#5a6b86;margin-top:22px}
+@media (max-width:980px){#cbx .grid{grid-template-columns:1fr}#cbx .flow{grid-template-columns:1fr 1fr}}
+@media (max-width:600px){#cbx .hero{padding:36px 18px 100px}#cbx .sec,#cbx footer{padding-left:18px;padding-right:18px}#cbx .grid{margin-left:-14px;margin-right:-14px}#cbx .flow{grid-template-columns:1fr}#cbx .card{padding:24px 20px}}
+</style>
+
+<div id="cbx">
+  <header class="hero"><div class="in">
+    <div class="brand"><img src="https://assets.cdn.filesafe.space/jWVYkhK8m7JctGKdVpG4/media/de763ecc-6098-461a-9899-d89da1ae49da.png" alt="ClickBSL"><span>Platform preview</span></div>
+    <h1>One connected platform for <em>every</em> ClickBSL booking.</h1>
+    <p class="lead">Four portals, one live database, fully synced with the CRM. Clients book and track support, interpreters manage their work, the bookings team fills jobs fast and management sees the whole picture.</p>
+    <div class="stats">
+      <div class="stat">4 role-based portals</div>
+      <div class="stat">Live two-way CRM sync</div>
+      <div class="stat">Secure email sign-in</div>
+      <div class="stat">Access to Work funding tracked</div>
+    </div>
+  </div></header>
+
+  <main class="in" style="padding:0 32px">
+    <div class="grid">
+
+      <section class="card" style="--c:#004899;--bg:#e3edf9">
+        <div class="ic"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M8 15h3"/></svg></div>
+        <div class="tag">Bookings team</div>
+        <h2>Bookings &amp; Operations</h2>
+        <p class="who">The daily cockpit for coordinators: fill every job, fast.</p>
+        <ul>
+          <li><span><b>Live dashboard</b>: new requests, unfilled jobs this week, today's bookings, funding alerts, timesheets in</span></li>
+          <li><span><b>Unfilled queue</b> sorted by urgency, with full booking details at a click</span></li>
+          <li><span><b>Smart interpreter matching</b>: ranked by service, specialism, client preference and registration, with clashes and time off ruled out automatically</span></li>
+          <li><span><b>Send offers</b> to several interpreters at once. The first to accept gets the job.</span></li>
+          <li><span><b>Funding alerts</b> for Access to Work awards running low, used up or ending soon</span></li>
+          <li><span><b>Timesheets</b> ready to check and invoice, plus the confirmed schedule for the next 14 days</span></li>
+        </ul>
+        <a class="go" href="https://link.clickmovements.com/preview/RbgpmRzXmhmXUh2GkwZO" target="_blank" rel="noopener">Open Bookings <svg viewBox="0 0 24 24"><path d="M7 17 17 7M8 7h9v9"/></svg></a>
+      </section>
+
+      <section class="card" style="--c:#E6007E;--bg:#fde3f1">
+        <div class="ic"><svg viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 5-6"/></svg></div>
+        <div class="tag">Leadership</div>
+        <h2>Management</h2>
+        <p class="who">The weekly meeting screen: how the business is doing, at a glance.</p>
+        <ul>
+          <li><span><b>Week / Month / Year</b> view with comparison to the previous period</span></li>
+          <li><span><b>Key figures with traffic lights</b>: bookings, hours, revenue, fill rate against a 90% target, cancellations, funding at risk, money owed</span></li>
+          <li><span><b>Revenue by service</b> and <b>bookings by status</b> charts</span></li>
+          <li><span><b>Needs attention</b>: unfilled jobs, funding issues, interpreter documents expiring, overdue actions</span></li>
+          <li><span><b>Team scorecard</b>: open, done and overdue actions for each person</span></li>
+          <li><span><b>Meeting actions and notes</b> recorded in the same place</span></li>
+        </ul>
+        <a class="go" href="https://link.clickmovements.com/preview/O6flmwqmMMtZW3t2y638" target="_blank" rel="noopener">Open Management <svg viewBox="0 0 24 24"><path d="M7 17 17 7M8 7h9v9"/></svg></a>
+      </section>
+
+      <section class="card" style="--c:#0b8a5a;--bg:#dcf3e6">
+        <div class="ic"><svg viewBox="0 0 24 24"><path d="M18 11V6a2 2 0 0 0-4 0v5M14 10V4a2 2 0 0 0-4 0v6M10 10.5V6a2 2 0 0 0-4 0v8a8 8 0 0 0 16 0v-3a2 2 0 0 0-4 0"/></svg></div>
+        <div class="tag">Interpreters &amp; CSWs</div>
+        <h2>Interpreter Portal</h2>
+        <p class="who">Everything an interpreter needs on their phone, in one place.</p>
+        <ul>
+          <li><span><b>Job offers</b>: accept or decline in one tap. If someone else gets there first, you're told straight away.</span></li>
+          <li><span><b>My schedule</b> with addresses, who to ask for, and meeting links</span></li>
+          <li><span><b>Timesheets</b>: confirm attendance and actual minutes worked (proof of attendance)</span></li>
+          <li><span><b>Documents</b>: NRCPD, DBS and insurance expiry dates with traffic lights</span></li>
+          <li><span><b>Time off</b>: block out dates so they're never offered clashing work</span></li>
+          <li><span><b>On-demand switch</b>: go online or offline for instant video calls</span></li>
+        </ul>
+        <a class="go" href="https://link.clickmovements.com/preview/Uc1D7coytoPoHMfVHOMF" target="_blank" rel="noopener">Open Interpreter Portal <svg viewBox="0 0 24 24"><path d="M7 17 17 7M8 7h9v9"/></svg></a>
+      </section>
+
+      <section class="card" style="--c:#7a3fd1;--bg:#ece3fb">
+        <div class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></div>
+        <div class="tag">Deaf clients &amp; bookers</div>
+        <h2>Client Portal</h2>
+        <p class="who">A private space for clients to see and manage their support.</p>
+        <ul>
+          <li><span><b>Upcoming bookings</b> with interpreter name, place and join links</span></li>
+          <li><span><b>Cancel online</b>, with a clear warning about late-cancellation charges inside 48 hours</span></li>
+          <li><span><b>Access to Work funding</b>: amount used, amount left and end date, with a progress bar</span></li>
+          <li><span><b>Renewal reminders</b> before an award runs low or ends, so support isn't interrupted</span></li>
+          <li><span><b>Booking history</b>, including cancelled bookings</span></li>
+        </ul>
+        <a class="go" href="https://link.clickmovements.com/preview/rBuS0uHEdkuNoycFWSIb" target="_blank" rel="noopener">Open Client Portal <svg viewBox="0 0 24 24"><path d="M7 17 17 7M8 7h9v9"/></svg></a>
+      </section>
+
+    </div>
+    <div class="note">Each portal opens with a secure email sign-in. People only ever see their own information: clients see their own bookings, interpreters see their own jobs, and staff see everything.</div>
+  </main>
+
+  <section class="sec"><div class="in">
+    <h3>How it fits together</h3>
+    <p class="sub">One booking flows through the whole system without anyone retyping it.</p>
+    <div class="flow">
+      <div class="step"><div class="n">1</div><b>Client books</b><p>On the public booking form: interpreter or CSW, in person, video or live captions, up to 12 months ahead.</p></div>
+      <div class="step"><div class="n">2</div><b>CRM and platform update</b><p>The booking and client are created in the CRM and copied to the live database within seconds.</p></div>
+      <div class="step"><div class="n">3</div><b>Team fills the job</b><p>Ranked matches, one-click offers, and the first to accept is confirmed.</p></div>
+      <div class="step"><div class="n">4</div><b>Work, timesheet, invoice</b><p>The interpreter confirms attendance, funding is tracked, and management sees it all live.</p></div>
+    </div>
+
+    <h3 style="margin-top:44px">Running in the background</h3>
+    <p class="sub">Automations already built in the CRM.</p>
+    <div class="stack">
+      <span class="chip"><i>●</i>Branded funding emails: running low, used up, ending in 8 weeks, expired</span>
+      <span class="chip"><i>●</i>24-hour booking reminder by text</span>
+      <span class="chip"><i>●</i>Two-way sync: changes in the CRM or the portals appear in both</span>
+      <span class="chip"><i>●</i>Client transition pipeline</span>
+      <span class="chip"><i>●</i>Interpreter or CSW support type on every booking</span>
+    </div>
+  </div></section>
+
+  <footer><div class="in">Built by ClickMovements · Preview version, showing demo and test data</div></footer>
+</div>
