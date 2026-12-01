@@ -74,7 +74,7 @@ function VIEW(D) {
     ${tile('Unfilled next 7 days', urgent.length, unfilled.length + ' unfilled in total', urgent.length ? 'r' : 'g')}
     ${tile('Today', todays.length, todays.filter(b => !b.interpreter_id).length + ' without an interpreter')}
     ${tile('Funding alerts', alerts.length, 'low, used up or ending soon', alerts.length ? 'a' : 'g')}
-    ${tile('Timesheets in', sheets.length, 'ready to check and invoice')}
+    ${tile('Timesheets in', sheets.length, 'ready to approve')}
   </div>
   <div class="grid" style="grid-template-columns:minmax(320px,1fr) 2fr">
     <div class="card"><h2>Unfilled queue</h2>${unfilled.length ? `<table><tr><th>When</th><th>Client</th><th>Type</th></tr>
@@ -84,14 +84,44 @@ function VIEW(D) {
   <div class="grid g2" style="margin-top:16px">
     <div class="card"><h2>Funding alerts</h2>${alerts.length ? `<table><tr><th>Holder</th><th>Used</th><th>Ends</th><th>Status</th></tr>
       ${alerts.map(({ f, a }) => `<tr><td><b>${esc(f.holder_name || f.reference)}</b><div class="muted small">${esc(f.atw_reference || f.reference)}</div></td><td style="min-width:140px"><div class="bar"><i style="width:${funded(f)}%;background:${funded(f) >= 90 ? '#d43b3b' : '#004899'}"></i></div><div class="small muted">${gbp(f.amount_remaining)} left of ${gbp(f.award_amount)}</div></td><td>${fdatey(f.end_date)}</td><td>${badge(a === 'ending' ? 'pending' : a).replace('Pending', 'Ending soon')}</td></tr>`).join('')}</table>` : '<div class="empty">No funding alerts.</div>'}</div>
-    <div class="card"><h2>Timesheets in</h2>${sheets.length ? `<table><tr><th>Booking</th><th>Interpreter</th><th>Booked</th><th>Actual</th></tr>
-      ${sheets.map(b => `<tr><td><b>${esc(b.reference)}</b><div class="muted small">${when(b)}</div></td><td>${esc(b.interpreter_name || '')}</td><td>${hrs(b.duration_minutes)}</td><td><b>${hrs(b.actual_minutes)}</b></td></tr>`).join('')}</table>` : '<div class="empty">No timesheets waiting.</div>'}</div>
+    <div class="card"><h2>Timesheets in</h2>${sheets.length ? `<table><tr><th>Booking</th><th>Interpreter</th><th>Booked</th><th>Actual</th><th></th></tr>
+      ${sheets.map(b => `<tr><td><b>${esc(b.reference)}</b><div class="muted small">${when(b)}</div></td><td>${esc(b.interpreter_name || '')}</td><td>${hrs(b.duration_minutes)}</td><td><b>${hrs(b.actual_minutes)}</b></td><td><button class="sm" data-act="approve" data-id="${b.id}">Approve</button></td></tr>`).join('')}</table><p class="muted small">Approving adds the charge and the interpreter payout to the ledger and takes the charge off the client's funding.</p>` : '<div class="empty">No timesheets waiting.</div>'}</div>
   </div>
   <div class="card" style="margin-top:16px"><h2>Confirmed, next 14 days</h2>${upcoming.length ? `<table><tr><th>When</th><th>Client</th><th>Interpreter</th><th>Type</th><th>Where</th><th>Status</th></tr>
-    ${upcoming.map(b => `<tr><td><b>${when(b)}</b><div class="muted small">${esc(b.reference)}</div></td><td>${esc(b.client_name || '')}</td><td>${esc(b.interpreter_name || '')}${b.coworker_name ? '<div class="muted small">+ ' + esc(b.coworker_name) + '</div>' : ''}</td><td>${svc(b.service)}</td><td>${where(b)}</td><td>${badge(b.status)}</td></tr>`).join('')}</table>` : '<div class="empty">Nothing confirmed in the next 14 days.</div>'}</div>`;
+    ${upcoming.map(b => `<tr><td><b>${when(b)}</b><div class="muted small">${esc(b.reference)}</div></td><td>${esc(b.client_name || '')}</td><td>${esc(b.interpreter_name || '')}${b.coworker_name ? '<div class="muted small">+ ' + esc(b.coworker_name) + '</div>' : ''}</td><td>${svc(b.service)}</td><td>${where(b)}</td><td>${badge(b.status)}</td></tr>`).join('')}</table>` : '<div class="empty">Nothing confirmed in the next 14 days.</div>'}</div>  <div class="card" style="margin-top:16px"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Interpreters &amp; CSWs</h2><button class="sm" data-act="team-new">${S.ui.teamNew ? 'Close' : 'Add interpreter'}</button></div>
+    ${S.ui.teamNew ? `<div class="grid g3" style="margin:14px 0">
+      <input id="tn-first" placeholder="First name"><input id="tn-last" placeholder="Last name"><input id="tn-email" type="email" placeholder="Email (used to sign in)">
+      <input id="tn-phone" placeholder="Mobile"><select id="tn-gender"><option value="">Gender (optional)</option><option value="female">Female</option><option value="male">Male</option></select><input id="tn-postcode" placeholder="Base postcode">
+      <input id="tn-radius" type="number" placeholder="Travel radius (miles)"><input id="tn-nrcpd" placeholder="NRCPD number"><label class="small">NRCPD expiry <input id="tn-nrcpd-exp" type="date"></label>
+      <label class="small">DBS expiry <input id="tn-dbs" type="date"></label><label class="small">Insurance expiry <input id="tn-ins" type="date"></label>
+      <div class="small"><b>Services</b><br>${['onsite', 'remote', 'on_demand'].map(v => `<label style="margin-right:10px"><input type="checkbox" class="tn-svc" value="${v}" checked> ${svc(v)}</label>`).join('')}</div>
+      <div class="small" style="grid-column:span 2"><b>Specialisms</b><br>${['medical', 'work', 'education', 'legal', 'social_care', 'other'].map(v => `<label style="margin-right:10px"><input type="checkbox" class="tn-spec" value="${v}"> ${label(v)}</label>`).join('')}</div>
+      <div><button data-act="team-save">Save interpreter</button></div></div>` : ''}
+    ${D.interpreters.length ? `<table><tr><th>Name</th><th>Services</th><th>NRCPD</th><th>DBS</th><th>Insurance</th><th>On demand</th></tr>
+      ${D.interpreters.map(p => { const c = d => { const [r, t] = docRag(d); return `<span class="b ${r}">${esc(t)}</span>`; }; return `<tr><td><b>${esc([p.first_name, p.last_name].filter(Boolean).join(' '))}</b><div class="muted small">${esc(p.email || '')}${p.base_postcode ? ' · ' + esc(p.base_postcode) : ''}</div></td><td class="small">${(p.services || []).map(svc).join(', ')}</td><td>${c(p.nrcpd_expiry)}</td><td>${c(p.dbs_expiry)}</td><td>${c(p.insurance_expiry)}</td><td>${p.on_demand_online ? '<span class="b g">Online</span>' : '<span class="b">Offline</span>'}</td></tr>`; }).join('')}</table>` : '<div class="empty">No interpreters yet. Add the first one above.</div>'}
+    <p class="muted small">Interpreters sign in to their portal with the email saved here.</p></div>`;
 }
 
 async function ACT(act, t) {
+  if (act === 'team-new') { S.ui.teamNew = !S.ui.teamNew; return draw(); }
+  if (act === 'team-save') {
+    const v = id => root.querySelector('#' + id)?.value.trim() || null;
+    const email = (v('tn-email') || '').toLowerCase();
+    if (!v('tn-first') || !/^\S+@\S+\.\S+$/.test(email)) return flash('First name and a valid email are needed.', true);
+    const row = { roles: ['interpreter'], first_name: v('tn-first'), last_name: v('tn-last'), email, phone: v('tn-phone'), gender: v('tn-gender'),
+      base_postcode: v('tn-postcode') ? v('tn-postcode').toUpperCase() : null, travel_radius_miles: v('tn-radius') ? Number(v('tn-radius')) : null,
+      nrcpd_number: v('tn-nrcpd'), nrcpd_expiry: v('tn-nrcpd-exp'), dbs_expiry: v('tn-dbs'), insurance_expiry: v('tn-ins'),
+      services: [...root.querySelectorAll('.tn-svc:checked')].map(x => x.value), specialisms: [...root.querySelectorAll('.tn-spec:checked')].map(x => x.value) };
+    const { data: existing } = await sb.from('people').select('id, roles').ilike('email', email).maybeSingle();
+    if (existing) { await q(sb.from('people').update({ ...row, roles: [...new Set([...(existing.roles || []), 'interpreter'])] }).eq('id', existing.id)); }
+    else await q(sb.from('people').insert(row));
+    S.ui.teamNew = false; await load(); return flash('Interpreter saved. They can now sign in to the interpreter portal.');
+  }
+  if (act === 'approve') {
+    const { error } = await sb.rpc('approve_timesheet', { p_booking: t.dataset.id });
+    if (error) return flash(error.message, true);
+    await load(); return flash('Timesheet approved. Charge and payout added to the ledger.');
+  }
   if (act === 'sel') { S.ui.sel = t.dataset.id; S.ui.pick = {}; return draw(); }
   if (act === 'pick') { S.ui.pick[t.dataset.id] = t.checked; return draw(); }
   if (act === 'send-offers') {

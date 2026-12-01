@@ -19,7 +19,7 @@ function VIEW(D) {
   const week = upcoming.filter(b => startOf(b) < addDays(t0, 8));
   const mStart = new Date(t0.getFullYear(), t0.getMonth(), 1), mEnd = new Date(t0.getFullYear(), t0.getMonth() + 1, 1);
   const monthMins = D.jobs.filter(b => startOf(b) && startOf(b) >= mStart && startOf(b) < mEnd).reduce((s, b) => s + (b.actual_minutes || b.duration_minutes || 0), 0);
-  const toSheet = D.jobs.filter(b => endOf(b) && endOf(b) < now && ['confirmed', 'in_progress', 'completed'].includes(b.status));
+  const toSheet = D.jobs.filter(b => endOf(b) && endOf(b) < now && ['confirmed', 'in_progress'].includes(b.status) && b.actual_minutes == null);
   const docs = [['NRCPD registration', me.nrcpd_expiry], ['DBS check', me.dbs_expiry], ['Insurance', me.insurance_expiry]];
   const docBad = docs.filter(([, d]) => docRag(d)[0] !== 'g').length;
 
