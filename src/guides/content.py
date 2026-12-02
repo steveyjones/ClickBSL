@@ -12,7 +12,7 @@ GUIDES['bookings'] = dict(
     steps=[
         dict(who='client', icon='form', short='Request comes in', title='A booking request comes in',
              body=P('A client, a booker at an organisation or the team itself asks for support. Each request gets a reference like <b>CBSL-…</b> and starts as <b>Requested</b>.')
-             + UL('Website booking form (the Get started flow)', 'Client portal and organisation portal: <i>Book support</i>', 'The bookings team, for phone or email requests'),
+             + UL('The ClickBSL app: <i>Book</i> tab', 'Website booking form (the Get started flow)', 'Client portal and organisation portal: <i>Book support</i>', 'The bookings team, for phone or email requests'),
              where='Bookings page → <b>Unfilled queue</b>. It also appears in GHL as a Booking record.'),
         dict(who='team', icon='search', short='Find a match', title='Find the right interpreter',
              body=P('Pick the booking in the Unfilled queue. The page ranks every interpreter and CSW and explains why.')
@@ -148,9 +148,9 @@ GUIDES['applications'] = dict(
 GUIDES['app'] = dict(
     short='The app', eyebrow='How it works · The ClickBSL app',
     title='How the ClickBSL app works',
-    lead='One app for Deaf clients, interpreters and staff. Instant video interpreting at the tap of a button, plus everything booked ahead.',
+    lead='One app for Deaf clients, interpreters and staff. Instant video interpreting at the tap of a button, and booking an interpreter ahead, online or in person.',
     actors=['client', 'interp', 'system', 'team'],
-    steps_sub='What happens when a client taps for an interpreter right now.',
+    steps_sub='Two ways to get an interpreter in the app. First: instant video, right now.',
     steps=[
         dict(who='client', icon='phone', short='Sign in', title='Sign in with an email code',
              body=P('No passwords. The app emails a code and the person types it in. What they see depends on who they are: client, interpreter or staff.')),
@@ -166,6 +166,12 @@ GUIDES['app'] = dict(
         dict(who='system', icon='clock', short='Minutes taken off', title='Minutes are recorded',
              body=P('Time runs from when the interpreter accepts to when the call ends, rounded up to the whole minute, and comes off the client\'s minutes. If nobody accepts, the client can cancel and nothing is charged.')),
     ],
+    steps2=('Booking ahead in the app', 'Second: booking an interpreter or CSW for a set date and time, in person or on video. It lands in exactly the same place as a website booking.', [
+        dict(who='client', icon='cal', title='Open the Book tab', body=P('Choose an <b>interpreter or CSW</b>, <b>in person or remote video</b>, what it\'s for (work, medical, education, legal, social care, other), the date, start time and how long.')),
+        dict(who='client', icon='form', title='Where, and any preferences', body=UL('<b>In person:</b> address, town and postcode', '<b>Remote:</b> ClickBSL video, Zoom, Teams or Google Meet, with the meeting link', 'Interpreter preference, the Deaf person\'s name if it isn\'t them, and notes (who to ask for, access needs)')),
+        dict(who='system', icon='check', title='Booking created', body=P('They get a reference straight away. The booking appears in the bookings team\'s <b>Unfilled queue</b> as <b>Requested</b>, and in GHL.'), where='Bookings page → <b>Unfilled queue</b>'),
+        dict(who='team', icon='send', title='Matched and confirmed as normal', body=P('The team sends offers, an interpreter accepts, and the client sees the confirmed booking in the app\'s <b>Bookings</b> tab. From here it follows <i>How bookings work</i>.'), where='App → <b>Bookings</b> tab'),
+    ]),
     lanes=[('client', ['Instant video: Call, Meet, Read & write, Tech', 'Book support ahead, online or in person', 'See bookings and cancel', 'See minutes and funding']),
            ('interp', ['Go online to take instant calls', 'Accept or decline booking offers', 'See upcoming jobs', 'Send timesheets']),
            ('team', ['Ops board: today\'s bookings and live calls', 'Same sign-in as the web pages']),

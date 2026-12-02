@@ -142,6 +142,14 @@ def page(key, g):
            f'<span class="eyebrow">{g["eyebrow"]}</span><h1>{g["title"]}</h1><p class="lead">{g["lead"]}</p><div class="chips">{chips}</div></div></header>',
            f'<div class="in"><div class="glance" style="--n:{len(g["steps"])}">{glance}</div></div>',
            f'<section><div class="in"><h2>Step by step</h2><p class="sub">{g["steps_sub"]}</p><div class="steps">{steps}</div></div></section>']
+    if g.get('steps2'):
+        t2, sub2, st2 = g['steps2']
+        steps2 = ''.join(
+            f'<div class="st" style="{actor(s["who"])[0]}"><div class="dot">{svg(s["icon"])}<em>{i + 1}</em></div><div class="card">'
+            f'<span class="who">{actor(s["who"])[1]}</span><h3>{s["title"]}</h3>{s["body"]}'
+            + (f'<div class="where"><b>Where:</b> {s["where"]}</div>' if s.get('where') else '') + '</div></div>'
+            for i, s in enumerate(st2))
+        out.append(f'<section><div class="in"><h2>{t2}</h2><p class="sub">{sub2}</p><div class="steps">{steps2}</div></div></section>')
     if g.get('example'):
         e = g['example']
         out.append(f'<section><div class="in"><h2>{e["title"]}</h2><p class="sub">{e["sub"]}</p><div class="ex">'
