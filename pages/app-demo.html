@@ -43,8 +43,8 @@ h2{font-size:22px;margin:6px 0 4px;line-height:1.15}h3{font-size:16px;margin:16p
 .card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:14px 16px;margin-top:12px}
 .big{font-size:34px;font-weight:800;line-height:1;color:var(--blue)}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
-.tile{font:inherit;text-align:left;border:0;border-radius:18px;padding:16px;min-height:104px;color:#fff;cursor:pointer;display:flex;flex-direction:column;justify-content:space-between}
-.tile b{font-size:17px}.tile span{font-size:12px;opacity:.85}
+.tile{font:inherit;text-align:left;border:1px solid #e2e8f2;border-radius:18px;padding:14px 16px;min-height:120px;background:#fff;color:#04193f;cursor:pointer;display:flex;flex-direction:column;justify-content:space-between;gap:8px;box-shadow:0 2px 8px rgba(4,25,63,.06)}.tile:active{transform:scale(.98)}
+.tile b{font-size:17px}.tile span span{font-size:12px;color:#5a6b86}
 .btn{font:inherit;font-weight:700;border:0;border-radius:14px;padding:13px 16px;min-height:48px;width:100%;cursor:pointer;background:var(--blue);color:#fff;margin-top:12px}
 .btn.pink{background:var(--pink)}.btn.ghost{background:#e9eef6;color:#04193f}.btn.sm{width:auto;min-height:40px;padding:8px 14px;margin:0;font-size:14px}
 label{display:block;font-size:13px;font-weight:700;margin:12px 0 4px}
@@ -76,7 +76,7 @@ label{display:block;font-size:13px;font-weight:700;margin:12px 0 4px}
 <div id="cbdemo">
 <section class="band"><div class="wrap">
   <div>
-    <div class="logo">Click<b>BSL</b></div>
+    <img src="https://cdn.jsdelivr.net/gh/steveyjones/ClickBSL@main/assets/brand/clickbsl-logo-white-800.png" alt="ClickBSL" style="height:44px;width:auto;display:block">
     <h1>The ClickBSL app, ready to try.</h1>
     <p class="lead">One app and one simple sign-in for Deaf clients, interpreters and the bookings team. Pick a role and tap around the phone.</p>
     <div class="roles" id="roles"><button data-role="client" class="on">Deaf client</button><button data-role="interp">Interpreter</button><button data-role="staff">Bookings team</button></div>
@@ -109,14 +109,14 @@ let timer=null,secs=0,findT=null,simT=null;
 function toast(text,pink){S.toast={text,pink};draw();setTimeout(()=>{if(S.toast&&S.toast.text===text){S.toast=null;draw()}},3200)}
 function pill(st){const c=/Confirmed|Completed|Accepted/.test(st)?'g':/arranged|Waiting/.test(st)?'a':/Cancelled/.test(st)?'p':'';return `<span class="pill ${c}">${esc(st)}</span>`}
 function signIn(){return `<div class="body" style="display:flex;flex-direction:column;justify-content:center">
-  <div class="logo" style="font-size:34px;color:#004899;text-align:center">Click<b>BSL</b></div>
+  <img src="https://cdn.jsdelivr.net/gh/steveyjones/ClickBSL@main/assets/brand/clickbsl-logo-800.png" alt="ClickBSL" style="height:46px;width:auto;display:block;margin:0 auto">
   ${S.step==='email'?`<h2 style="text-align:center;margin-top:24px">Sign in</h2><p class="mut" style="text-align:center">We'll email you a code. No password needed.</p>
   <label for="em">Email</label><input id="em" type="email" placeholder="you@example.com" value="${esc(S.email)}"><button class="btn pink" data-a="send">Email me a code</button>`
   :`<h2 style="text-align:center;margin-top:24px">Enter your code</h2><p class="mut" style="text-align:center">Sent to ${esc(S.email||'your email')}. In this demo any code works.</p>
   <label for="cd">Code</label><input id="cd" inputmode="numeric" placeholder="123456"><button class="btn pink" data-a="verify">Sign in</button><button class="btn ghost" data-a="back">Use a different email</button>`}</div>`}
 function home(){const n=S.bookings[0];return `<h2>Hi ${NAMES.client}</h2><p class="mut">Who do you need to talk to?</p>
   <div class="card row"><div><div class="mut">Minutes left</div><div class="big">${S.minutes}</div></div><span class="pill g">Home package</span></div>
-  <div class="grid2">${[['Call','A phone call','#004899'],['Meet','A video meeting','#E6007E'],['Read & write','Letters and forms','#7a3fd1'],['Tech help','Get set up','#0b8a5a']].map(([b,s,c])=>`<button class="tile" style="background:${c}" data-a="request" data-m="${b}"><b>${b}</b><span>${s}</span></button>`).join('')}</div>
+  <div class="grid2">${[['Call','A phone call','call'],['Meet','A video meeting','meet'],['Read & write','Letters and forms','read-write'],['Tech help','Get set up','tech']].map(([b,s,i])=>`<button class="tile" data-a="request" data-m="${b}"><img src="https://cdn.jsdelivr.net/gh/steveyjones/ClickBSL@main/assets/brand/icons/${i}.svg" alt="" width="46" height="46"><span><b>${b}</b><br><span>${s}</span></span></button>`).join('')}</div>
   <div class="card"><div class="row"><b>Need someone in person?</b><button class="btn sm pink" data-a="tab" data-t="book">Book</button></div><p class="mut" style="margin-top:6px">Book an interpreter or CSW ahead of time.</p></div>
   ${n?`<div class="card"><div class="mut">Next booking</div><b>${esc(n.d)} · ${esc(n.t)}</b><div class="mut">${esc(n.svc)} · ${esc(n.where)}</div></div>`:''}`}
 function book(){const F=S.form;return `<h2>Book support</h2><p class="mut">We'll confirm your interpreter by email.</p>
@@ -157,7 +157,7 @@ function draw(){const y=scr.querySelector('.body')?.scrollTop||0;
   const head=`<div class="sb"><span>9:41</span><span>●●● ▮</span></div>`;
   if(!S.signed){scr.innerHTML=head+signIn();return}
   const views={home,book,bookings,account,live,work,board};
-  scr.innerHTML=head+`<div class="top"><div class="logo">Click<b>BSL</b></div><span class="pill">${S.role==='client'?'Client':S.role==='interp'?'Interpreter':'Staff'}</span></div><div class="body">${views[S.tab]()}</div>
+  scr.innerHTML=head+`<div class="top"><img src="https://cdn.jsdelivr.net/gh/steveyjones/ClickBSL@main/assets/brand/clickbsl-logo-800.png" alt="ClickBSL" style="height:26px;width:auto"><span class="pill">${S.role==='client'?'Client':S.role==='interp'?'Interpreter':'Staff'}</span></div><div class="body">${views[S.tab]()}</div>
   <nav class="tabs">${TABS[S.role].map(([k,i,l])=>`<button class="${S.tab===k?'on':''}" data-a="tab" data-t="${k}"><i>${i}</i>${l}</button>`).join('')}</nav>`
   +(S.call?callScreen():'')+(S.toast?`<div class="toast ${S.toast.pink?'pinkt':''}">${esc(S.toast.text)}</div>`:'');
   const b=scr.querySelector('.body');if(b)b.scrollTop=y}
