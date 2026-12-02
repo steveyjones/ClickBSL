@@ -152,13 +152,32 @@ function ghlClient(token, locationId = GHL_LOCATION_ID) {
       const props = toGhl(row, fields);
       const ref = props[uniqueKey];
       const found = await call("POST", `/objects/${key}/records/search`, { locationId, page: 1, pageLimit: 100, query: String(ref) });
-      const hit = (found.records || []).find((r) => r.properties?.[uniqueKey] === ref);
-      if (hit) { await call("PUT", `/objects/${key}/records/${hit.id}?locationId=${locationId}`, { properties: props }); return { id: hit.id }; }
-      const made = await call("POST", `/objects/${key}/records`, { locationId, properties: props });
-      return { id: made.record.id };
+      const hit = (found.records || []).find((r) => String(r.properties?.[uniqueKey]).toLowerCase() === String(ref).toLowerCase());
+      if (hit) { await this.updateRecord(object, hit.id, row, fields); return { id: hit.id }; }
+      try {
+        const made = await call("POST", `/objects/${key}/records`, { locationId, properties: props });
+        return { id: made.record.id };
+      } catch (e) {
+        // Two syncs of a brand-new row can race (insert + immediate update): the loser finds the record and updates it instead
+        if (!/same value/i.test(String(e))) throw e;
+        await new Promise((r) => setTimeout(r, 1500));
+        const again = await call("POST", `/objects/${key}/records/search`, { locationId, page: 1, pageLimit: 100, query: String(ref) });
+        const twin = (again.records || []).find((r) => String(r.properties?.[uniqueKey]).toLowerCase() === String(ref).toLowerCase());
+        if (!twin) throw e;
+        await this.updateRecord(object, twin.id, row, fields);
+        return { id: twin.id };
+      }
     },
     async updateRecord(object, id, row, fields) {
-      await call("PUT", `/objects/${OBJECT_KEYS[object]}/records/${id}?locationId=${locationId}`, { properties: toGhl(row, fields) });
+      const props = toGhl(row, fields);
+      try { await call("PUT", `/objects/${OBJECT_KEYS[object]}/records/${id}?locationId=${locationId}`, { properties: props }); }
+      catch (e) {
+        // GHL accepts multi-option fields on create but rejects them on update ("unexpected format"): resend without them
+        const multi = fields.filter((f) => f.kind === "options").map((f) => f.ghl);
+        if (!/unexpected format/i.test(String(e)) || !multi.some((k) => k in props)) throw e;
+        for (const k of multi) delete props[k];
+        await call("PUT", `/objects/${OBJECT_KEYS[object]}/records/${id}?locationId=${locationId}`, { properties: props });
+      }
     },
     async upsertContact(c) {
       const r = await call("POST", "/contacts/upsert", { locationId, country: "GB", ...c });

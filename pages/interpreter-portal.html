@@ -232,7 +232,7 @@ async function LOAD() {
     q(sb.from('bookings').select('*').or(`interpreter_id.eq.${me},coworker_id.eq.${me}`).neq('status', 'cancelled').order('starts_at')),
     q(sb.from('availability').select('*').eq('interpreter_id', me).gte('ends_at', new Date().toISOString()).order('starts_at')),
     q(sb.from('people').select('*').eq('id', me).single()),
-    q(sb.from('timesheets').select('*, expenses:timesheet_expenses(*), booking:bookings(reference,start_date,start_time,service,client_name,deaf_person_name)').eq('interpreter_id', me).order('submitted_at', { ascending: false }).limit(50)),
+    q(sb.from('timesheets').select('id,booking_id,interpreter_id,start_time,end_time,break_minutes,worked_minutes,miles,travel_minutes,notes,status,client_confirmed_at,client_note,submitted_at,decided_at,decided_by,reject_reason,quote, expenses:timesheet_expenses(*), booking:bookings(reference,start_date,start_time,service,client_name,deaf_person_name)').eq('interpreter_id', me).order('submitted_at', { ascending: false }).limit(50)),
   ]);
   return { V, subj: meRow, offers: offers.filter(o => o.booking), jobs, avail, sheets };
 }

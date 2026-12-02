@@ -1,0 +1,5 @@
+-- Fixes from the 2 Dec deep test (applied as migrations):
+-- timesheet_confirm_link(p_ts) created (staff only) - "Copy client confirm link" called a missing function.
+-- timesheets.confirm_token hidden: table SELECT revoked from authenticated/anon, column list granted (portals select explicit columns).
+-- resolve_timesheet(p_ts, p_note): staff can mark a queried timesheet resolved so it can be approved.
+-- create_booking / org_create_booking reject dates in the past.

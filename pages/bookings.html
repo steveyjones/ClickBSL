@@ -230,7 +230,7 @@ async function LOAD() {
     q(sb.from('people').select('*').contains('roles', ['interpreter'])),
     q(sb.from('booking_offers').select('*')),
     q(sb.from('availability').select('*').gte('ends_at', new Date().toISOString())),
-    q(sb.from('timesheets').select('*, expenses:timesheet_expenses(*)').in('status', ['submitted', 'confirmed', 'disputed']).order('submitted_at')),
+    q(sb.from('timesheets').select('id,booking_id,interpreter_id,start_time,end_time,break_minutes,worked_minutes,miles,travel_minutes,notes,status,client_confirmed_at,client_note,submitted_at,decided_at,decided_by,reject_reason,quote, expenses:timesheet_expenses(*)').in('status', ['submitted', 'confirmed', 'disputed']).order('submitted_at')),
     q(sb.from('app_settings').select('key, value')),
     q(sb.from('payment_events').select('*').order('received_at', { ascending: false }).limit(10)),
   ]);
@@ -330,7 +330,7 @@ function VIEW(D) {
           ${(t.expenses || []).length ? '<div>' + t.expenses.map(e => esc(label(e.kind)) + ' ' + gbp(e.amount) + (e.receipt_path && D.receiptUrls[e.receipt_path] ? ` <a href="${esc(D.receiptUrls[e.receipt_path])}" target="_blank" rel="noopener">receipt</a>` : e.receipt_path ? '' : ' <span class="muted">(no receipt)</span>')).join(' · ') + '</div>' : ''}
           <div>Client <b>${gbp(qt.charge)}</b> · Interpreter <b>${gbp(qt.payout)}</b>${qt.charge ? ` · margin ${gbp(qt.charge - qt.payout)}` : ''}</div>
           ${t.notes ? `<div class="muted">Note: ${esc(t.notes)}</div>` : ''}${t.client_note ? `<div class="muted">Client: ${esc(t.client_note)}</div>` : ''}
-          <div class="row" style="margin-top:6px"><button class="sm sec" data-act="ts-link" data-id="${t.id}">Copy client confirm link</button><button class="sm sec" data-act="ts-reject" data-id="${t.id}">Send back</button></div></div>`; }).join('') : `<div class="small muted">Sent before itemised timesheets: ${hrs(b.actual_minutes)} worked.</div>`}
+          <div class="row" style="margin-top:6px"><button class="sm sec" data-act="ts-link" data-id="${t.id}">Copy client confirm link</button><button class="sm sec" data-act="ts-reject" data-id="${t.id}">Send back</button>${t.status === 'disputed' ? `<button class="sm" data-act="ts-resolve" data-id="${t.id}">Mark resolved</button>` : ''}</div></div>`; }).join('') : `<div class="small muted">Sent before itemised timesheets: ${hrs(b.actual_minutes)} worked.</div>`}
       </div>`; }).join('') + `<p class="muted small">Approving posts the client charge and interpreter pay to the ledger and takes the charge off the client's funding. Rates: ${esc(rc.version || 'rate card')}.</p>` : '<div class="empty">No timesheets waiting.</div>'}</div>
   </div>
   <div class="card" style="margin-top:16px"><h2>Confirmed, next 14 days</h2>${upcoming.length ? `<table><tr><th>When</th><th>Client</th><th>Interpreter</th><th>Type</th><th>Where</th><th>Status</th></tr>
@@ -394,6 +394,13 @@ async function ACT(act, t) {
     const { error } = await sb.rpc('reject_timesheet', { p_ts: S.ui.rejecting, p_reason: r });
     if (error) return flash(error.message, true);
     S.ui.rejecting = null; await load(); return flash('Sent back to the interpreter.');
+  }
+  if (act === 'ts-resolve') {
+    const note = prompt('How was the query resolved? (saved on the timesheet)') ;
+    if (note === null) return;
+    const { error } = await sb.rpc('resolve_timesheet', { p_ts: t.dataset.id, p_note: note });
+    if (error) return flash(error.message, true);
+    await load(); return flash('Marked resolved. You can approve it now.');
   }
   if (act === 'ts-reject-cancel') { S.ui.rejecting = null; return draw(); }
   if (act === 'ts-link') {
