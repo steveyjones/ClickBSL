@@ -52,6 +52,7 @@ body{overflow-x:hidden}
 #cbsl .hbar{display:grid;grid-template-columns:130px 1fr 60px;gap:10px;align-items:center;margin:7px 0}
 #cbsl .login{max-width:420px;margin:10vh auto;background:#fff;border-radius:18px;padding:32px;border:1px solid #e2e8f2}
 #cbsl .login input{width:100%;margin:8px 0 14px}
+#cbsl .flash-wrap{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:60;width:min(560px,92vw);pointer-events:none}#cbsl .flash-wrap .msg{margin:0;box-shadow:0 8px 24px rgba(0,30,70,.18);pointer-events:auto}
 #cbsl .msg{padding:10px 14px;border-radius:10px;background:#eaf1fb;margin:10px 0;font-size:13px}
 #cbsl .msg.err{background:#fbe0e0;color:#9b1f1f}
 #cbsl .empty{padding:18px;text-align:center;color:#5a6b86}
@@ -113,8 +114,11 @@ const fundAlert = f => {
 const docRag = s => { const d = daysTo(s); return d == null ? ['r', 'Missing'] : d < 0 ? ['r', 'Expired'] : d <= 30 ? ['a', 'Due ' + fdatey(s)] : ['g', 'Valid to ' + fdatey(s)]; };
 const overlaps = (a1, a2, b1, b2) => a1 < b2 && b1 < a2;
 async function q(p) { const { data, error } = await p; if (error) throw error; return data; }
-function flash(text, err) { S.ui.flash = { text, err }; draw(); setTimeout(() => { if (S.ui.flash && S.ui.flash.text === text) { S.ui.flash = null; draw(); } }, 4000); }
-const flashHtml = () => S.ui.flash ? `<div class="msg ${S.ui.flash.err ? 'err' : ''}">${esc(S.ui.flash.text)}</div>` : '';
+// Messages update in place (no full redraw), so half-filled forms and chosen files are never lost.
+const flashInner = () => S.ui.flash ? `<div class="msg ${S.ui.flash.err ? 'err' : ''}" role="${S.ui.flash.err ? 'alert' : 'status'}">${esc(S.ui.flash.text)}</div>` : '';
+const flashHtml = () => `<div class="flash-wrap">${flashInner()}</div>`;
+function paintFlash() { const els = root.querySelectorAll('.flash-wrap'); if (!els.length) return draw(); els.forEach(e => { e.innerHTML = flashInner(); }); }
+function flash(text, err) { S.ui.flash = { text, err }; paintFlash(); setTimeout(() => { if (S.ui.flash && S.ui.flash.text === text) { S.ui.flash = null; paintFlash(); } }, err ? 6000 : 4000); }
 
 // ---------- staff "view as" (interpreter + client portals) ----------
 const isStaff = () => (S.me?.roles || []).some(r => ['admin', 'ops', 'finance'].includes(r));
@@ -332,8 +336,8 @@ function targetsView(D) {
 function VIEW(D) {
   const tab = S.ui.mtab || 'overview';
   const tabs = `<div class="seg" style="margin-bottom:14px">${[['overview', 'Overview'], ['scorecard', 'Weekly scorecard'], ['targets', 'KPI targets']].map(([k, l]) => `<button data-act="mtab" data-t="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
-  if (tab === 'scorecard') return `${tabs}<h1>Management</h1>${flashHtml()}${scorecardView(D)}`;
-  if (tab === 'targets') return `${tabs}<h1>Management</h1>${flashHtml()}${targetsView(D)}`;
+  if (tab === 'scorecard') return `${tabs}<h1>Management</h1>${scorecardView(D)}`;
+  if (tab === 'targets') return `${tabs}<h1>Management</h1>${targetsView(D)}`;
   return tabs + overviewView(D);
 }
 

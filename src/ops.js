@@ -1,6 +1,6 @@
 // ===== Bookings & operations (Lucy / Sabrina) =====
 async function LOAD() {
-  const [bookings, funding, people, offers, avail, sheets, settings, payments] = await Promise.all([
+  const [bookings, funding, people, offers, avail, sheets, settings, payments, docs] = await Promise.all([
     q(sb.from('bookings').select('*').order('starts_at', { ascending: true, nullsFirst: false }).limit(2000)),
     q(sb.from('funding_accounts').select('*').order('end_date')),
     q(sb.from('people').select('*').contains('roles', ['interpreter'])),
@@ -9,12 +9,15 @@ async function LOAD() {
     q(sb.from('timesheets').select('id,booking_id,interpreter_id,start_time,end_time,break_minutes,worked_minutes,miles,travel_minutes,notes,status,client_confirmed_at,client_note,submitted_at,decided_at,decided_by,reject_reason,quote, expenses:timesheet_expenses(*)').in('status', ['submitted', 'confirmed', 'disputed']).order('submitted_at')),
     q(sb.from('app_settings').select('key, value')),
     q(sb.from('payment_events').select('*').order('received_at', { ascending: false }).limit(10)),
+    q(sb.from('compliance_documents').select('*').eq('status', 'pending').order('submitted_at')),
   ]);
   const paths = sheets.flatMap(t => (t.expenses || []).map(e => e.receipt_path).filter(Boolean));
   let urls = {};
   if (paths.length) { const { data } = await sb.storage.from('receipts').createSignedUrls(paths, 3600); (data || []).forEach(u => { if (u.signedUrl) urls[u.path] = u.signedUrl; }); }
   const cfg = Object.fromEntries((settings || []).map(r => [r.key, r.value]));
-  return { bookings, funding, interpreters: people, offers, avail, sheets, receiptUrls: urls, cfg, payments };
+  const docUrls = {};
+  if (docs.length) { const { data } = await sb.storage.from('compliance').createSignedUrls(docs.map(d => d.file_path), 3600); (data || []).forEach(u => { if (u.signedUrl) docUrls[u.path] = u.signedUrl; }); }
+  return { bookings, funding, interpreters: people, offers, avail, sheets, receiptUrls: urls, cfg, payments, docs, docUrls };
 }
 
 const OPEN = b => !b.interpreter_id && !['cancelled', 'completed', 'timesheet_in', 'invoiced', 'paid'].includes(b.status);
@@ -114,19 +117,31 @@ function VIEW(D) {
   <div class="card" style="margin-top:16px"><h2>Confirmed, next 14 days</h2>${upcoming.length ? `<table><tr><th>When</th><th>Client</th><th>Interpreter</th><th>Type</th><th>Where</th><th>Status</th></tr>
     ${upcoming.map(b => `<tr><td><b>${when(b)}</b><div class="muted small">${esc(b.reference)}</div></td><td>${esc(b.client_name || '')}</td><td>${esc(b.interpreter_name || '')}${b.coworker_name ? '<div class="muted small">+ ' + esc(b.coworker_name) + '</div>' : ''}</td><td>${svc(b.service)}</td><td>${where(b)}</td><td>${badge(b.status)}</td></tr>`).join('')}</table>` : '<div class="empty">Nothing confirmed in the next 14 days.</div>'}</div>  ${paymentsCard(D)}
   <div class="card" style="margin-top:16px"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Interpreters &amp; CSWs</h2><button class="sm" data-act="team-new">${S.ui.teamNew ? 'Close' : 'Add interpreter'}</button></div>
-    ${S.ui.teamNew ? `${appPicker()}<div class="grid g3" style="margin:14px 0">
+    ${docsCard(D)}
+    ${S.ui.teamNew ? `${S.ui.editId ? `<h3 style="margin:14px 0 0">Editing ${esc([S.ui.pre.first_name, S.ui.pre.last_name].filter(Boolean).join(' '))}</h3>` : appPicker()}<div class="grid g3" style="margin:14px 0">
       <input id="tn-first" placeholder="First name" value="${pv('first_name')}"><input id="tn-last" placeholder="Last name" value="${pv('last_name')}"><input id="tn-email" type="email" placeholder="Email (used to sign in)" value="${pv('email')}">
-      <input id="tn-phone" placeholder="Mobile" value="${pv('phone')}"><select id="tn-gender"><option value="">Gender (optional)</option><option value="female">Female</option><option value="male">Male</option></select><input id="tn-postcode" placeholder="Base postcode" value="${pv('base_postcode')}">
+      <input id="tn-phone" placeholder="Mobile" value="${pv('phone')}"><select id="tn-gender"><option value="">Gender (optional)</option><option value="female" ${pv('gender') === 'female' ? 'selected' : ''}>Female</option><option value="male" ${pv('gender') === 'male' ? 'selected' : ''}>Male</option></select><input id="tn-postcode" placeholder="Base postcode" value="${pv('base_postcode')}">
       <input id="tn-radius" type="number" placeholder="Travel radius (miles)" value="${pv('travel_radius')}"><input id="tn-nrcpd" placeholder="NRCPD number" value="${pv('nrcpd_number')}"><label class="small">NRCPD expiry <input id="tn-nrcpd-exp" type="date" value="${pv('nrcpd_expiry')}"></label>
       <label class="small">DBS expiry <input id="tn-dbs" type="date" value="${pv('dbs_expiry')}"></label><label class="small">Insurance expiry <input id="tn-ins" type="date" value="${pv('insurance_expiry')}"></label>
       <div class="small"><b>Services</b><br>${['onsite', 'remote', 'on_demand'].map(v => `<label style="margin-right:10px"><input type="checkbox" class="tn-svc" value="${v}" ${!S.ui.pre || !S.ui.pre.services.length || S.ui.pre.services.includes(v) ? 'checked' : ''}> ${svc(v)}</label>`).join('')}</div>
       <div class="small" style="grid-column:span 2"><b>Specialisms</b><br>${['medical', 'work', 'education', 'legal', 'social_care', 'other'].map(v => `<label style="margin-right:10px"><input type="checkbox" class="tn-spec" value="${v}" ${S.ui.pre && S.ui.pre.specialisms.includes(v) ? 'checked' : ''}> ${label(v)}</label>`).join('')}</div>
-      <div><button data-act="team-save">Save interpreter</button></div></div>` : ''}
-    ${D.interpreters.length ? `<table><tr><th>Name</th><th>Services</th><th>NRCPD</th><th>DBS</th><th>Insurance</th><th>On demand</th></tr>
-      ${D.interpreters.map(p => { const c = d => { const [r, t] = docRag(d); return `<span class="b ${r}">${esc(t)}</span>`; }; return `<tr><td><b>${esc([p.first_name, p.last_name].filter(Boolean).join(' '))}</b><div class="muted small">${esc(p.email || '')}${p.base_postcode ? ' · ' + esc(p.base_postcode) : ''}</div></td><td class="small">${(p.services || []).map(svc).join(', ')}</td><td>${c(p.nrcpd_expiry)}</td><td>${c(p.dbs_expiry)}</td><td>${c(p.insurance_expiry)}</td><td>${p.on_demand_online ? '<span class="b g">Online</span>' : '<span class="b">Offline</span>'}</td></tr>`; }).join('')}</table>` : '<div class="empty">No interpreters yet. Add the first one above.</div>'}
-    <p class="muted small">Interpreters sign in to their portal with the email saved here.</p></div>`;
+      <div><button data-act="team-save">${S.ui.editId ? 'Save changes' : 'Save interpreter'}</button></div></div>` : ''}
+    ${D.interpreters.length ? `<table><tr><th>Name</th><th>Services</th><th>NRCPD</th><th>DBS</th><th>Insurance</th><th>On demand</th><th></th></tr>
+      ${D.interpreters.map(p => { const c = d => { const [r, t] = docRag(d); return `<span class="b ${r}">${esc(t)}</span>`; }; return `<tr><td><b>${esc([p.first_name, p.last_name].filter(Boolean).join(' '))}</b><div class="muted small">${esc(p.email || '')}${p.base_postcode ? ' · ' + esc(p.base_postcode) : ''}</div></td><td class="small">${(p.services || []).map(svc).join(', ')}</td><td>${c(p.nrcpd_expiry)}</td><td>${c(p.dbs_expiry)}</td><td>${c(p.insurance_expiry)}</td><td>${p.on_demand_online ? '<span class="b g">Online</span>' : '<span class="b">Offline</span>'}</td><td style="text-align:right"><button class="sm sec" data-act="team-edit" data-id="${p.id}">Edit</button></td></tr>`; }).join('')}</table>` : '<div class="empty">No interpreters yet. Add the first one above.</div>'}
+    <p class="muted small">Interpreters sign in to their portal with the email saved here. Changes here update the CRM contact, and dates changed in the CRM come across within 10 minutes.</p></div>`;
 }
 
+const DOC_LABEL = { nrcpd: 'NRCPD registration', dbs: 'DBS certificate', insurance: 'Insurance certificate' };
+function docsCard(D) {
+  if (!(D.docs || []).length) return '';
+  const nm = id => { const p = D.interpreters.find(x => x.id === id); return p ? [p.first_name, p.last_name].filter(Boolean).join(' ') : 'Interpreter'; };
+  return `<div style="margin:14px 0;padding:12px 14px;border-radius:12px;background:#fff7e6"><b>Documents to check (${D.docs.length})</b>
+    <table style="margin-top:6px">${D.docs.map(d => `<tr><td><b>${esc(nm(d.person_id))}</b><div class="muted small">sent ${new Date(d.submitted_at).toLocaleDateString('en-GB')}</div></td>
+      <td>${esc(DOC_LABEL[d.kind] || d.kind)}${d.number ? `<div class="muted small">No. ${esc(d.number)}</div>` : ''}</td><td>Expires <b>${fdatey(d.expiry)}</b></td>
+      <td>${D.docUrls[d.file_path] ? `<a href="${esc(D.docUrls[d.file_path])}" target="_blank" rel="noopener">View file</a>` : '<span class="muted small">file missing</span>'}</td>
+      <td style="white-space:nowrap;text-align:right"><button class="sm" data-act="doc-ok" data-id="${d.id}">Accept</button> <button class="sm sec" data-act="doc-no" data-id="${d.id}">Send back</button></td></tr>`).join('')}</table>
+    <p class="muted small" style="margin:6px 0 0">Check the file matches the expiry date before accepting. Accepting updates their record and the CRM.</p></div>`;
+}
 const pv = k => esc(S.ui.pre && S.ui.pre[k] != null ? S.ui.pre[k] : '');
 function appPicker() {
   const a = S.ui.apps;
@@ -151,11 +166,26 @@ async function ACT(act, t) {
     await sb.from('payment_events').insert({ source: 'manual', payment_id: ref || null, item, amount: Number(amount), outcome: data.duplicate ? 'duplicate' : 'ok', detail: data }).then(() => {}, () => {});
     await load(); return flash(data.duplicate ? 'Already recorded.' : `Recorded. ${data.funding_reference} is ${data.status}${data.minutes_remaining != null ? ', ' + data.minutes_remaining + ' min left' : ''}.`);
   }
+  if (act === 'team-edit') {
+    const p = D0().interpreters.find(x => x.id === t.dataset.id); if (!p) return;
+    S.ui.teamNew = true; S.ui.editId = p.id; S.ui.appContact = null; S.ui.apps = null;
+    S.ui.pre = { ...p, travel_radius: p.travel_radius_miles, services: p.services || [], specialisms: p.specialisms || [] };
+    draw(); root.querySelector('#tn-first')?.scrollIntoView({ block: 'center' }); return;
+  }
+  if (act === 'doc-ok' || act === 'doc-no') {
+    const ok = act === 'doc-ok', note = ok ? null : prompt('Why is it being sent back? The interpreter sees this.');
+    if (!ok && note === null) return;
+    const { error } = await sb.rpc('decide_compliance_document', { p_doc: t.dataset.id, p_accept: ok, p_note: note });
+    if (error) return flash(error.message, true);
+    await load(); return flash(ok ? 'Accepted. The new date is on their record and in the CRM.' : 'Sent back to the interpreter.');
+  }
   if (act === 'team-new') {
-    S.ui.teamNew = !S.ui.teamNew; S.ui.appContact = null; S.ui.pre = null; S.ui.apps = S.ui.teamNew ? 'loading' : null; draw();
+    S.ui.teamNew = S.ui.editId ? false : !S.ui.teamNew; S.ui.editId = null; S.ui.appContact = null; S.ui.pre = null; S.ui.apps = S.ui.teamNew ? 'loading' : null; draw();
     if (S.ui.teamNew) {
-      const { data, error } = await sb.functions.invoke('lsp-applicants');
-      S.ui.apps = error || !data || data.error ? { error: (data && data.error) || (error && error.message) || 'unknown' } : data.applicants;
+      try {
+        const { data, error } = await sb.functions.invoke('lsp-applicants');
+        S.ui.apps = error || !data || data.error ? { error: (data && data.error) || (error && error.message) || 'unknown' } : data.applicants;
+      } catch (e) { S.ui.apps = { error: e.message || String(e) }; }
       const keep = {}; root.querySelectorAll('[id^="tn-"]').forEach(x => { if (x.id !== 'tn-app') keep[x.id] = x.value; });
       draw(); Object.entries(keep).forEach(([k, v]) => { const x = root.querySelector('#' + k); if (x && v) x.value = v; });
     }
@@ -175,6 +205,11 @@ async function ACT(act, t) {
       base_postcode: v('tn-postcode') ? v('tn-postcode').toUpperCase() : null, travel_radius_miles: v('tn-radius') ? Number(v('tn-radius')) : null,
       nrcpd_number: v('tn-nrcpd'), nrcpd_expiry: v('tn-nrcpd-exp'), dbs_expiry: v('tn-dbs'), insurance_expiry: v('tn-ins'), ...(S.ui.appContact ? { ghl_contact_id: S.ui.appContact } : {}),
       services: [...root.querySelectorAll('.tn-svc:checked')].map(x => x.value), specialisms: [...root.querySelectorAll('.tn-spec:checked')].map(x => x.value) };
+    if (S.ui.editId) {
+      const { roles, ...upd } = row;
+      await q(sb.from('people').update(upd).eq('id', S.ui.editId));
+      S.ui.teamNew = false; S.ui.editId = null; S.ui.pre = null; await load(); return flash('Interpreter updated.');
+    }
     const { data: existing } = await sb.from('people').select('id, roles').ilike('email', email).maybeSingle();
     if (existing) { await q(sb.from('people').update({ ...row, roles: [...new Set([...(existing.roles || []), 'interpreter'])] }).eq('id', existing.id)); }
     else await q(sb.from('people').insert(row));

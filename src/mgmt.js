@@ -107,8 +107,8 @@ function targetsView(D) {
 function VIEW(D) {
   const tab = S.ui.mtab || 'overview';
   const tabs = `<div class="seg" style="margin-bottom:14px">${[['overview', 'Overview'], ['scorecard', 'Weekly scorecard'], ['targets', 'KPI targets']].map(([k, l]) => `<button data-act="mtab" data-t="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
-  if (tab === 'scorecard') return `${tabs}<h1>Management</h1>${flashHtml()}${scorecardView(D)}`;
-  if (tab === 'targets') return `${tabs}<h1>Management</h1>${flashHtml()}${targetsView(D)}`;
+  if (tab === 'scorecard') return `${tabs}<h1>Management</h1>${scorecardView(D)}`;
+  if (tab === 'targets') return `${tabs}<h1>Management</h1>${targetsView(D)}`;
   return tabs + overviewView(D);
 }
 

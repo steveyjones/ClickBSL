@@ -1,0 +1,9 @@
+-- Applied 2 Dec 2026 as migrations: compliance_documents_and_crm_people_sync, people_compliance_changed_at(+_backfill)
+-- * private.people_guard: interpreters can no longer change nrcpd_number/nrcpd_expiry/dbs_expiry/insurance_expiry/hourly_rate on their own row
+-- * compliance_documents table + private 'compliance' bucket (files under <auth uid>/...)
+-- * submit_compliance_document(p) [interpreter] -> pending row, file + note to CRM via crm-people-sync {document_id}
+-- * decide_compliance_document(doc, accept, note) [staff] -> on accept updates people dates
+-- * people trigger t_people_to_crm (BEFORE ins/upd): sets compliance_changed_at, pushes to CRM via crm-people-sync {push}
+-- * apply_crm_person(id, jsonb) [service_role] applies CRM values without bouncing back (app.from_crm)
+-- * cron 'crm-people-pull' every 10 min -> crm-people-sync {pull:"all"} (CRM wins only if contact changed after compliance_changed_at; blanks never wipe)
+-- * private.call_fn(fn, body) helper for pg_net calls to edge functions

@@ -3,14 +3,15 @@ async function LOAD() {
   const V = await subjectFor(['interpreter']);
   if (!V.subject) return { V, offers: [], jobs: [], avail: [], subj: null };
   const me = V.subject.id;
-  const [offers, jobs, avail, meRow, sheets] = await Promise.all([
+  const [offers, jobs, avail, meRow, sheets, docs] = await Promise.all([
     q(sb.from('booking_offers').select('*, booking:bookings(*)').eq('interpreter_id', me).eq('status', 'sent')),
     q(sb.from('bookings').select('*').or(`interpreter_id.eq.${me},coworker_id.eq.${me}`).neq('status', 'cancelled').order('starts_at')),
     q(sb.from('availability').select('*').eq('interpreter_id', me).gte('ends_at', new Date().toISOString()).order('starts_at')),
     q(sb.from('people').select('*').eq('id', me).single()),
     q(sb.from('timesheets').select('id,booking_id,interpreter_id,start_time,end_time,break_minutes,worked_minutes,miles,travel_minutes,notes,status,client_confirmed_at,client_note,submitted_at,decided_at,decided_by,reject_reason,quote, expenses:timesheet_expenses(*), booking:bookings(reference,start_date,start_time,service,client_name,deaf_person_name)').eq('interpreter_id', me).order('submitted_at', { ascending: false }).limit(50)),
+    q(sb.from('compliance_documents').select('id,kind,number,expiry,status,note,submitted_at,decided_at').eq('person_id', me).order('submitted_at', { ascending: false }).limit(10)),
   ]);
-  return { V, subj: meRow, offers: offers.filter(o => o.booking), jobs, avail, sheets };
+  return { V, subj: meRow, offers: offers.filter(o => o.booking), jobs, avail, sheets, docs };
 }
 
 
@@ -34,6 +35,21 @@ function tsForm(b, rejected) {
     <div class="row" style="margin-top:8px"><button class="sm sec" data-act="ts-addexp" data-id="${b.id}">+ Add expense</button></div>
     <label class="small" style="display:block;margin-top:8px">Notes for the office<br><input id="ts-no-${b.id}" style="width:100%" placeholder="Anything we should know"></label>
     <div class="row" style="margin-top:10px"><button data-act="ts-send" data-id="${b.id}">Send timesheet</button><span class="muted small">Sending confirms you attended and the times are correct.</span></div></div>`;
+}
+
+const DOC_KINDS = [['nrcpd', 'NRCPD registration'], ['dbs', 'DBS certificate'], ['insurance', 'Insurance certificate']];
+const DOC_ST = { pending: '<span class="b a">Being checked</span>', accepted: '<span class="b g">Accepted</span>', rejected: '<span class="b r">Sent back</span>' };
+function docUpload(D) {
+  const list = D.docs || [];
+  return `<h3 style="margin:16px 0 6px">Upload a renewed document</h3>
+    <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px">
+      <label class="small">Document<br><select id="dc-kind">${DOC_KINDS.map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select></label>
+      <label class="small">Number <span class="muted">(optional)</span><br><input id="dc-num" placeholder="Registration or certificate no."></label>
+      <label class="small">New expiry date<br><input id="dc-exp" type="date"></label>
+      <label class="small">File (PDF or photo, max 10 MB)<br><input id="dc-file" type="file" accept="application/pdf,image/*"></label>
+    </div>
+    <div class="row" style="margin-top:8px"><button data-act="doc-send">Send for checking</button><span class="muted small">The team checks it, then your date updates here.</span></div>
+    ${list.length ? `<table style="margin-top:10px">${list.map(d => `<tr><td>${esc((DOC_KINDS.find(k => k[0] === d.kind) || [, d.kind])[1])}<div class="muted small">sent ${new Date(d.submitted_at).toLocaleDateString('en-GB')}</div></td><td class="small">expires ${fdatey(d.expiry)}</td><td>${DOC_ST[d.status] || ''}${d.status === 'rejected' && d.note ? `<div class="small muted">${esc(d.note)}</div>` : ''}</td></tr>`).join('')}</table>` : ''}`;
 }
 
 function VIEW(D) {
@@ -77,7 +93,7 @@ function VIEW(D) {
     <p class="muted small">Pay is an estimate from the current rate card until the bookings team approves it.</p></div>` : ''}
   <div class="grid g2" style="margin-top:16px">
     <div class="card"><h2>Documents</h2><table>${docs.map(([k, d]) => { const [r, txt] = docRag(d); return `<tr><td><b>${k}</b></td><td><span class="b ${r}">${esc(txt)}</span></td></tr>`; }).join('')}</table>
-      <p class="muted small">Send renewed documents to the ClickBSL team and they'll update these dates.</p></div>
+      ${docUpload(D)}</div>
     <div class="card"><h2>Time off</h2>
       <div class="row" style="margin-bottom:10px"><label class="small">From <input id="av-from" type="date"></label><label class="small">To <input id="av-to" type="date"></label><input id="av-note" placeholder="Note (optional)" style="flex:1;min-width:120px"><button data-act="add-off">Add</button></div>
       ${D.avail.length ? `<table>${D.avail.map(a => `<tr><td>${new Date(a.starts_at).toLocaleDateString('en-GB')} – ${new Date(new Date(a.ends_at) - 1).toLocaleDateString('en-GB')}</td><td>${a.kind === 'unavailable' ? '<span class="b r">Unavailable</span>' : '<span class="b g">Available</span>'}</td><td class="small muted">${esc(a.note || '')}</td><td><button class="sm sec" data-act="del-off" data-id="${a.id}">Remove</button></td></tr>`).join('')}</table>` : '<div class="empty">No time off booked.</div>'}</div>
@@ -122,6 +138,22 @@ async function ACT(act, t) {
     if (to < f) return flash('End date is before start date.', true);
     await q(sb.from('availability').insert({ interpreter_id: S.data.subj.id, kind: 'unavailable', starts_at: new Date(f + 'T00:00:00').toISOString(), ends_at: addDays(new Date(to + 'T00:00:00'), 1).toISOString(), note: root.querySelector('#av-note').value || null }));
     return load();
+  }
+  if (act === 'doc-send') {
+    const kind = root.querySelector('#dc-kind').value, expiry = root.querySelector('#dc-exp').value, number = root.querySelector('#dc-num').value.trim(), f = root.querySelector('#dc-file').files?.[0];
+    if (!expiry) return flash('Add the new expiry date.', true);
+    if (expiry < new Date().toISOString().slice(0, 10)) return flash('That expiry date has already passed.', true);
+    if (!f) return flash('Choose the file to upload.', true);
+    if (f.size > 10 * 1024 * 1024) return flash('Files must be under 10 MB.', true);
+    t.disabled = true;
+    try {
+      const path = `${S.user.id}/${(crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2))}-${f.name.replace(/[^A-Za-z0-9._-]/g, '_')}`;
+      const { error: ue } = await sb.storage.from('compliance').upload(path, f);
+      if (ue) throw ue;
+      const { error } = await sb.rpc('submit_compliance_document', { p: { kind, expiry, number, file_path: path, file_name: f.name } });
+      if (error) throw error;
+      await load(); return flash('Sent. The team will check it and update your record.');
+    } catch (e) { t.disabled = false; return flash(e.message || String(e), true); }
   }
   if (act === 'del-off') { await q(sb.from('availability').delete().eq('id', t.dataset.id)); return load(); }
 }
