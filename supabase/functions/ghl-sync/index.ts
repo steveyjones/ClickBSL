@@ -106,6 +106,15 @@ var LEDGER_FIELDS = [
   { db: "stripe_payment_id", ghl: "stripe_payment_id", kind: "text" }
 ];
 var round2 = (n) => Math.round(n * 100) / 100;
+// GHL phone fields need an international number. UK 07... / 44... become +44...; anything else unusable is left out so the record still syncs.
+function ukPhone(v) {
+  const s = String(v).trim().replace(/[^\d+]/g, "");
+  if (/^\+\d{8,15}$/.test(s)) return s;
+  if (/^00\d{8,15}$/.test(s)) return "+" + s.slice(2);
+  if (/^44\d{9,10}$/.test(s)) return "+" + s;
+  if (/^0\d{9,10}$/.test(s)) return "+44" + s.slice(1);
+  return null;
+}
 function toGhl(row, fields) {
   const out = {};
   for (const f of fields) {
@@ -117,6 +126,7 @@ function toGhl(row, fields) {
       case "option": if (f.options?.includes(String(v))) out[f.ghl] = String(v); break;
       case "options": { const arr = (Array.isArray(v) ? v : [v]).map(String).filter((x) => f.options?.includes(x)); if (arr.length) out[f.ghl] = arr; break; }
       case "date": out[f.ghl] = String(v).slice(0, 10); break;
+      case "phone": { const ph = ukPhone(v); if (ph) out[f.ghl] = ph; break; }
       default: out[f.ghl] = String(v);
     }
   }
