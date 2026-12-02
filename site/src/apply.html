@@ -157,7 +157,7 @@ function validate(stepEl){var bad=[];
     if(ok&&x.type==='email')ok=/^\S+@\S+\.\S+$/.test(v);
     if(ok&&x.type==='tel')ok=v.replace(/\D/g,'').length>=10;
     if(ok&&x.name==='postcode')ok=/^[A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2}$/i.test(v);
-    if(ok&&x.name==='ni_number')ok=/^[A-CEGHJ-PR-TW-Z]{2}\s*\d{2}\s*\d{2}\s*\d{2}\s*[A-D]$/i.test(v);
+    if(ok&&x.name==='ni_number')ok=/^[A-Z]{2}\s*\d{2}\s*\d{2}\s*\d{2}\s*[A-D]$/i.test(v);
     if(!ok){x.setAttribute('aria-invalid','true');bad.push(x)}});
   [].forEach.call(stepEl.querySelectorAll('fieldset[data-req]'),function(fs){
     if(!fs.querySelector('input:checked')){fs.setAttribute('aria-invalid','true');bad.push(fs.querySelector('input'))}});
