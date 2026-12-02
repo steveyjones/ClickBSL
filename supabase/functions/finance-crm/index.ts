@@ -16,11 +16,11 @@ const db = createClient(URL_, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 async function crm(method: string, path: string, body?: unknown) {
   const res = await fetch(API + path, { method, headers: { Authorization: `Bearer ${Deno.env.get("GHL_TOKEN")}`, Version: "2021-07-28", Accept: "application/json", "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
   const text = await res.text();
-  if (!res.ok) throw new Error(`CRM ${res.status}: ${text.slice(0, 300)}`);
+  if (!res.ok) throw new Error(res.status === 401 && /scope/i.test(text) ? "The CRM connection is missing a permission (Settings → Private Integrations → ClickBSL → Scopes)." : `CRM ${res.status}: ${text.slice(0, 300)}`);
   return text ? JSON.parse(text) : {};
 }
 const SVC: Record<string, string> = { onsite: "In-person", remote: "Remote video", on_demand: "On-demand video" };
-const hm = (m: number) => !m ? "" : `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ""}`;
+const hm = (m: number) => !m ? "" : m < 60 ? `${m}m` : `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ""}`;
 const dt = (d: string) => new Date(d + "T12:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 const month = (d: string) => new Date(d + "T12:00:00Z").toLocaleDateString("en-GB", { month: "long", year: "numeric" });
 

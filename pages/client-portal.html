@@ -138,9 +138,9 @@ function viewAsBar(V, what) {
 const READONLY = () => S.data?.V?.viewAs;
 
 // ---------- shell ----------
-const GUIDE_URL = {"timesheets": "https://link.clickmovements.com/preview/Za9l8wGb0Pd9ropsDmvu", "bookings": "https://link.clickmovements.com/preview/tyuXWevGAmfzjHZ92jxe", "applications": "https://link.clickmovements.com/preview/lC9AhIt8rBfvtw5ULFPM", "app": "https://link.clickmovements.com/preview/x6Uf082Zb1xqU8MBxgfS"};
-const GUIDE_LABEL = { bookings: 'How bookings work', timesheets: 'How timesheets work', applications: 'How applications work', app: 'How the app works' };
-const GUIDES_FOR = { ops: ['bookings', 'timesheets', 'applications', 'app'], mgmt: ['bookings', 'timesheets', 'applications', 'app'], lsp: ['timesheets', 'bookings', 'app'] };
+const GUIDE_URL = {"timesheets": "https://link.clickmovements.com/preview/Za9l8wGb0Pd9ropsDmvu", "bookings": "https://link.clickmovements.com/preview/tyuXWevGAmfzjHZ92jxe", "applications": "https://link.clickmovements.com/preview/lC9AhIt8rBfvtw5ULFPM", "app": "https://link.clickmovements.com/preview/x6Uf082Zb1xqU8MBxgfS", "finance": "https://link.clickmovements.com/preview/WmwwP0fCO539z5JoIdBx"};
+const GUIDE_LABEL = { bookings: 'How bookings work', timesheets: 'How timesheets work', applications: 'How applications work', app: 'How the app works', finance: 'How finance works' };
+const GUIDES_FOR = { finance: ['finance', 'timesheets', 'bookings'], ops: ['bookings', 'timesheets', 'applications', 'app'], mgmt: ['finance', 'bookings', 'timesheets', 'applications', 'app'], lsp: ['timesheets', 'bookings', 'app'] };
 const guideBar = () => (S.user && S.me && GUIDES_FOR[PORTAL]) ? `<div class="guides"><span>Guides</span>${GUIDES_FOR[PORTAL].map(k => `<a href="${GUIDE_URL[k]}" target="_blank" rel="noopener">${GUIDE_LABEL[k]}</a>`).join('')}</div>` : '';
 function frame(body) {
   return `<div class="top"><img src="${LOGO}" alt="ClickBSL"><div class="pt">${esc(TITLE)}</div><div class="sp"></div>`
