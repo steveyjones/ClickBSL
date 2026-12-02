@@ -8,7 +8,7 @@ import { C } from '@/lib/theme';
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
-/** The public booking form, rebuilt inside the app. Creates the booking in Supabase, which syncs it to GHL. */
+/** The public booking form, rebuilt inside the app. Creates the booking in Supabase, which syncs it to CRM. */
 export default function Book() {
   const router = useRouter();
   const tomorrow = new Date(Date.now() + 86400000); tomorrow.setHours(10, 0, 0, 0);

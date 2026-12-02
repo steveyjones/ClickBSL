@@ -1,5 +1,5 @@
 """Builds the 4 portal pages from src/ (shared shell + one JS file per portal).
-Run: python3 build.py   then commit and push. GHL pages load the built files live from GitHub."""
+Run: python3 build.py   then commit and push. CRM pages load the built files live from GitHub."""
 import json, pathlib
 ROOT = pathlib.Path(__file__).parent
 REPO = 'steveyjones/ClickBSL'
@@ -11,7 +11,7 @@ PAGES = [
     ('client', 'ClickBSL My Bookings', ['client', 'booker', 'admin', 'ops', 'finance'], 'client-portal'),
     ('org', 'ClickBSL Organisation Portal', ['booker', 'admin', 'ops', 'finance'], 'organisation-portal'),
 ]
-LOADER = '''<!-- ClickBSL {title}: paste once into a GHL Custom Code element. It always loads the latest version from GitHub. -->
+LOADER = '''<!-- ClickBSL {title}: paste once into a CRM Custom Code element. It always loads the latest version from GitHub. -->
 <div id="cbsl-mount"><div style="font-family:Montserrat,system-ui,sans-serif;padding:40px;color:#04193f">Loading…</div></div>
 <script>
 (async function () {{

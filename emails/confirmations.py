@@ -1,6 +1,6 @@
 """Builds the 4 website confirmation emails (same shell as the Transition templates T1-T6).
 Run: python3 emails/confirmations.py  -> emails/confirm-*.html + emails/confirm-meta.json
-GHL workflows send them when signup-intake tags a contact."""
+CRM workflows send them when signup-intake tags a contact."""
 import json, pathlib
 ROOT = pathlib.Path(__file__).parent
 F = "font-family:Montserrat, Arial, Helvetica, sans-serif;"

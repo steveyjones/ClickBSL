@@ -221,7 +221,7 @@ function paymentsCard(D) {
     ${D.payments.length ? `<table>${D.payments.map(e => `<tr><td class="small">${new Date(e.received_at).toLocaleDateString('en-GB')}</td><td class="small">${esc(e.email || (e.detail && e.detail.funding_reference) || '')}<div class="muted">${esc((P[e.item] || {}).label || e.item || '')} · ${esc(e.source)}</div></td><td class="small">${gbp(e.amount)}</td><td>${badge(e.outcome === 'ok' ? 'paid' : e.outcome === 'duplicate' ? 'sent' : 'cancelled').replace('Sent', 'Duplicate').replace('Cancelled', 'Error')}</td></tr>`).join('')}</table>` : '<div class="empty">No payments yet.</div>'}
   </div><div>
     <h3 class="small" style="margin:0 0 6px">Record a payment</h3>
-    <p class="muted small" style="margin-top:0">Card payments in GHL arrive automatically. Use this for bank transfers or anything the webhook missed.</p>
+    <p class="muted small" style="margin-top:0">Card payments in CRM arrive automatically. Use this for bank transfers or anything the webhook missed.</p>
     <select id="pay-holder" style="width:100%;margin-bottom:8px"><option value="">Who paid?</option>${holders.map(([id, n]) => `<option value="${id}">${esc(n)}</option>`).join('')}</select>
     <div class="row"><select id="pay-item" data-change="pay-item" style="flex:1"><option value="">What for?</option>${Object.entries(P).map(([k, x]) => `<option value="${k}">${esc(x.label)}${x.kind === 'plan' ? ' plan' : ''} · £${x.price}</option>`).join('')}</select>
     <input id="pay-amount" type="number" step="0.01" placeholder="£" style="width:90px"></div>

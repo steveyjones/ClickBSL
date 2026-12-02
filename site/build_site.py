@@ -2,10 +2,10 @@
 Run: python3 site/build_site.py   then commit and push.
 
 Output
-- site/dist/<page>.html + pages/<page>.html  content pages (Home, Team, Contact, Organisations, Interpreters); GHL loads pages/<page>.html live via ghl-snippets/<page>.html.
+- site/dist/<page>.html + pages/<page>.html  content pages (Home, Team, Contact, Organisations, Interpreters); CRM loads pages/<page>.html live via ghl-snippets/<page>.html.
                             Pasted as full HTML so search engines can read it. Re-paste after changes.
 - pages/start-here.html      the sign-up flow, loaded live from GitHub by
-- ghl-snippets/start-here.html  the loader you paste once into the GHL /start-here page.
+- ghl-snippets/start-here.html  the loader you paste once into the CRM /start-here page.
 """
 import pathlib, re, sys, json, html as H
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -35,8 +35,8 @@ V = {
   'LSP_PORTAL': '/interpreter',
   'CLIENT_PORTAL': '/client-portal',
   'FEEDBACK': 'https://connect.positivesigns.uk/widget/survey/tGMcwoUjkKtJHBfKcgHu',
-  # GHL checkout pages (Main Website). Leave a value as '' to stop at a thank-you screen instead.
-  # Only checkout-everyday exists so far. Fill in the others once their GHL pages are built (needs Stripe); until then those routes end on a thank-you screen.
+  # CRM checkout pages (Main Website). Leave a value as '' to stop at a thank-you screen instead.
+  # Only checkout-everyday exists so far. Fill in the others once their CRM pages are built (needs Stripe); until then those routes end on a thank-you screen.
   'CO_EVERYDAY': '/checkout-everyday', 'CO_FREEDOM': '', 'CO_INDEPENDENT': '',
   'CO_PAYG15': '', 'CO_PAYG60': '', 'CO_PAYG120': '',
   # Minutes a month per Home plan: NOT YET CONFIRMED. Fill in numbers (e.g. '120') and rebuild.
@@ -44,7 +44,7 @@ V = {
 }
 FONTS = ('<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>'
          '<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800&display=swap" rel="stylesheet">')
-GHL_RESET = ('/* undo GHL section/row/column spacing and width limits around this element */'
+GHL_RESET = ('/* undo CRM section/row/column spacing and width limits around this element */'
              ':is(section,.c-section,.c-row,.c-column,.c-wrapper,.c-custom-code,.inner,.vertical,.horizontal,.container,.fullSection,.c-element):has(#cbsite,#cbsite-mount)'
              '{padding:0!important;margin:0!important;max-width:none!important;width:100%!important;overflow:visible!important}'
              'body:has(#cbsite,#cbsite-mount){margin:0;overflow-x:clip}')
@@ -162,7 +162,7 @@ loader = (LOADER
 print('built pages/start-here.html and ghl-snippets/start-here.html')
 
 # Content pages are loaded live from GitHub too (Steve, 2 Dec): paste each loader once, then every push updates the page.
-SITE_LOADER = """<!-- ClickBSL {title}: paste once into the page's GHL Custom Code element. It always loads the latest version from GitHub (pages/{slug}.html). -->
+SITE_LOADER = """<!-- ClickBSL {title}: paste once into the page's CRM Custom Code element. It always loads the latest version from GitHub (pages/{slug}.html). -->
 <div id="cbsite-mount"><div style="font-family:Montserrat,system-ui,sans-serif;padding:60px 24px;color:#04193f;text-align:center">Loading…</div></div>
 <script>
 (async function () {{

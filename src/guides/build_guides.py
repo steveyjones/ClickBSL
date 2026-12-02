@@ -1,6 +1,6 @@
 """Builds the internal staff guides (How it works pages).
 Run: python3 src/guides/build_guides.py  ->  pages/guide-<key>.html + ghl-snippets/guide-<key>.html
-Each GHL page holds the loader snippet, which fetches the latest page from GitHub."""
+Each CRM page holds the loader snippet, which fetches the latest page from GitHub."""
 import json, pathlib, html
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 CDN = 'https://cdn.jsdelivr.net/gh/steveyjones/ClickBSL@main/assets/brand'
@@ -175,7 +175,7 @@ def page(key, g):
     return '\n'.join(out)
 
 
-LOADER = '''<!-- ClickBSL staff guide "{title}": paste once into a GHL Custom Code element. It always loads the latest version from GitHub. -->
+LOADER = '''<!-- ClickBSL staff guide "{title}": paste once into a CRM Custom Code element. It always loads the latest version from GitHub. -->
 <div id="cbsl-mount"><div style="font-family:Montserrat,system-ui,sans-serif;padding:40px;color:#04193f">Loading…</div></div>
 <script>
 (async function () {{

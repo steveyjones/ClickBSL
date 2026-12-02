@@ -1,6 +1,6 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800&display=swap" rel="stylesheet">
-<style>/* undo GHL section/row/column spacing and width limits around this element */:is(section,.c-section,.c-row,.c-column,.c-wrapper,.c-custom-code,.inner,.vertical,.horizontal,.container,.fullSection,.c-element):has(#cbsite,#cbsite-mount){padding:0!important;margin:0!important;max-width:none!important;width:100%!important;overflow:visible!important}body:has(#cbsite,#cbsite-mount){margin:0;overflow-x:clip}
-/* ClickBSL website design system. Everything is scoped to #cbsite so GHL's own styles can't leak in or out.
+<style>/* undo CRM section/row/column spacing and width limits around this element */:is(section,.c-section,.c-row,.c-column,.c-wrapper,.c-custom-code,.inner,.vertical,.horizontal,.container,.fullSection,.c-element):has(#cbsite,#cbsite-mount){padding:0!important;margin:0!important;max-width:none!important;width:100%!important;overflow:visible!important}body:has(#cbsite,#cbsite-mount){margin:0;overflow-x:clip}
+/* ClickBSL website design system. Everything is scoped to #cbsite so CRM's own styles can't leak in or out.
    Colour roles (all text pairs pass WCAG AA):
    ink #04193F (17:1 on white) · body-muted #4A5878 (7.1:1) · blue #004899 (8.8:1) · pink #E6007E (accents, large/bold only)
    pink-text #C2006A (6:1, small pink text) · mist #F2F5FB (light surface) · navy band #04193F with #B8C4DA secondary text */
@@ -279,10 +279,10 @@
 <!-- ClickBSL Get started: ONE flow for booking an interpreter and setting up ClickBSL.
      Merges the old /start-here sign-up flow with the "Booking Page Demo" concierge booking form (2 Dec 2026).
      Built twice by site/build_site.py:
-       pages/start-here.html  (inside the site header/footer, GHL /start-here)
-       pages/book.html        (full-screen, GHL Booking Page Demo /external-booking-form)
+       pages/start-here.html  (inside the site header/footer, CRM /start-here)
+       pages/book.html        (full-screen, CRM Booking Page Demo /external-booking-form)
      Everything posts to the signup-intake edge function: route "book" for bookings (Supabase bookings table,
-     mirrored to GHL by ghl-sync), routes home/payg/work/talk for sign-ups. -->
+     mirrored to CRM by ghl-sync), routes home/payg/work/talk for sign-ups. -->
 <style>
 #cbsl{color-scheme:light;--bg:#ffffff;--ink:#0d1326;--soft:#4A5878;--line:#dde3ee;--card:#f5f7fc;--sel:#eaf1fb;--blue:#004899;--deep:#04193f;--pink:#e6007e;--selb:#004899;
   font:16px/1.55 Montserrat,system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink);background:var(--bg);display:grid;grid-template-columns:minmax(300px,36%) minmax(0,1fr);min-height:calc(100vh - 80px);text-align:left;position:relative}

@@ -1,10 +1,10 @@
 <!-- ClickBSL Get started: ONE flow for booking an interpreter and setting up ClickBSL.
      Merges the old /start-here sign-up flow with the "Booking Page Demo" concierge booking form (2 Dec 2026).
      Built twice by site/build_site.py:
-       pages/start-here.html  (inside the site header/footer, GHL /start-here)
-       pages/book.html        (full-screen, GHL Booking Page Demo /external-booking-form)
+       pages/start-here.html  (inside the site header/footer, CRM /start-here)
+       pages/book.html        (full-screen, CRM Booking Page Demo /external-booking-form)
      Everything posts to the signup-intake edge function: route "book" for bookings (Supabase bookings table,
-     mirrored to GHL by ghl-sync), routes home/payg/work/talk for sign-ups. -->
+     mirrored to CRM by ghl-sync), routes home/payg/work/talk for sign-ups. -->
 <style>
 #cbsl{color-scheme:light;--bg:#ffffff;--ink:#0d1326;--soft:#4A5878;--line:#dde3ee;--card:#f5f7fc;--sel:#eaf1fb;--blue:#004899;--deep:#04193f;--pink:#e6007e;--selb:#004899;
   font:16px/1.55 Montserrat,system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink);background:var(--bg);display:grid;grid-template-columns:minmax(300px,36%) minmax(0,1fr);min-height:calc(100vh - 80px);text-align:left;position:relative}
