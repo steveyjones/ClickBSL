@@ -257,9 +257,11 @@ Deno.serve(async (req) => {
     const addr = route === "home" ? { address1: [d("addr1"), d("addr2")].filter(Boolean).join(", "), city: d("town"), postalCode: d("postcode").toUpperCase() }
       : route === "work" ? { address1: d("address"), city: d("town"), postalCode: d("postcode").toUpperCase() }
       : route === "lsp" ? { address1: d("address") || undefined, city: d("town") || undefined, postalCode: d("postcode").toUpperCase(), dateOfBirth: d("dob") || undefined } : {};
-    const r = await ghl("POST", "/contacts/upsert", { locationId: LOCATION_ID, country: "GB", firstName: d("first_name"), lastName: d("last_name"), email, phone: phone || undefined, source: route === "org" ? "clickbsl.com organisation enquiry" : route === "lsp" ? "clickbsl.com interpreter application" : route === "book" ? "clickbsl.com booking" : "clickbsl.com sign-up", tags, companyName: d("organisation") || undefined, customFields, ...addr });
+    const r = await ghl("POST", "/contacts/upsert", { locationId: LOCATION_ID, country: "GB", firstName: d("first_name"), lastName: d("last_name"), email, phone: phone || undefined, source: route === "org" ? "clickbsl.com organisation enquiry" : route === "lsp" ? "clickbsl.com interpreter application" : route === "book" ? "clickbsl.com booking" : "clickbsl.com sign-up", companyName: d("organisation") || undefined, customFields, ...addr });
     const cid = r.contact?.id;
     if (cid) {
+      // add tags separately: sending tags in the upsert REPLACES the contact's existing tags (found in testing, 2 Dec)
+      await ghl("POST", `/contacts/${cid}/tags`, { tags });
       if (personId && !existing?.ghl_contact_id) await db.from("people").update({ ghl_contact_id: cid }).eq("id", personId).is("ghl_contact_id", null);
       let note = summary;
       if (uploaded.length) {
