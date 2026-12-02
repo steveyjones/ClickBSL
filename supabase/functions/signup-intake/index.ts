@@ -141,7 +141,7 @@ Deno.serve(async (req) => {
   }
 
   // 3. summary text (used for the funding notes and the GHL note)
-  const lines: string[] = [`Web sign-up ${reference} (${({ home: "Home subscription", payg: "Pay as you go", work: "Work mode / Access to Work", talk: "Talk to us first", org: "Organisation enquiry", lsp: "Interpreter / CSW application", book: "Booking request" } as Record<string, string>)[route]})`];
+  const lines: string[] = [`${route === "book" ? "Web booking" : "Web sign-up"} ${reference} (${({ home: "Home subscription", payg: "Pay as you go", work: "Work mode / Access to Work", talk: "Talk to us first", org: "Organisation enquiry", lsp: "Interpreter / CSW application", book: "Booking request" } as Record<string, string>)[route]})`];
   const add = (label: string, v?: string) => { if (v) lines.push(`${label}: ${v}`); };
   if (plan) add("Plan", `${plan.name}, £${plan.price}/month`);
   if (pack) add("Minute pack", `${pack.mins} minutes, £${pack.price}`);
@@ -152,7 +152,7 @@ Deno.serve(async (req) => {
   if (route === "work") add("Home address", [d("address"), d("town"), d("postcode").toUpperCase()].filter(Boolean).join(", "));
   add("Device", d("device")); add("Install help", d("install_help"));
   add("Job title", d("job_title")); add("Employer", d("employer")); add("Employer email", d("employer_email")); add("Workplace", d("employer_address"));
-  add("Hours a week", d("hours")); add("Start date", d("start_date")); add("Barriers", d("barriers")); add("Why ClickBSL", d("why"));
+  add("Hours a week", d("hours")); if (route !== "book") add("Start date", d("start_date")); add("Barriers", d("barriers")); add("Why ClickBSL", d("why"));
   add("Organisation", d("organisation")); add("Sector", d("sector")); add("Interested in", d("needs").split("|").join(", ")); add("How often", d("frequency"));
   if (route === "book") {
     add("Service", d("service") === "onsite" ? "In person" : "Online"); add("Support", d("support_type") || "interpreter"); add("For", d("who"));
