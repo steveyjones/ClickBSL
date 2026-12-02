@@ -15,7 +15,7 @@ export default function Work() {
   const [offers, setOffers] = useState<any[]>([]);
   const [jobs, setJobs] = useState<any[]>([]);
   const [due, setDue] = useState<any[]>([]);
-  const [minsIn, setMinsIn] = useState<Record<string, string>>({});
+  const [ts, setTs] = useState<Record<string, { st?: string; en?: string; br?: string; mi?: string }>>({});
   const [busy, setBusy] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -27,7 +27,7 @@ export default function Work() {
       supabase.from('bookings').select(BOOKING_COLS).or(`interpreter_id.eq.${person.id},coworker_id.eq.${person.id}`)
         .gte('starts_at', nowIso).in('status', ['confirmed', 'in_progress']).order('starts_at').limit(50),
       supabase.from('bookings').select(BOOKING_COLS).eq('interpreter_id', person.id)
-        .lt('starts_at', nowIso).in('status', ['confirmed', 'in_progress']).is('actual_minutes', null).order('starts_at').limit(50),
+        .lt('starts_at', nowIso).in('status', ['confirmed', 'in_progress']).order('starts_at').limit(50),
     ]);
     setOffers(o.data ?? []); setJobs(j.data ?? []); setDue(d.data ?? []);
   }, [person]);
@@ -40,13 +40,17 @@ export default function Work() {
     if (error) Alert.alert('Not sent', niceError(error)); else load();
   }
 
+  const setField = (id: string, k: 'st' | 'en' | 'br' | 'mi', v: string) => setTs((x) => ({ ...x, [id]: { ...x[id], [k]: v } }));
+  const hhmm = (v?: string) => { const m = (v ?? '').trim().match(/^(\d{1,2})[:.]?(\d{2})$/); return m && +m[1] < 24 && +m[2] < 60 ? `${m[1].padStart(2, '0')}:${m[2]}` : null; };
+
   async function submit(b: any) {
-    const m = parseInt(minsIn[b.id] ?? String(b.duration_minutes), 10);
-    if (!m || m < 1) { Alert.alert('Enter the minutes worked'); return; }
+    const f = ts[b.id] ?? {};
+    const st = hhmm(f.st ?? b.start_time), en = hhmm(f.en);
+    if (!st || !en) { Alert.alert('Add your times', 'Enter start and finish as 24-hour times, e.g. 10:00 and 12:15.'); return; }
     setBusy(b.id);
-    const { error } = await supabase.rpc('submit_timesheet', { p_booking: b.id, p_minutes: m, p_note: null });
+    const { error } = await supabase.rpc('submit_timesheet_v2', { p: { booking_id: b.id, start_time: st, end_time: en, break_minutes: parseInt(f.br || '0', 10) || 0, miles: parseFloat(f.mi || '0') || 0 } });
     setBusy(null);
-    if (error) Alert.alert('Not sent', niceError(error)); else { Alert.alert('Timesheet sent', `${m} minutes for ${b.reference}.`); load(); }
+    if (error) Alert.alert('Not sent', niceError(error)); else { Alert.alert('Timesheet sent', `${st}–${en} for ${b.reference}. Add receipts in the interpreter portal if you have expenses.`); load(); }
   }
 
   const where = (b: any) => b.service === 'onsite' ? [b.address, b.town, b.postcode].filter(Boolean).join(', ') : (b.meeting_link || (b.platform ?? '').replace('_', ' '));
@@ -75,14 +79,15 @@ export default function Work() {
         <Card key={b.id} accent={C.warn}>
           <Text style={{ fontFamily: F.bold, fontSize: 16, color: C.deep }}>{when(b)} · {b.reference}</Text>
           <P muted>{b.client_name} · booked {b.duration_minutes} min</P>
-          <Row style={{ marginTop: 10 }}>
-            <TextInput
-              style={[s.input, { flex: 1 }]} keyboardType="number-pad" accessibilityLabel="Minutes worked"
-              placeholder={String(b.duration_minutes)} value={minsIn[b.id] ?? ''}
-              onChangeText={(t) => setMinsIn((x) => ({ ...x, [b.id]: t.replace(/\D/g, '') }))}
-            />
-            <Button title="Send" busy={busy === b.id} onPress={() => submit(b)} />
+          <Row style={{ marginTop: 10, gap: 8 }}>
+            <TextInput style={[s.input, { flex: 1 }]} accessibilityLabel="Start time" placeholder={b.start_time || 'Start 10:00'} value={ts[b.id]?.st ?? ''} onChangeText={(t) => setField(b.id, 'st', t)} />
+            <TextInput style={[s.input, { flex: 1 }]} accessibilityLabel="Finish time" placeholder="Finish 12:00" value={ts[b.id]?.en ?? ''} onChangeText={(t) => setField(b.id, 'en', t)} />
           </Row>
+          <Row style={{ marginTop: 8, gap: 8 }}>
+            <TextInput style={[s.input, { flex: 1 }]} keyboardType="number-pad" accessibilityLabel="Break in minutes" placeholder="Break (min)" value={ts[b.id]?.br ?? ''} onChangeText={(t) => setField(b.id, 'br', t.replace(/\D/g, ''))} />
+            {b.service === 'onsite' ? <TextInput style={[s.input, { flex: 1 }]} keyboardType="decimal-pad" accessibilityLabel="Miles driven" placeholder="Miles" value={ts[b.id]?.mi ?? ''} onChangeText={(t) => setField(b.id, 'mi', t.replace(/[^\d.]/g, ''))} /> : null}
+          </Row>
+          <Button title="Send timesheet" style={{ marginTop: 10 }} busy={busy === b.id} onPress={() => submit(b)} />
         </Card>
       )) : <Empty text="All timesheets are in." />}
 

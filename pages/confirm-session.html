@@ -1,0 +1,51 @@
+<!-- ClickBSL: confirm a session (opened from the link in a "please confirm" email or text; no sign-in needed) -->
+<style>
+#cbcs{font-family:Montserrat,system-ui,sans-serif;color:#04193f;background:#f3f6fb;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;box-sizing:border-box}
+#cbcs *{box-sizing:border-box}
+#cbcs .c{background:#fff;border-radius:20px;max-width:460px;width:100%;padding:28px;box-shadow:0 10px 40px rgba(4,25,63,.08)}
+#cbcs img{height:34px;display:block;margin-bottom:18px}
+#cbcs h1{font-size:24px;margin:0 0 8px;line-height:1.2}
+#cbcs p{margin:0 0 12px;color:#4a5a78;line-height:1.5}
+#cbcs dl{display:grid;grid-template-columns:110px 1fr;gap:6px 10px;margin:16px 0;font-size:15px}#cbcs dt{color:#5a6b86}#cbcs dd{margin:0;font-weight:700}
+#cbcs button{font:inherit;font-weight:700;border:0;border-radius:12px;padding:13px 16px;min-height:48px;width:100%;cursor:pointer;margin-top:10px}
+#cbcs .ok{background:#E6007E;color:#fff}#cbcs .no{background:#e9eef6;color:#04193f}
+#cbcs textarea{font:inherit;width:100%;border:1px solid #cfd8e6;border-radius:12px;padding:10px;min-height:80px;margin-top:8px}
+#cbcs button:focus-visible,#cbcs textarea:focus-visible{outline:3px solid #004899;outline-offset:2px}
+</style>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;700;800&display=swap" rel="stylesheet">
+<div id="cbcs"><div class="c" id="cbcs-card" aria-live="polite"><p>Loading…</p></div></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.46.1/dist/umd/supabase.min.js"></script>
+<script>
+(function () {
+  var sb = window.supabase.createClient('https://wkfdcfxutaqmapbdqrpg.supabase.co', 'sb_publishable_H24niZwUjLOKGCUUagjOng_GumCkEU9', { auth: { persistSession: false } });
+  var LOGO = 'https://cdn.jsdelivr.net/gh/steveyjones/ClickBSL@main/assets/brand/clickbsl-logo-800.png';
+  var card = document.getElementById('cbcs-card');
+  var token = new URLSearchParams(location.search).get('t') || '';
+  var esc = function (v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  var SVC = { onsite: 'In person', remote: 'Remote video', on_demand: 'On demand' };
+  function hrs(m) { m = Number(m) || 0; var h = Math.floor(m / 60), r = m % 60; return (h ? h + 'h' : '') + (r ? (h ? ' ' : '') + r + 'm' : '') || '0m'; }
+  function show(html) { card.innerHTML = '<img src="' + LOGO + '" alt="ClickBSL">' + html; }
+  function done(title, text) { show('<h1>' + esc(title) + '</h1><p>' + esc(text) + '</p>'); }
+  if (!/^[0-9a-f-]{36}$/i.test(token)) { done('Link not recognised', 'Please use the full link from your email or text, or contact the ClickBSL team.'); return; }
+  sb.rpc('timesheet_by_token', { p_token: token }).then(function (r) {
+    var d = r.data;
+    if (r.error || !d) { done('Link not recognised', 'Please use the full link from your email or text, or contact the ClickBSL team.'); return; }
+    if (['approved', 'rejected'].indexOf(d.status) >= 0) { done('Already signed off', 'This session has already been processed. Thank you.'); return; }
+    var date = d.date ? new Date(d.date + 'T00:00:00').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }) : '';
+    show('<h1>Please confirm your session</h1><p>Your interpreter has sent their times. Are they right?</p>' +
+      '<dl><dt>Date</dt><dd>' + esc(date) + '</dd><dt>Time</dt><dd>' + esc(d.start || '') + (d.end ? '–' + esc(d.end) : '') + ' (' + esc(hrs(d.worked)) + ')</dd>' +
+      '<dt>Interpreter</dt><dd>' + esc(d.interpreter) + '</dd><dt>Support</dt><dd>' + esc(SVC[d.service] || d.service || '') + '</dd><dt>Reference</dt><dd>' + esc(d.reference) + '</dd></dl>' +
+      (d.status !== 'submitted' ? '<p><b>You have already answered.</b> You can change your answer below.</p>' : '') +
+      '<button class="ok" id="cs-yes">Yes, that\'s right</button><button class="no" id="cs-no">Something\'s wrong</button><div id="cs-why" hidden><label for="cs-note">What\'s wrong?</label><textarea id="cs-note"></textarea><button class="ok" id="cs-send">Send</button></div>');
+    document.getElementById('cs-yes').onclick = function () { answer(true); };
+    document.getElementById('cs-no').onclick = function () { document.getElementById('cs-why').hidden = false; document.getElementById('cs-note').focus(); };
+    document.getElementById('cs-send').onclick = function () { answer(false, document.getElementById('cs-note').value); };
+  });
+  function answer(ok, note) {
+    sb.rpc('confirm_timesheet_token', { p_token: token, p_ok: ok, p_note: note || null }).then(function (r) {
+      if (r.error) { done('Sorry, that didn\'t work', r.error.message); return; }
+      ok ? done('Thank you', 'Session confirmed.') : done('Thank you', 'We\'ll look into it and get back to you.');
+    });
+  }
+})();
+</script>

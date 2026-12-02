@@ -218,13 +218,37 @@ async function LOAD() {
   const V = await subjectFor(['interpreter']);
   if (!V.subject) return { V, offers: [], jobs: [], avail: [], subj: null };
   const me = V.subject.id;
-  const [offers, jobs, avail, meRow] = await Promise.all([
+  const [offers, jobs, avail, meRow, sheets] = await Promise.all([
     q(sb.from('booking_offers').select('*, booking:bookings(*)').eq('interpreter_id', me).eq('status', 'sent')),
     q(sb.from('bookings').select('*').or(`interpreter_id.eq.${me},coworker_id.eq.${me}`).neq('status', 'cancelled').order('starts_at')),
     q(sb.from('availability').select('*').eq('interpreter_id', me).gte('ends_at', new Date().toISOString()).order('starts_at')),
     q(sb.from('people').select('*').eq('id', me).single()),
+    q(sb.from('timesheets').select('*, expenses:timesheet_expenses(*), booking:bookings(reference,start_date,start_time,service,client_name,deaf_person_name)').eq('interpreter_id', me).order('submitted_at', { ascending: false }).limit(50)),
   ]);
-  return { V, subj: meRow, offers: offers.filter(o => o.booking), jobs, avail };
+  return { V, subj: meRow, offers: offers.filter(o => o.booking), jobs, avail, sheets };
+}
+
+
+const TS_BADGE = t => ({ submitted: '<span class="b a">Sent</span>', confirmed: '<span class="b bl">Client confirmed</span>', disputed: '<span class="b r">Client queried</span>', approved: '<span class="b g">Approved</span>', rejected: '<span class="b r">Sent back</span>' }[t.status] || esc(t.status));
+const EXP_KINDS = [['parking', 'Parking'], ['train', 'Train'], ['bus', 'Bus'], ['taxi', 'Taxi'], ['toll', 'Toll'], ['other', 'Other']];
+function tsForm(b, rejected) {
+  const n = (S.ui.exp || {})[b.id] || 0;
+  return `<div style="border:1px solid #e2e8f2;border-radius:12px;padding:14px;margin-bottom:12px">
+    <div class="row" style="justify-content:space-between"><div><b>${when(b)}</b> · ${svc(b.service)}<div class="muted small">${esc(b.reference)} · ${esc(b.deaf_person_name || b.client_name || '')} · booked ${hrs(b.duration_minutes)}</div></div></div>
+    ${rejected ? `<div class="msg small" style="background:#fde8e8">Sent back: ${esc(rejected.reject_reason || 'please check and resend')}</div>` : ''}
+    <div class="grid" style="margin-top:10px;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px">
+      <label class="small">Start<br><input id="ts-st-${b.id}" type="time" value="${esc(b.start_time || '')}"></label>
+      <label class="small">Finish<br><input id="ts-en-${b.id}" type="time"></label>
+      <label class="small">Break (min)<br><input id="ts-br-${b.id}" type="number" min="0" value="0"></label>
+      ${b.service === 'onsite' ? `<label class="small">Miles driven<br><input id="ts-mi-${b.id}" type="number" min="0" step="0.1" value="0"></label>
+      <label class="small">Travel time (min)<br><input id="ts-tr-${b.id}" type="number" min="0" value="0"></label>` : ''}
+    </div>
+    ${Array.from({ length: n }, (_, i) => `<div class="row" style="margin-top:8px"><select id="ts-ek-${b.id}-${i}">${EXP_KINDS.map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select>
+      <input id="ts-ea-${b.id}-${i}" type="number" min="0" step="0.01" placeholder="£" style="width:90px"><input id="ts-ed-${b.id}-${i}" placeholder="What for" style="flex:1;min-width:120px">
+      <label class="small">Receipt <input id="ts-ef-${b.id}-${i}" type="file" accept="image/*,application/pdf"></label></div>`).join('')}
+    <div class="row" style="margin-top:8px"><button class="sm sec" data-act="ts-addexp" data-id="${b.id}">+ Add expense</button></div>
+    <label class="small" style="display:block;margin-top:8px">Notes for the office<br><input id="ts-no-${b.id}" style="width:100%" placeholder="Anything we should know"></label>
+    <div class="row" style="margin-top:10px"><button data-act="ts-send" data-id="${b.id}">Send timesheet</button><span class="muted small">Sending confirms you attended and the times are correct.</span></div></div>`;
 }
 
 function VIEW(D) {
@@ -234,7 +258,8 @@ function VIEW(D) {
   const week = upcoming.filter(b => startOf(b) < addDays(t0, 8));
   const mStart = new Date(t0.getFullYear(), t0.getMonth(), 1), mEnd = new Date(t0.getFullYear(), t0.getMonth() + 1, 1);
   const monthMins = D.jobs.filter(b => startOf(b) && startOf(b) >= mStart && startOf(b) < mEnd).reduce((s, b) => s + (b.actual_minutes || b.duration_minutes || 0), 0);
-  const toSheet = D.jobs.filter(b => endOf(b) && endOf(b) < now && ['confirmed', 'in_progress'].includes(b.status) && b.actual_minutes == null);
+  const sent = new Set((D.sheets || []).filter(t => t.status !== 'rejected').map(t => t.booking_id));
+  const toSheet = D.jobs.filter(b => endOf(b) && endOf(b) < now && ['confirmed', 'in_progress', 'timesheet_in'].includes(b.status) && !sent.has(b.id));
   const docs = [['NRCPD registration', me.nrcpd_expiry], ['DBS check', me.dbs_expiry], ['Insurance', me.insurance_expiry]];
   const docBad = docs.filter(([, d]) => docRag(d)[0] !== 'g').length;
 
@@ -256,10 +281,15 @@ function VIEW(D) {
       ${upcoming.map(b => `<tr><td><b>${when(b)}</b><div class="muted small">${hrs(b.duration_minutes)}</div></td><td>${esc(b.deaf_person_name || b.client_name || '')}<div class="muted small">${esc(b.organisation || '')}</div></td>
       <td>${where(b)}${b.service === 'onsite' && b.address ? `<div class="muted small">${esc(b.address)}${b.ask_for ? ' · ask for ' + esc(b.ask_for) : ''}</div>` : ''}${b.meeting_link ? `<div><a href="${esc(b.meeting_link)}" target="_blank" rel="noopener">Join link</a></div>` : ''}</td>
       <td>${b.coworker_id && b.interpreter_id === me.id && b.coworker_name ? '<div class="small muted">with ' + esc(b.coworker_name) + '</div>' : ''}${badge(b.status)}</td></tr>`).join('')}</table>` : '<div class="empty">Nothing booked yet.</div>'}</div>
-    <div class="card"><h2>Timesheets</h2>${toSheet.length ? `<table><tr><th>Job</th><th>Booked</th><th>Actual minutes</th><th></th></tr>
-      ${toSheet.map(b => `<tr><td><b>${when(b)}</b><div class="muted small">${esc(b.reference)}</div></td><td>${b.duration_minutes} min</td><td><input id="ts-${b.id}" type="number" min="1" max="1440" value="${b.duration_minutes}" style="width:90px"></td><td><button class="sm" data-act="timesheet" data-id="${b.id}">Submit</button></td></tr>`).join('')}</table>
-      <p class="muted small">Submitting confirms you attended and the time worked (proof of attendance).</p>` : '<div class="empty">No timesheets due.</div>'}</div>
+    <div class="card"><h2>Timesheets due</h2>${toSheet.length ? toSheet.map(b => tsForm(b, (D.sheets || []).find(t => t.booking_id === b.id && t.status === 'rejected'))).join('') : '<div class="empty">No timesheets due.</div>'}</div>
   </div>
+  ${(D.sheets || []).length ? `<div class="card" style="margin-top:16px"><h2>Timesheets sent</h2><table><tr><th>Job</th><th>Time</th><th>Mileage &amp; expenses</th><th>Pay</th><th>Status</th></tr>
+    ${D.sheets.map(t => `<tr><td><b>${fdatey(t.booking?.start_date)}</b><div class="muted small">${esc(t.booking?.reference || '')} · ${esc(t.booking?.deaf_person_name || t.booking?.client_name || '')}</div></td>
+      <td>${t.start_time ? esc(t.start_time) + '–' + esc(t.end_time) : ''}<div class="muted small">${hrs(t.worked_minutes)} worked${t.break_minutes ? ' · ' + t.break_minutes + ' min break' : ''}</div></td>
+      <td class="small">${t.miles ? t.miles + ' miles' : ''}${(t.expenses || []).length ? '<div>' + t.expenses.map(e => esc(label(e.kind)) + ' ' + gbp(e.amount)).join(', ') + '</div>' : ''}</td>
+      <td>${t.quote ? gbp(t.quote.payout) : '–'}</td>
+      <td>${TS_BADGE(t)}${t.status === 'rejected' && t.reject_reason ? '<div class="small muted">' + esc(t.reject_reason) + '</div>' : ''}</td></tr>`).join('')}</table>
+    <p class="muted small">Pay is an estimate from the current rate card until the bookings team approves it.</p></div>` : ''}
   <div class="grid g2" style="margin-top:16px">
     <div class="card"><h2>Documents</h2><table>${docs.map(([k, d]) => { const [r, txt] = docRag(d); return `<tr><td><b>${k}</b></td><td><span class="b ${r}">${esc(txt)}</span></td></tr>`; }).join('')}</table>
       <p class="muted small">Send renewed documents to the ClickBSL team and they'll update these dates.</p></div>
@@ -277,11 +307,29 @@ async function ACT(act, t) {
     if (error) { await load(); return flash(/filled|no longer/i.test(error.message) ? 'Sorry, that job has already been taken.' : error.message, true); }
     await load(); return flash(yes ? 'Job accepted. It\'s in your schedule.' : 'Offer declined.');
   }
-  if (act === 'timesheet') {
-    const mins = Number(root.querySelector('#ts-' + t.dataset.id).value);
-    const { error } = await sb.rpc('submit_timesheet', { p_booking: t.dataset.id, p_minutes: mins });
-    if (error) return flash(error.message, true);
-    await load(); return flash('Timesheet submitted.');
+  if (act === 'ts-addexp') { S.ui.exp = S.ui.exp || {}; S.ui.exp[t.dataset.id] = (S.ui.exp[t.dataset.id] || 0) + 1; return draw(); }
+  if (act === 'ts-send') {
+    const id = t.dataset.id, v = k => root.querySelector('#ts-' + k + '-' + id)?.value?.trim() || '';
+    if (!v('st') || !v('en')) return flash('Add your start and finish times.', true);
+    t.disabled = true;
+    try {
+      const expenses = [];
+      for (let i = 0; i < ((S.ui.exp || {})[id] || 0); i++) {
+        const amount = Number(v('ea-' + i)); if (!amount) continue;
+        let receipt_path = null; const f = root.querySelector('#ts-ef-' + id + '-' + i)?.files?.[0];
+        if (f) {
+          if (f.size > 10 * 1024 * 1024) throw new Error('Receipts must be under 10 MB.');
+          receipt_path = `${S.user.id}/${crypto.randomUUID()}-${f.name.replace(/[^A-Za-z0-9._-]/g, '_')}`;
+          const { error: ue } = await sb.storage.from('receipts').upload(receipt_path, f);
+          if (ue) throw ue;
+        }
+        expenses.push({ kind: v('ek-' + i), amount, description: v('ed-' + i), receipt_path });
+      }
+      const { error } = await sb.rpc('submit_timesheet_v2', { p: { booking_id: id, start_time: v('st'), end_time: v('en'), break_minutes: v('br') || 0, miles: v('mi') || 0, travel_minutes: v('tr') || 0, notes: v('no'), expenses } });
+      if (error) throw error;
+      if (S.ui.exp) delete S.ui.exp[id];
+      await load(); return flash('Timesheet sent to the bookings team.');
+    } catch (e) { t.disabled = false; return flash(e.message || String(e), true); }
   }
   if (act === 'add-off') {
     const f = root.querySelector('#av-from').value, to = root.querySelector('#av-to').value || f;

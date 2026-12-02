@@ -1,13 +1,19 @@
 // ===== Bookings & operations (Lucy / Sabrina) =====
 async function LOAD() {
-  const [bookings, funding, people, offers, avail] = await Promise.all([
+  const [bookings, funding, people, offers, avail, sheets, settings] = await Promise.all([
     q(sb.from('bookings').select('*').order('starts_at', { ascending: true, nullsFirst: false }).limit(2000)),
     q(sb.from('funding_accounts').select('*').order('end_date')),
     q(sb.from('people').select('*').contains('roles', ['interpreter'])),
     q(sb.from('booking_offers').select('*')),
     q(sb.from('availability').select('*').gte('ends_at', new Date().toISOString())),
+    q(sb.from('timesheets').select('*, expenses:timesheet_expenses(*)').in('status', ['submitted', 'confirmed', 'disputed']).order('submitted_at')),
+    q(sb.from('app_settings').select('key, value')),
   ]);
-  return { bookings, funding, interpreters: people, offers, avail };
+  const paths = sheets.flatMap(t => (t.expenses || []).map(e => e.receipt_path).filter(Boolean));
+  let urls = {};
+  if (paths.length) { const { data } = await sb.storage.from('receipts').createSignedUrls(paths, 3600); (data || []).forEach(u => { if (u.signedUrl) urls[u.path] = u.signedUrl; }); }
+  const cfg = Object.fromEntries((settings || []).map(r => [r.key, r.value]));
+  return { bookings, funding, interpreters: people, offers, avail, sheets, receiptUrls: urls, cfg };
 }
 
 const OPEN = b => !b.interpreter_id && !['cancelled', 'completed', 'timesheet_in', 'invoiced', 'paid'].includes(b.status);
@@ -45,6 +51,10 @@ function VIEW(D) {
   const todays = live.filter(b => startOf(b) && startOf(b) >= t0 && startOf(b) < t1);
   const alerts = D.funding.map(f => ({ f, a: fundAlert(f) })).filter(x => x.a);
   const sheets = D.bookings.filter(b => b.status === 'timesheet_in');
+  const tsBy = {}; (D.sheets || []).forEach(t => { (tsBy[t.booking_id] = tsBy[t.booking_id] || []).push(t); });
+  const rc = D.cfg?.rate_card || {}, autoH = rc.auto_confirm_hours || 48;
+  const confState = t => t.status === 'disputed' ? '<span class="b r">Client queried</span>' : t.status === 'confirmed' ? '<span class="b g">Client confirmed</span>' : (Date.now() - new Date(t.submitted_at) > autoH * 36e5 ? '<span class="b g">Auto-confirmed</span>' : '<span class="b a">Awaiting client</span>');
+  const pname = id => { const p = D.interpreters.find(x => x.id === id); return p ? [p.first_name, p.last_name].filter(Boolean).join(' ') : ''; };
   const upcoming = live.filter(b => b.interpreter_id && startOf(b) && startOf(b) >= t0 && startOf(b) < addDays(t0, 15));
   if (!S.ui.sel || !unfilled.find(b => b.id === S.ui.sel)) S.ui.sel = unfilled[0]?.id || null;
   const sel = unfilled.find(b => b.id === S.ui.sel);
@@ -84,8 +94,19 @@ function VIEW(D) {
   <div class="grid g2" style="margin-top:16px">
     <div class="card"><h2>Funding alerts</h2>${alerts.length ? `<table><tr><th>Holder</th><th>Used</th><th>Ends</th><th>Status</th></tr>
       ${alerts.map(({ f, a }) => `<tr><td><b>${esc(f.holder_name || f.reference)}</b><div class="muted small">${esc(f.atw_reference || f.reference)}</div></td><td style="min-width:140px"><div class="bar"><i style="width:${funded(f)}%;background:${funded(f) >= 90 ? '#d43b3b' : '#004899'}"></i></div><div class="small muted">${gbp(f.amount_remaining)} left of ${gbp(f.award_amount)}</div></td><td>${fdatey(f.end_date)}</td><td>${badge(a === 'ending' ? 'pending' : a).replace('Pending', 'Ending soon')}</td></tr>`).join('')}</table>` : '<div class="empty">No funding alerts.</div>'}</div>
-    <div class="card"><h2>Timesheets in</h2>${sheets.length ? `<table><tr><th>Booking</th><th>Interpreter</th><th>Booked</th><th>Actual</th><th></th></tr>
-      ${sheets.map(b => `<tr><td><b>${esc(b.reference)}</b><div class="muted small">${when(b)}</div></td><td>${esc(b.interpreter_name || '')}</td><td>${hrs(b.duration_minutes)}</td><td><b>${hrs(b.actual_minutes)}</b></td><td><button class="sm" data-act="approve" data-id="${b.id}">Approve</button></td></tr>`).join('')}</table><p class="muted small">Approving adds the charge and the interpreter payout to the ledger and takes the charge off the client's funding.</p>` : '<div class="empty">No timesheets waiting.</div>'}</div>
+    <div class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Timesheets in</h2>${sheets.length > 1 ? `<button class="sm" data-act="approve-ready">Approve all ready</button>` : ''}</div>
+      ${S.ui.rejecting ? `<div class="msg" style="margin-top:10px"><b>Send this timesheet back?</b><div class="row" style="margin-top:6px"><input id="ts-rj-reason" placeholder="What needs changing" style="flex:1;min-width:200px"><button class="sm mag" data-act="ts-reject-go">Send back</button><button class="sm sec" data-act="ts-reject-cancel">Cancel</button></div></div>` : ''}
+      ${sheets.length ? sheets.map(b => { const ts = tsBy[b.id] || []; return `<div style="border-top:1px solid #eef2f8;padding:10px 0">
+        <div class="row" style="justify-content:space-between"><div><b>${esc(b.reference)}</b> · ${when(b)}<div class="muted small">${esc(b.client_name || b.deaf_person_name || '')}${b.organisation ? ' · ' + esc(b.organisation) : ''} · booked ${hrs(b.duration_minutes)}</div></div>
+        <button class="sm" data-act="approve" data-id="${b.id}">Approve</button></div>
+        ${ts.length ? ts.map(t => { const qt = t.quote || {}; return `<div class="small" style="margin-top:6px;padding:8px 10px;background:#f6f8fc;border-radius:10px">
+          <div class="row" style="justify-content:space-between"><b>${esc(pname(t.interpreter_id) || b.interpreter_name || '')}</b>${confState(t)}</div>
+          <div>${t.start_time ? esc(t.start_time) + '–' + esc(t.end_time) + ' · ' : ''}${hrs(t.worked_minutes)} worked → <b>${hrs(qt.billable)}</b> billed${t.miles ? ' · ' + t.miles + ' miles' : ''}${t.travel_minutes ? ' · ' + t.travel_minutes + ' min travel' : ''}</div>
+          ${(t.expenses || []).length ? '<div>' + t.expenses.map(e => esc(label(e.kind)) + ' ' + gbp(e.amount) + (e.receipt_path && D.receiptUrls[e.receipt_path] ? ` <a href="${esc(D.receiptUrls[e.receipt_path])}" target="_blank" rel="noopener">receipt</a>` : e.receipt_path ? '' : ' <span class="muted">(no receipt)</span>')).join(' · ') + '</div>' : ''}
+          <div>Client <b>${gbp(qt.charge)}</b> · Interpreter <b>${gbp(qt.payout)}</b>${qt.charge ? ` · margin ${gbp(qt.charge - qt.payout)}` : ''}</div>
+          ${t.notes ? `<div class="muted">Note: ${esc(t.notes)}</div>` : ''}${t.client_note ? `<div class="muted">Client: ${esc(t.client_note)}</div>` : ''}
+          <div class="row" style="margin-top:6px"><button class="sm sec" data-act="ts-link" data-id="${t.id}">Copy client confirm link</button><button class="sm sec" data-act="ts-reject" data-id="${t.id}">Send back</button></div></div>`; }).join('') : `<div class="small muted">Sent before itemised timesheets: ${hrs(b.actual_minutes)} worked.</div>`}
+      </div>`; }).join('') + `<p class="muted small">Approving posts the client charge and interpreter pay to the ledger and takes the charge off the client's funding. Rates: ${esc(rc.version || 'rate card')}.</p>` : '<div class="empty">No timesheets waiting.</div>'}</div>
   </div>
   <div class="card" style="margin-top:16px"><h2>Confirmed, next 14 days</h2>${upcoming.length ? `<table><tr><th>When</th><th>Client</th><th>Interpreter</th><th>Type</th><th>Where</th><th>Status</th></tr>
     ${upcoming.map(b => `<tr><td><b>${when(b)}</b><div class="muted small">${esc(b.reference)}</div></td><td>${esc(b.client_name || '')}</td><td>${esc(b.interpreter_name || '')}${b.coworker_name ? '<div class="muted small">+ ' + esc(b.coworker_name) + '</div>' : ''}</td><td>${svc(b.service)}</td><td>${where(b)}</td><td>${badge(b.status)}</td></tr>`).join('')}</table>` : '<div class="empty">Nothing confirmed in the next 14 days.</div>'}</div>  <div class="card" style="margin-top:16px"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Interpreters &amp; CSWs</h2><button class="sm" data-act="team-new">${S.ui.teamNew ? 'Close' : 'Add interpreter'}</button></div>
@@ -120,7 +141,32 @@ async function ACT(act, t) {
   if (act === 'approve') {
     const { error } = await sb.rpc('approve_timesheet', { p_booking: t.dataset.id });
     if (error) return flash(error.message, true);
-    await load(); return flash('Timesheet approved. Charge and payout added to the ledger.');
+    await load(); return flash('Timesheet approved. Charge and pay added to the ledger.');
+  }
+  if (act === 'approve-ready') {
+    const ids = S.data.bookings.filter(b => b.status === 'timesheet_in').map(b => b.id); let ok = 0, skipped = 0;
+    for (const id of ids) { const { error } = await sb.rpc('approve_timesheet', { p_booking: id }); error ? skipped++ : ok++; }
+    await load(); return flash(`${ok} approved${skipped ? `, ${skipped} left (waiting for the client or queried)` : ''}.`);
+  }
+  if (act === 'ts-reject') {
+    S.ui.rejecting = t.dataset.id; return draw();
+  }
+  if (act === 'ts-reject-go') {
+    const r = root.querySelector('#ts-rj-reason')?.value?.trim();
+    if (!r) return flash('Say what needs changing.', true);
+    const { error } = await sb.rpc('reject_timesheet', { p_ts: S.ui.rejecting, p_reason: r });
+    if (error) return flash(error.message, true);
+    S.ui.rejecting = null; await load(); return flash('Sent back to the interpreter.');
+  }
+  if (act === 'ts-reject-cancel') { S.ui.rejecting = null; return draw(); }
+  if (act === 'ts-link') {
+    const { data, error } = await sb.rpc('timesheet_confirm_link', { p_ts: t.dataset.id });
+    if (error) return flash(error.message, true);
+    const base = S.data.cfg?.portal_urls?.confirm_session || '';
+    const link = base ? base + (base.includes('?') ? '&' : '?') + 't=' + data : data;
+    try { await navigator.clipboard.writeText(link); flash(base ? 'Confirm link copied. Paste it into an email or text to the client.' : 'Confirm page not set up yet. Code copied: ' + data); }
+    catch (e) { flash('Link: ' + link); }
+    return;
   }
   if (act === 'sel') { S.ui.sel = t.dataset.id; S.ui.pick = {}; return draw(); }
   if (act === 'pick') { S.ui.pick[t.dataset.id] = t.checked; return draw(); }

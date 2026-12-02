@@ -222,7 +222,9 @@ async function LOAD() {
     q(sb.from('bookings').select('*').or(`client_id.eq.${me},booker_id.eq.${me}`).order('starts_at', { ascending: false })),
     q(sb.from('funding_accounts').select('*').eq('holder_id', me).order('end_date', { ascending: false })),
   ]);
-  return { V, subj: V.subject, bookings, funding };
+  const ids = bookings.map(b => b.id);
+  const sheets = ids.length ? await q(sb.from('timesheets').select('id, booking_id, start_time, end_time, worked_minutes, status, submitted_at').in('booking_id', ids).in('status', ['submitted'])) : [];
+  return { V, subj: V.subject, bookings, funding, sheets };
 }
 
 function VIEW(D) {
@@ -251,6 +253,9 @@ function VIEW(D) {
     ${tile('This month', hrs(monthMins), 'of support so far')}
     ${tile('Funding left', act.length ? gbp(left) : '–', act.length ? act.length + ' active award' + (act.length > 1 ? 's' : '') : 'no funding on file', act.some(f => fundAlert(f)) ? 'a' : act.length ? 'g' : '')}
   </div>
+  ${(D.sheets || []).length ? `<div class="card" style="border-color:#E6007E"><h2>Please confirm these sessions</h2><p class="muted small">Your interpreter has sent their times. Let us know they're right.</p><table>
+    ${D.sheets.map(t => { const b = D.bookings.find(x => x.id === t.booking_id) || {}; return `<tr><td><b>${when(b)}</b><div class="muted small">${esc(b.reference || '')}</div></td><td>${esc(b.interpreter_name || '')}</td><td>${t.start_time ? esc(t.start_time) + '–' + esc(t.end_time) : ''}<div class="muted small">${hrs(t.worked_minutes)}</div></td>
+      <td style="text-align:right;white-space:nowrap">${S.ui.query === t.id ? `<input id="q-note" placeholder="What's wrong?" style="width:180px"> <button class="sm mag" data-act="ts-query-go" data-id="${t.id}">Send</button>` : `<button class="sm" data-act="ts-ok" data-id="${t.id}">Confirm</button> <button class="sm sec" data-act="ts-query" data-id="${t.id}">Something's wrong</button>`}</td></tr>`; }).join('')}</table></div>` : ''}
   <div class="card"><h2>Upcoming</h2>${up.length ? `<table><tr><th>When</th><th>Support</th><th>Interpreter</th><th>Status</th><th></th></tr>${up.map(b => row(b, true)).join('')}</table>` : '<div class="empty">No upcoming bookings.</div>'}</div>
   <div class="grid g2" style="margin-top:16px">
     <div class="card"><h2>Funding</h2>${D.funding.length ? D.funding.map(f => { const a = fundAlert(f); return `<div style="margin-bottom:16px"><div class="row" style="justify-content:space-between"><b>${esc(label(f.funding_type) === 'Atw' ? 'Access to Work' : label(f.funding_type))}${f.atw_reference ? ' · ' + esc(f.atw_reference) : ''}</b>${badge(f.status)}</div>
@@ -262,6 +267,13 @@ function VIEW(D) {
 }
 
 async function ACT(act, t) {
+  if (act === 'ts-ok' || act === 'ts-query-go') {
+    const ok = act === 'ts-ok';
+    const { error } = await sb.rpc('confirm_timesheet', { p_ts: t.dataset.id, p_ok: ok, p_note: ok ? null : (root.querySelector('#q-note')?.value || '') });
+    if (error) return flash(error.message, true);
+    S.ui.query = null; await load(); return flash(ok ? 'Thanks, session confirmed.' : "Thanks, we'll look into it and get back to you.");
+  }
+  if (act === 'ts-query') { S.ui.query = t.dataset.id; return draw(); }
   if (act === 'cancel') { S.ui.cancel = t.dataset.id; return draw(); }
   if (act === 'keep') { S.ui.cancel = null; return draw(); }
   if (act === 'confirm-cancel') {
