@@ -36,8 +36,9 @@ V = {
   'CLIENT_PORTAL': '/client-portal',
   'FEEDBACK': 'https://connect.positivesigns.uk/widget/survey/tGMcwoUjkKtJHBfKcgHu',
   # GHL checkout pages (Main Website). Leave a value as '' to stop at a thank-you screen instead.
-  'CO_EVERYDAY': '/checkout-everyday', 'CO_FREEDOM': '/checkout-freedom', 'CO_INDEPENDENT': '/checkout-independent',
-  'CO_PAYG15': '/checkout-payg-15', 'CO_PAYG60': '/checkout-payg-60', 'CO_PAYG120': '/checkout-payg-120',
+  # Only checkout-everyday exists so far. Fill in the others once their GHL pages are built (needs Stripe); until then those routes end on a thank-you screen.
+  'CO_EVERYDAY': '/checkout-everyday', 'CO_FREEDOM': '', 'CO_INDEPENDENT': '',
+  'CO_PAYG15': '', 'CO_PAYG60': '', 'CO_PAYG120': '',
   # Minutes a month per Home plan: NOT YET CONFIRMED. Fill in numbers (e.g. '120') and rebuild.
   'MIN_EVERYDAY': '', 'MIN_FREEDOM': '', 'MIN_INDEPENDENT': '',
 }
