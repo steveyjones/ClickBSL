@@ -1,0 +1,92 @@
+<!-- ClickBSL staff guide: How interpreter and CSW applications work. Built by src/guides/build_guides.py; loaded live by ghl-snippets/guide-applications.html -->
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+#cbg{color-scheme:light;position:fixed!important;inset:0!important;z-index:2147483000;overflow-y:auto;background:#F4F7FC;font:16px/1.55 Montserrat,system-ui,-apple-system,Segoe UI,sans-serif;color:#04193F;-webkit-font-smoothing:antialiased}
+#cbg *{box-sizing:border-box}#cbg a{color:#004899}
+#cbg .in{max-width:1180px;margin:0 auto;padding:0 28px}
+#cbg .hero{background:radial-gradient(900px 420px at 88% -20%,rgba(230,0,126,.38),transparent 60%),linear-gradient(135deg,#04193F 0%,#004899 100%);color:#fff;padding:30px 0 92px}
+#cbg .bar{display:flex;align-items:center;gap:16px;margin-bottom:46px;flex-wrap:wrap}
+#cbg .bar img{height:30px}
+#cbg .bar .lab{font-size:12px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;opacity:.75;border-left:1px solid rgba(255,255,255,.3);padding-left:16px}
+#cbg .bar .sp{flex:1}
+#cbg .bar a{color:#fff;opacity:.85;text-decoration:none;font-size:14px;font-weight:600;padding:7px 12px;border-radius:9px}
+#cbg .bar a:hover,#cbg .bar a.on{opacity:1;background:rgba(255,255,255,.14)}
+#cbg .eyebrow{display:inline-block;font-size:12.5px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#FF7CC4;margin-bottom:12px}
+#cbg h1{font-size:clamp(32px,4.4vw,54px);line-height:1.06;font-weight:800;margin:0 0 16px;max-width:820px;letter-spacing:-.01em}
+#cbg .lead{font-size:clamp(16px,1.6vw,19px);max-width:720px;opacity:.9;margin:0}
+#cbg .chips{display:flex;flex-wrap:wrap;gap:10px;margin-top:26px}
+#cbg .chip{display:inline-flex;align-items:center;gap:8px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.22);border-radius:99px;padding:7px 14px;font-size:13.5px;font-weight:600}
+#cbg .chip i{width:10px;height:10px;border-radius:50%;background:var(--bg);box-shadow:0 0 0 2px var(--c)}
+#cbg .glance{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:0;margin-top:-60px;background:#fff;border-radius:20px;box-shadow:0 24px 50px -28px rgba(4,25,63,.45);border:1px solid #E2E8F2;overflow:hidden}
+#cbg .g{padding:22px 18px 20px;position:relative;border-right:1px solid #EDF1F7}
+#cbg .g:last-child{border-right:0}
+#cbg .g .n{width:30px;height:30px;border-radius:50%;background:var(--c);color:#fff;font-weight:800;font-size:14px;display:grid;place-items:center;margin-bottom:10px}
+#cbg .g b{display:block;font-size:15px;line-height:1.3}
+#cbg .g span{display:block;font-size:12px;font-weight:700;color:var(--c);margin-top:4px}
+#cbg .g:not(:last-child)::after{content:"";position:absolute;right:-9px;top:34px;width:16px;height:16px;background:#fff;border-top:1px solid #E2E8F2;border-right:1px solid #E2E8F2;transform:rotate(45deg);z-index:1}
+#cbg section{padding:56px 0 8px}
+#cbg h2{font-size:clamp(24px,2.6vw,32px);font-weight:800;margin:0 0 6px;letter-spacing:-.01em}
+#cbg .sub{color:#4A5878;margin:0 0 26px;max-width:760px}
+#cbg .steps{position:relative;display:grid;gap:16px}
+#cbg .steps::before{content:"";position:absolute;left:27px;top:20px;bottom:20px;width:3px;background:linear-gradient(#E6007E,#004899);border-radius:3px;opacity:.25}
+#cbg .st{position:relative;display:grid;grid-template-columns:56px 1fr;gap:18px;align-items:start}
+#cbg .st .dot{width:56px;height:56px;border-radius:16px;background:var(--bg);border:2px solid var(--c);display:grid;place-items:center;z-index:1;position:relative}
+#cbg .st .dot svg{width:24px;height:24px;stroke:var(--c);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#cbg .st .dot em{position:absolute;top:-8px;right:-8px;width:22px;height:22px;border-radius:50%;background:var(--c);color:#fff;font-style:normal;font-size:11.5px;font-weight:800;display:grid;place-items:center;border:2px solid #F4F7FC}
+#cbg .card{background:#fff;border:1px solid #E2E8F2;border-radius:16px;padding:18px 22px;box-shadow:0 10px 24px -22px rgba(4,25,63,.5)}
+#cbg .st .card{border-left:5px solid var(--c)}
+#cbg .who{display:inline-block;font-size:11.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--c);background:var(--bg);border-radius:6px;padding:3px 8px;margin-bottom:8px}
+#cbg h3{font-size:19px;margin:0 0 6px;font-weight:800}
+#cbg .card p{margin:0 0 8px;color:#1D2B4A}
+#cbg .card ul{margin:6px 0 4px;padding-left:20px}#cbg .card li{margin:3px 0}
+#cbg .where{display:block;font-size:13px;color:#4A5878;margin-top:8px;padding-top:10px;border-top:1px dashed #E2E8F2}
+#cbg .where b{color:#04193F}
+#cbg .flow{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#cbg .pill{display:inline-flex;align-items:center;gap:8px;background:#fff;border:1.5px solid var(--c);color:var(--c);border-radius:99px;padding:8px 14px;font-weight:700;font-size:14px}
+#cbg .arr{color:#9AA7BF;font-weight:700}
+#cbg .sts{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px;margin-top:18px}
+#cbg .sts .card{padding:14px 16px}
+#cbg .sts .pill{padding:4px 11px;font-size:12.5px;margin-bottom:6px}
+#cbg .sts p{font-size:14px;margin:0}
+#cbg .lanes{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
+#cbg .lane{border-top:5px solid var(--c)}
+#cbg .lane h3{display:flex;align-items:center;gap:10px}
+#cbg .lane h3 i{width:12px;height:12px;border-radius:50%;background:var(--c)}
+#cbg .lane ul{padding-left:18px;margin:8px 0 0}#cbg .lane li{font-size:14.5px;margin:6px 0}
+#cbg .rules{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px}
+#cbg .rule .ic{width:40px;height:40px;border-radius:12px;background:#EEF3FB;display:grid;place-items:center;margin-bottom:10px}
+#cbg .rule .ic svg{width:21px;height:21px;stroke:#004899;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#cbg .rule h3{font-size:16px}#cbg .rule p{font-size:14.5px;margin:0}
+#cbg .rule .big{font-size:26px;font-weight:800;color:#004899;line-height:1.1;margin-bottom:4px}
+#cbg .ex{background:linear-gradient(135deg,#04193F,#0A2E66);color:#fff;border-radius:18px;padding:24px 26px;display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:16px}
+#cbg .ex div{border-left:3px solid #FF4FB0;padding-left:14px}
+#cbg .ex small{display:block;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;opacity:.7}
+#cbg .ex strong{display:block;font-size:22px;font-weight:800;margin-top:2px}
+#cbg .ex span{font-size:13px;opacity:.8}
+#cbg details{background:#fff;border:1px solid #E2E8F2;border-radius:14px;margin:0 0 10px;padding:0 20px}
+#cbg summary{cursor:pointer;list-style:none;font-weight:700;padding:16px 0;display:flex;justify-content:space-between;gap:16px}
+#cbg summary::-webkit-details-marker{display:none}
+#cbg summary::after{content:"+";font-size:22px;line-height:1;color:#E6007E;font-weight:600}
+#cbg details[open] summary::after{content:"–"}
+#cbg details p,#cbg details ul{margin:0 0 16px;color:#1D2B4A}
+#cbg .links{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+#cbg .lk{display:flex;align-items:center;justify-content:space-between;gap:10px;background:#fff;border:1px solid #E2E8F2;border-radius:14px;padding:16px 18px;text-decoration:none;color:#04193F;font-weight:700}
+#cbg .lk:hover{border-color:#004899;box-shadow:0 10px 24px -18px rgba(0,72,153,.6)}
+#cbg .lk small{display:block;font-weight:500;color:#4A5878;font-size:13px}
+#cbg .lk svg{width:18px;height:18px;stroke:#E6007E;fill:none;stroke-width:2.4;flex:none}
+#cbg footer{margin-top:56px;background:#04193F;color:#C9D3EA;padding:28px 0;font-size:13px}
+#cbg footer .in{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center}
+#cbg footer a{color:#fff;text-decoration:none;font-weight:600}
+@media (max-width:860px){#cbg .glance{grid-template-columns:1fr 1fr}#cbg .g{border-bottom:1px solid #EDF1F7}#cbg .g::after{display:none}#cbg .bar .sp{display:none}}
+@media (max-width:520px){#cbg .in{padding:0 18px}#cbg .glance{grid-template-columns:1fr}#cbg .st{grid-template-columns:44px 1fr;gap:12px}#cbg .st .dot{width:44px;height:44px;border-radius:13px}#cbg .steps::before{left:21px}}
+@media print{#cbg{position:static!important;overflow:visible}#cbg .bar a{display:none}}
+</style>
+<div id="cbg">
+<header class="hero"><div class="in"><div class="bar"><img src="https://cdn.jsdelivr.net/gh/steveyjones/ClickBSL@main/assets/brand/clickbsl-logo-white-800.png" alt="ClickBSL"><span class="lab">Staff guides</span><span class="sp"></span><a href="#" class="">Bookings</a><a href="#" class="">Timesheets</a><a href="#" class="on">Applications</a><a href="#" class="">The app</a></div><span class="eyebrow">How it works · Interpreter applications</span><h1>How interpreter and CSW applications work</h1><p class="lead">How a freelance interpreter, CSW or notetaker goes from applying on the website to taking their first job.</p><div class="chips"><span class="chip" style="--c:#C2006A;--bg:#FDEAF3"><i></i>Applicant</span><span class="chip" style="--c:#5A4BB5;--bg:#EEEBFB"><i></i>Automatic</span><span class="chip" style="--c:#0B6B5A;--bg:#E3F4EF"><i></i>Bookings team</span></div></div></header>
+<div class="in"><div class="glance" style="--n:6"><div class="g" style="--c:#C2006A;--bg:#FDEAF3"><div class="n">1</div><b>Apply online</b><span>Applicant</span></div><div class="g" style="--c:#5A4BB5;--bg:#EEEBFB"><div class="n">2</div><b>Saved to GHL</b><span>Automatic</span></div><div class="g" style="--c:#0B6B5A;--bg:#E3F4EF"><div class="n">3</div><b>Check compliance</b><span>Bookings team</span></div><div class="g" style="--c:#0B6B5A;--bg:#E3F4EF"><div class="n">4</div><b>Onboarding call</b><span>Bookings team</span></div><div class="g" style="--c:#0B6B5A;--bg:#E3F4EF"><div class="n">5</div><b>Add to portals</b><span>Bookings team</span></div><div class="g" style="--c:#5A4BB5;--bg:#EEEBFB"><div class="n">6</div><b>Stay compliant</b><span>Automatic</span></div></div></div>
+<section><div class="in"><h2>Step by step</h2><p class="sub">Applicants stay in GHL until they're approved. Only then are they added to the portals.</p><div class="steps"><div class="st" style="--c:#C2006A;--bg:#FDEAF3"><div class="dot"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg><em>1</em></div><div class="card"><span class="who">Applicant</span><h3>They apply on the website</h3><p>Nine short steps, about 10 minutes: application type, details, work, registration, availability, insurance, DBS, documents and declaration.</p><ul><li>Interpreters (RSLI, TSLI, Deaf interpreters)</li><li>CSWs, notetakers and other support professionals (they also give 2 referees and right-to-work)</li></ul><div class="where"><b>Where:</b> Website → <b>Interpreters → Apply</b></div></div></div><div class="st" style="--c:#5A4BB5;--bg:#EEEBFB"><div class="dot"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18a5 5 0 1 1 1-9.9A6 6 0 0 1 19.5 10 4 4 0 0 1 18 18z"/></svg><em>2</em></div><div class="card"><span class="who">Automatic</span><h3>Everything lands in GHL</h3><ul><li>A GHL contact is created or updated with every answer</li><li>Documents go into the contact's file fields</li><li>Tags show the type: <b>lsp-rsli</b>, <b>lsp-tsli</b>, <b>lsp-csw</b>, <b>lsp-deaf-interpreter</b></li><li>A note holds the full application, with a CHECK line if DBS isn't Enhanced</li><li>The applicant gets a "Thanks for applying" email with their reference</li></ul><div class="where"><b>Where:</b> GHL → <b>Contacts</b> (search the name or tag)</div></div></div><div class="st" style="--c:#0B6B5A;--bg:#E3F4EF"><div class="dot"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/></svg><em>3</em></div><div class="card"><span class="who">Bookings team</span><h3>Check the paperwork</h3><ul><li>NRCPD (or other) registration and expiry</li><li>Enhanced DBS</li><li>Professional indemnity insurance of at least £1 million</li><li>Qualifications, CV and ID photo</li><li>CSWs: references and right to work</li></ul><div class="where"><b>Where:</b> GHL contact → files and note</div></div></div><div class="st" style="--c:#0B6B5A;--bg:#E3F4EF"><div class="dot"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="6" width="14" height="12" rx="2"/><path d="m16 10 6-3v10l-6-3"/></svg><em>4</em></div><div class="card"><span class="who">Bookings team</span><h3>Onboarding call</h3><p>A short call to welcome them, agree rates and explain offers, the app and timesheets. Send anything missing back to them first.</p></div></div><div class="st" style="--c:#0B6B5A;--bg:#E3F4EF"><div class="dot"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M17 6l3 3"/></svg><em>5</em></div><div class="card"><span class="who">Bookings team</span><h3>Add them to the portals</h3><p>On the Bookings page, <b>Interpreters &amp; CSWs → Add interpreter</b>. Use the email they will sign in with, and add their services, specialisms and NRCPD, DBS and insurance expiry dates.</p><p>They can then sign in to the interpreter portal and the app with a code sent to that email.</p><div class="where"><b>Where:</b> Bookings page → <b>Interpreters &amp; CSWs</b></div></div></div><div class="st" style="--c:#5A4BB5;--bg:#EEEBFB"><div class="dot"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10 20a2 2 0 0 0 4 0"/></svg><em>6</em></div><div class="card"><span class="who">Automatic</span><h3>Keeping them compliant</h3><p>Expiry dates are watched. Anything missing or due within 30 days shows in Management under <b>Needs attention</b>, and an expired NRCPD pushes them down the matches.</p><div class="where"><b>Where:</b> Management → <b>Needs attention</b></div></div></div></div></div></section>
+<section><div class="in"><h2>Who does what</h2><p class="sub">Each person's part, in one place.</p><div class="lanes"><div class="card lane" style="--c:#C2006A;--bg:#FDEAF3"><h3><i></i>Applicant</h3><ul><li>Applies with documents</li><li>Replies with anything missing</li><li>Joins the onboarding call</li><li>Keeps their documents in date</li></ul></div><div class="card lane" style="--c:#0B6B5A;--bg:#E3F4EF"><h3><i></i>Bookings team</h3><ul><li>Checks registration, DBS and insurance</li><li>Contacts referees (CSWs)</li><li>Runs the onboarding call</li><li>Adds them to the portals</li></ul></div><div class="card lane" style="--c:#5A4BB5;--bg:#EEEBFB"><h3><i></i>Automatic</h3><ul><li>Saves the application to GHL</li><li>Sends the confirmation email</li><li>Flags expiring documents</li><li>Lowers matches if NRCPD has expired</li></ul></div></div></div></section>
+<section><div class="in"><h2>Rules and good to know</h2><p class="sub">What every interpreter or CSW needs before their first job.</p><div class="rules"><div class="card rule"><div class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/></svg></div><div class="big">Enhanced</div><h3>DBS</h3><p>Enhanced DBS for everyone. The note flags it if not.</p></div><div class="card rule"><div class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 19H7c2-2 2-5 1-8h7M6 11h8M16 6a4 4 0 0 0-7 2"/></svg></div><div class="big">£1m</div><h3>Insurance</h3><p>Professional indemnity insurance of at least £1 million.</p></div><div class="card rule"><div class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/></svg></div><div class="big">In date</div><h3>Registration</h3><p>NRCPD or equivalent registration, with expiry date recorded.</p></div><div class="card rule"><div class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5"/><circle cx="17" cy="9" r="2.5"/><path d="M17.5 14.5c2.2.3 3.6 2 4 4.5"/></svg></div><div class="big">2</div><h3>References</h3><p>CSWs and notetakers give two referees.</p></div></div></div></section>
+<section><div class="in"><h2>When things go wrong</h2><p class="sub">Common questions and what to do.</p><details><summary>A document is missing or blurry</summary><p>Reply to the applicant and ask them to send it. Add it to their GHL contact when it arrives.</p></details><details><summary>They can't sign in to the portal</summary><p>Check they were added on the Bookings page with the exact email they are using.</p></details><details><summary>Their DBS or insurance has expired</summary><p>Ask for the new certificate and update the expiry date on the Bookings page. Until then they will show in Needs attention.</p></details></div></section>
+<section><div class="in"><h2>Open the right page</h2><p class="sub">Where the work happens.</p><div class="links"><a class="lk" href="https://link.clickmovements.com/preview/RbgpmRzXmhmXUh2GkwZO" target="_blank" rel="noopener"><span>Bookings page<small>Add interpreter</small></span><svg viewBox="0 0 24 24"><path d="M7 17 17 7M8 7h9v9"/></svg></a><a class="lk" href="https://link.clickmovements.com/preview/O6flmwqmMMtZW3t2y638" target="_blank" rel="noopener"><span>Management<small>Needs attention</small></span><svg viewBox="0 0 24 24"><path d="M7 17 17 7M8 7h9v9"/></svg></a><a class="lk" href="https://link.clickmovements.com/preview/Uc1D7coytoPoHMfVHOMF" target="_blank" rel="noopener"><span>Interpreter portal<small>What they see</small></span><svg viewBox="0 0 24 24"><path d="M7 17 17 7M8 7h9v9"/></svg></a><a class="lk" href="https://app.clickmovements.com/v2/location/igY5C7yCUh8I0RGTFMWz/contacts/smart_list/All" target="_blank" rel="noopener"><span>GHL contacts<small>Applications live here</small></span><svg viewBox="0 0 24 24"><path d="M7 17 17 7M8 7h9v9"/></svg></a></div></div></section>
+<footer><div class="in"><b style="color:#fff">ClickBSL staff guides</b><a href="#">Bookings</a><a href="#">Timesheets</a><a href="#">Applications</a><a href="#">The app</a><span style="margin-left:auto">Questions about this guide? Ask Steve.</span></div></footer></div>

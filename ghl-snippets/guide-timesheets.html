@@ -1,0 +1,15 @@
+<!-- ClickBSL staff guide "How timesheets work": paste once into a GHL Custom Code element. It always loads the latest version from GitHub. -->
+<div id="cbsl-mount"><div style="font-family:Montserrat,system-ui,sans-serif;padding:40px;color:#04193f">Loading…</div></div>
+<script>
+(async function () {
+  var mount = document.getElementById('cbsl-mount');
+  try {
+    var res = await fetch('https://raw.githubusercontent.com/steveyjones/ClickBSL/main/pages/guide-timesheets.html?v=' + Date.now(), { cache: 'no-store' });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    var tpl = document.createElement('template'); tpl.innerHTML = await res.text();
+    mount.innerHTML = ''; document.body.appendChild(mount); mount.appendChild(tpl.content);
+  } catch (e) {
+    mount.innerHTML = '<div style="font-family:system-ui;padding:40px;color:#9b1f1f">Sorry, this guide could not load. Please refresh. (' + e.message + ')</div>';
+  }
+})();
+</script>
