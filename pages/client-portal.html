@@ -81,7 +81,8 @@ const S = { me: null, user: null, ui: {} };
 
 // ---------- helpers ----------
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const gbp = v => v == null || v === '' ? '–' : '£' + Number(v).toLocaleString('en-GB', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+const gbp = v => v == null || v === '' ? '–' : '£' + Number(v).toLocaleString('en-GB', { minimumFractionDigits: Number.isInteger(Number(v)) ? 0 : 2, maximumFractionDigits: 2 });
+const hmin = m => { m = Math.round(m || 0); return (m >= 60 ? Math.floor(m / 60) + 'h' : '') + (m % 60 ? (m >= 60 ? ' ' : '') + (m % 60) + 'm' : '') || '0m'; };
 const num = v => Number(v || 0).toLocaleString('en-GB');
 const hrs = m => (Math.round((m || 0) / 6) / 10).toLocaleString('en-GB') + 'h';
 const d0 = d => { const x = new Date(d); x.setHours(0,0,0,0); return x; };
@@ -263,7 +264,7 @@ function VIEW(D) {
     ${tile('Funding left', act.length ? gbp(left) : '–', act.length ? act.length + ' active award' + (act.length > 1 ? 's' : '') : 'no funding on file', act.some(f => fundAlert(f)) ? 'a' : act.length ? 'g' : '')}
   </div>
   ${(D.sheets || []).length ? `<div class="card" style="border-color:#E6007E"><h2>Please confirm these sessions</h2><p class="muted small">Your interpreter has sent their times. Let us know they're right.</p><table>
-    ${D.sheets.map(t => { const b = D.bookings.find(x => x.id === t.booking_id) || {}; return `<tr><td><b>${when(b)}</b><div class="muted small">${esc(b.reference || '')}</div></td><td>${esc(b.interpreter_name || '')}</td><td>${t.start_time ? esc(t.start_time) + '–' + esc(t.end_time) : ''}<div class="muted small">${hrs(t.worked_minutes)}</div></td>
+    ${D.sheets.map(t => { const b = D.bookings.find(x => x.id === t.booking_id) || {}; return `<tr><td><b>${when(b)}</b><div class="muted small">${esc(b.reference || '')}</div></td><td>${esc(b.interpreter_name || '')}</td><td>${t.start_time ? esc(t.start_time) + '–' + esc(t.end_time) : ''}<div class="muted small">${hmin(t.worked_minutes)}</div></td>
       <td style="text-align:right;white-space:nowrap">${S.ui.query === t.id ? `<input id="q-note" placeholder="What's wrong?" style="width:180px"> <button class="sm mag" data-act="ts-query-go" data-id="${t.id}">Send</button>` : `<button class="sm" data-act="ts-ok" data-id="${t.id}">Confirm</button> <button class="sm sec" data-act="ts-query" data-id="${t.id}">Something's wrong</button>`}</td></tr>`; }).join('')}</table></div>` : ''}
   <div class="card"><h2>Upcoming</h2>${up.length ? `<table><tr><th>When</th><th>Support</th><th>Interpreter</th><th>Status</th><th></th></tr>${up.map(b => row(b, true)).join('')}</table>` : '<div class="empty">No upcoming bookings.</div>'}</div>
   <div class="grid g2" style="margin-top:16px">

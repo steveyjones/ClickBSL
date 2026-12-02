@@ -81,7 +81,8 @@ const S = { me: null, user: null, ui: {} };
 
 // ---------- helpers ----------
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const gbp = v => v == null || v === '' ? '–' : '£' + Number(v).toLocaleString('en-GB', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+const gbp = v => v == null || v === '' ? '–' : '£' + Number(v).toLocaleString('en-GB', { minimumFractionDigits: Number.isInteger(Number(v)) ? 0 : 2, maximumFractionDigits: 2 });
+const hmin = m => { m = Math.round(m || 0); return (m >= 60 ? Math.floor(m / 60) + 'h' : '') + (m % 60 ? (m >= 60 ? ' ' : '') + (m % 60) + 'm' : '') || '0m'; };
 const num = v => Number(v || 0).toLocaleString('en-GB');
 const hrs = m => (Math.round((m || 0) / 6) / 10).toLocaleString('en-GB') + 'h';
 const d0 = d => { const x = new Date(d); x.setHours(0,0,0,0); return x; };

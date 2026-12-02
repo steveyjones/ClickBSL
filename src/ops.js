@@ -54,7 +54,9 @@ function VIEW(D) {
   const sheets = D.bookings.filter(b => b.status === 'timesheet_in');
   const tsBy = {}; (D.sheets || []).forEach(t => { (tsBy[t.booking_id] = tsBy[t.booking_id] || []).push(t); });
   const rc = D.cfg?.rate_card || {}, autoH = rc.auto_confirm_hours || 48;
-  const confState = t => t.status === 'disputed' ? '<span class="b r">Client queried</span>' : t.status === 'confirmed' ? '<span class="b g">Client confirmed</span>' : (Date.now() - new Date(t.submitted_at) > autoH * 36e5 ? '<span class="b g">Auto-confirmed</span>' : '<span class="b a">Awaiting client</span>');
+  const confState = t => t.status === 'disputed' ? '<span class="b r">Client queried</span>' : t.status === 'confirmed' ? '<span class="b g">Client confirmed</span>' : (Date.now() - new Date(t.submitted_at) > autoH * 36e5 ? '<span class="b g">Auto-confirmed</span>' : rc.client_confirmation_required ? '<span class="b a">Awaiting client</span>' : '<span class="b g">Ready to approve</span>');
+  const hm = m => { m = Math.round(m || 0); return (m >= 60 ? Math.floor(m / 60) + 'h' : '') + (m % 60 ? (m >= 60 ? ' ' : '') + (m % 60) + 'm' : ''); };
+  const gbp2 = v => v == null || v === '' ? '–' : '£' + Number(v).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const pname = id => { const p = D.interpreters.find(x => x.id === id); return p ? [p.first_name, p.last_name].filter(Boolean).join(' ') : ''; };
   const upcoming = live.filter(b => b.interpreter_id && startOf(b) && startOf(b) >= t0 && startOf(b) < addDays(t0, 15));
   if (!S.ui.sel || !unfilled.find(b => b.id === S.ui.sel)) S.ui.sel = unfilled[0]?.id || null;
@@ -102,9 +104,9 @@ function VIEW(D) {
         <button class="sm" data-act="approve" data-id="${b.id}">Approve</button></div>
         ${ts.length ? ts.map(t => { const qt = t.quote || {}; return `<div class="small" style="margin-top:6px;padding:8px 10px;background:#f6f8fc;border-radius:10px">
           <div class="row" style="justify-content:space-between"><b>${esc(pname(t.interpreter_id) || b.interpreter_name || '')}</b>${confState(t)}</div>
-          <div>${t.start_time ? esc(t.start_time) + '–' + esc(t.end_time) + ' · ' : ''}${hrs(t.worked_minutes)} worked → <b>${hrs(qt.billable)}</b> billed${t.miles ? ' · ' + t.miles + ' miles' : ''}${t.travel_minutes ? ' · ' + t.travel_minutes + ' min travel' : ''}</div>
-          ${(t.expenses || []).length ? '<div>' + t.expenses.map(e => esc(label(e.kind)) + ' ' + gbp(e.amount) + (e.receipt_path && D.receiptUrls[e.receipt_path] ? ` <a href="${esc(D.receiptUrls[e.receipt_path])}" target="_blank" rel="noopener">receipt</a>` : e.receipt_path ? '' : ' <span class="muted">(no receipt)</span>')).join(' · ') + '</div>' : ''}
-          <div>Client <b>${gbp(qt.charge)}</b> · Interpreter <b>${gbp(qt.payout)}</b>${qt.charge ? ` · margin ${gbp(qt.charge - qt.payout)}` : ''}</div>
+          <div>${t.start_time ? esc(t.start_time) + '–' + esc(t.end_time) + ' · ' : ''}${hm(t.worked_minutes)} worked → <b>${hm(qt.billable)}</b> billed${t.miles ? ' · ' + t.miles + ' miles' : ''}${t.travel_minutes ? ' · ' + t.travel_minutes + ' min travel' : ''}</div>
+          ${(t.expenses || []).length ? '<div>' + t.expenses.map(e => esc(label(e.kind)) + ' ' + gbp2(e.amount) + (e.receipt_path && D.receiptUrls[e.receipt_path] ? ` <a href="${esc(D.receiptUrls[e.receipt_path])}" target="_blank" rel="noopener">receipt</a>` : e.receipt_path ? '' : ' <span class="muted">(no receipt)</span>')).join(' · ') + '</div>' : ''}
+          <div>Client <b>${gbp2(qt.charge)}</b> · Interpreter <b>${gbp2(qt.payout)}</b>${qt.charge ? ` · margin ${gbp2(qt.charge - qt.payout)}` : ''}</div>
           ${t.notes ? `<div class="muted">Note: ${esc(t.notes)}</div>` : ''}${t.client_note ? `<div class="muted">Client: ${esc(t.client_note)}</div>` : ''}
           <div class="row" style="margin-top:6px"><button class="sm sec" data-act="ts-link" data-id="${t.id}">Copy client confirm link</button><button class="sm sec" data-act="ts-reject" data-id="${t.id}">Send back</button>${t.status === 'disputed' ? `<button class="sm" data-act="ts-resolve" data-id="${t.id}">Mark resolved</button>` : ''}</div></div>`; }).join('') : `<div class="small muted">Sent before itemised timesheets: ${hrs(b.actual_minutes)} worked.</div>`}
       </div>`; }).join('') + `<p class="muted small">Approving posts the client charge and interpreter pay to the ledger and takes the charge off the client's funding. Rates: ${esc(rc.version || 'rate card')}.</p>` : '<div class="empty">No timesheets waiting.</div>'}</div>

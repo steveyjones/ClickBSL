@@ -70,7 +70,7 @@ function VIEW(D) {
   </div>
   ${(D.sheets || []).length ? `<div class="card" style="margin-top:16px"><h2>Timesheets sent</h2><table><tr><th>Job</th><th>Time</th><th>Mileage &amp; expenses</th><th>Pay</th><th>Status</th></tr>
     ${D.sheets.map(t => `<tr><td><b>${fdatey(t.booking?.start_date)}</b><div class="muted small">${esc(t.booking?.reference || '')} · ${esc(t.booking?.deaf_person_name || t.booking?.client_name || '')}</div></td>
-      <td>${t.start_time ? esc(t.start_time) + '–' + esc(t.end_time) : ''}<div class="muted small">${hrs(t.worked_minutes)} worked${t.break_minutes ? ' · ' + t.break_minutes + ' min break' : ''}</div></td>
+      <td>${t.start_time ? esc(t.start_time) + '–' + esc(t.end_time) : ''}<div class="muted small">${hmin(t.worked_minutes)} worked${t.break_minutes ? ' · ' + t.break_minutes + ' min break' : ''}</div></td>
       <td class="small">${t.miles ? t.miles + ' miles' : ''}${(t.expenses || []).length ? '<div>' + t.expenses.map(e => esc(label(e.kind)) + ' ' + gbp(e.amount)).join(', ') + '</div>' : ''}</td>
       <td>${t.quote ? gbp(t.quote.payout) : '–'}</td>
       <td>${TS_BADGE(t)}${t.status === 'rejected' && t.reject_reason ? '<div class="small muted">' + esc(t.reject_reason) + '</div>' : ''}</td></tr>`).join('')}</table>
