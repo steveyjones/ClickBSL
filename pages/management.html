@@ -40,6 +40,10 @@ body{overflow-x:hidden}
 #cbsl button:disabled{opacity:.5;cursor:default}
 #cbsl input,#cbsl select,#cbsl textarea{font:inherit;padding:9px 12px;border:1px solid #cfd8e6;border-radius:10px;background:#fff;color:#04193f}
 #cbsl textarea{width:100%;min-height:70px}
+#cbsl .guides{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;padding:8px 22px;background:#eef3fb;border-bottom:1px solid #dce3ef;font-size:13px}
+#cbsl .guides span{font-weight:700;color:#5a6b86;text-transform:uppercase;letter-spacing:.06em;font-size:11.5px;margin-right:4px}
+#cbsl .guides a{color:#004899;font-weight:600;text-decoration:none;background:#fff;border:1px solid #d6e0f0;border-radius:99px;padding:4px 11px}
+#cbsl .guides a:hover{border-color:#004899}
 #cbsl .seg{display:inline-flex;background:#e9eef6;border-radius:10px;padding:3px}
 #cbsl .seg button{background:transparent;color:#04193f;padding:6px 14px}
 #cbsl .seg button.on{background:#fff;box-shadow:0 1px 3px rgba(4,25,63,.15)}
@@ -129,10 +133,14 @@ function viewAsBar(V, what) {
 const READONLY = () => S.data?.V?.viewAs;
 
 // ---------- shell ----------
+const GUIDE_URL = {"timesheets": "https://link.clickmovements.com/preview/Za9l8wGb0Pd9ropsDmvu", "bookings": "https://link.clickmovements.com/preview/tyuXWevGAmfzjHZ92jxe", "applications": "https://link.clickmovements.com/preview/lC9AhIt8rBfvtw5ULFPM", "app": "https://link.clickmovements.com/preview/x6Uf082Zb1xqU8MBxgfS"};
+const GUIDE_LABEL = { bookings: 'How bookings work', timesheets: 'How timesheets work', applications: 'How applications work', app: 'How the app works' };
+const GUIDES_FOR = { ops: ['bookings', 'timesheets', 'applications', 'app'], mgmt: ['bookings', 'timesheets', 'applications', 'app'], lsp: ['timesheets', 'bookings', 'app'] };
+const guideBar = () => (S.user && S.me && GUIDES_FOR[PORTAL]) ? `<div class="guides"><span>Guides</span>${GUIDES_FOR[PORTAL].map(k => `<a href="${GUIDE_URL[k]}" target="_blank" rel="noopener">${GUIDE_LABEL[k]}</a>`).join('')}</div>` : '';
 function frame(body) {
   return `<div class="top"><img src="${LOGO}" alt="ClickBSL"><div class="pt">${esc(TITLE)}</div><div class="sp"></div>`
     + (S.user ? `<div class="who">${esc(S.me ? [S.me.first_name, S.me.last_name].filter(Boolean).join(' ') : S.user.email)}</div><button class="ghost sm" data-act="refresh">Refresh</button><button class="ghost sm" data-act="signout">Sign out</button>` : '')
-    + `</div><div class="wrap">${flashHtml()}${body}</div>`;
+    + `</div>${guideBar()}<div class="wrap">${flashHtml()}${body}</div>`;
 }
 function loginView() {
   const L = S.ui.login || (S.ui.login = { step: 'email' });
