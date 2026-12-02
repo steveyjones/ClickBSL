@@ -277,7 +277,7 @@ function pricesView(D) {
   <div class="card" style="margin-top:16px"><h2>Minutes packs and Home plans</h2>
     <table><tr><th>Product</th><th>Type</th><th>Price (£)</th><th>Minutes</th><th>Unused minutes roll over</th></tr>
     ${Object.entries(P).map(([k, p]) => `<tr><td><b>${esc(p.label)}</b><div class="muted small">${esc(k)}</div></td><td class="small">${p.kind === 'plan' ? 'Monthly plan' : 'One-off pack'}</td><td>${n('pr-price-' + k, p.price, '0.01')}</td><td>${n('pr-min-' + k, p.minutes, '1')}${p.kind === 'plan' && p.minutes == null ? '<div class="small" style="color:#9b1f1f">Not set yet</div>' : ''}</td><td>${p.kind === 'plan' ? `<input type="checkbox" id="pr-roll-${k}" ${p.rollover ? 'checked' : ''}>` : '–'}</td></tr>`).join('')}</table>
-    <div style="margin-top:12px"><button data-act="pr-save">Save products</button> <span class="muted small">Prices must match the CRM payment links and the website, or payments won't match. Change those too.</span></div></div>
+    <div style="margin-top:12px"><button data-act="pr-save">Save products</button> <button class="sec" data-act="pr-sync">Sync to CRM</button> <span class="muted small">Saving updates the website straight away and the CRM product prices (used by the payment links). If you change a Home plan price, check existing subscriptions in the CRM (Payments → Subscriptions): they may stay on the old price.</span></div></div>
   <div class="card" style="margin-top:16px"><h2>Change history</h2>${D.history.length ? `<table>${D.history.map(h => `<tr><td class="small">${new Date(h.changed_at).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}</td><td class="small"><b>${esc({ rate_card: 'Rate card', products: 'Products', finance: 'Finance settings', kpi_targets: 'KPI targets' }[h.key] || h.key)}</b></td><td class="small">${esc(h.changed_by ? pname(D, h.changed_by) : 'System')}</td><td class="small muted">${esc(diffText(h.old_value, h.new_value))}</td></tr>`).join('')}</table>` : '<div class="empty">No changes recorded yet.</div>'}</div>`;
 }
 function diffText(a, b, pre = '') {
@@ -495,7 +495,14 @@ async function ACT(act, t) {
     if (new Set(prices).size !== prices.length) return flash('Two products have the same price. Payments are matched by price, so make each one different.', true);
     const { error } = await sb.from('app_settings').update({ value: P }).eq('key', 'products');
     if (error) return flash(error.message, true);
-    await load(); return flash('Products saved. Update the CRM payment links and website to match.');
+    flash('Saved. Updating the CRM prices…');
+    try { await fn({ action: 'sync_products' }); await load(); return flash('Products saved. The website and CRM prices now match.'); }
+    catch (e) { await load(); return flash('Saved here and on the website, but the CRM prices didn\'t update: ' + e.message + '. Use "Sync to CRM" to retry.', true); }
+  }
+  if (act === 'pr-sync') {
+    t.disabled = true;
+    try { const r = await fn({ action: 'sync_products' }); await load(); const v = Object.values(r.products || {}); return flash(`CRM prices checked: ${v.filter(x => x !== 'already matches').length} changed, ${v.filter(x => x === 'already matches').length} already matched.`); }
+    catch (e) { t.disabled = false; return flash(e.message, true); }
   }
   if (act === 'x-from' || act === 'x-to') { S.ui[act === 'x-from' ? 'xfrom' : 'xto'] = t.value; return; }
   if (['x-summary', 'x-vat', 'x-ledger', 'x-inv', 'x-sb'].includes(act)) {

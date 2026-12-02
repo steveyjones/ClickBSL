@@ -440,8 +440,11 @@ var url=function(h){return window.cbUrl?window.cbUrl(h):h};
 var P={bolt:'<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>',video:'<rect x="2" y="5" width="15" height="14" rx="3"/><path d="M17 10l5-3v10l-5-3"/>',pin:'<path d="M12 22s7-6.3 7-12a7 7 0 10-14 0c0 5.7 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/>',help:'<circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 015.8 1c0 2-3 3-3 3M12 17h.01"/>',clock:'<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',cal:'<rect x="3" y="4" width="18" height="18" rx="3"/><path d="M16 2v4M8 2v4M3 10h18"/>',user:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0116 0"/>',users:'<circle cx="9" cy="8" r="3.5"/><path d="M2 21a7 7 0 0114 0M16 4.5a3.5 3.5 0 010 7M18 14a6 6 0 014 7"/>',org:'<path d="M3 21h18M5 21V7l7-4 7 4v14M9 9h1M14 9h1M9 13h1M14 13h1M10 21v-4h4v4"/>',heart:'<path d="M20.8 4.6a5.5 5.5 0 00-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 00-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 000-7.8z"/>',brief:'<rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 00-2-2h-4a2 2 0 00-2 2v2"/>',cap:'<path d="M22 10L12 5 2 10l10 5 10-5z"/><path d="M6 12v5c3 2 9 2 12 0v-5"/>',scale:'<path d="M12 3v18M7 21h10M5 7h14M5 7l-3 7a3 3 0 006 0zM19 7l-3 7a3 3 0 006 0z"/>',home:'<path d="M3 11l9-8 9 8v10H3z"/><path d="M9 21v-6h6v6"/>',dots:'<circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/>',repeat:'<path d="M17 2l4 4-4 4"/><path d="M3 11V9a3 3 0 013-3h15M7 22l-4-4 4-4"/><path d="M21 13v2a3 3 0 01-3 3H3"/>',one:'<rect x="3" y="4" width="18" height="18" rx="3"/><path d="M3 10h18M11 14l1-1v5"/>',star:'<path d="M12 2l3 6.6 7 .7-5.3 4.7 1.6 7L12 17.3 5.7 21l1.6-7L2 9.3l7-.7z"/>',pound:'<path d="M17 6a4 4 0 00-7 2.5V20M6 20h12M6 13h8"/>',card:'<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/>',shield:'<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>',mail:'<rect x="2" y="4" width="20" height="16" rx="2"/><path d="M22 6l-10 7L2 6"/>',phone:'<rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/>',chat:'<path d="M21 12a8 8 0 01-11.6 7.1L3 21l1.9-6.4A8 8 0 1121 12z"/>',cc:'<rect x="2" y="5" width="20" height="14" rx="3"/><path d="M10.5 10.2A2.5 2.5 0 1010.5 13.8M17.5 10.2A2.5 2.5 0 1017.5 13.8"/>',hand:'<path d="M18 11V6a2 2 0 00-4 0v5M14 10V4a2 2 0 00-4 0v6M10 10.5V6a2 2 0 00-4 0v8a8 8 0 0016 0v-3a2 2 0 00-4 0"/>',note:'<path d="M4 4h16v12l-4 4H4z"/><path d="M16 20v-4h4"/>',info:'<circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>',arrow:'<path d="M5 12h14M13 6l6 6-6 6"/>',check:'<path d="M5 12.5l4.5 4.5L19 7.5"/>',link:'<path d="M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1"/>',doc:'<path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M14 2v6h6"/>',eye:'<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8S1 12 1 12z"/><circle cx="12" cy="12" r="3"/>'};
 var ic=function(k){return '<svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'+(P[k]||'')+'</svg>'};
 var esc=function(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})};
-var gbp=function(n){return '£'+n};
+var gbp=function(n){n=Number(n);return '£'+(n%1?n.toFixed(2):n)};
 var tbc=function(m){return !m||/^\{\{/.test(m)};
+var planOpts=function(){return PLANS.map(function(p){return [p[0],p[1],p[4]+' '+(tbc(p[3])?'Minutes: to be confirmed.':p[3]+' minutes a month.'),'home',{price:gbp(p[2]),per:'a month'}]})};
+var perMin=function(p){var r=p[2]/p[1];return '£'+(r%1?r.toFixed(2):r)+' a minute'};
+var packOpts=function(){return PACKS.map(function(p){return [p[0],p[1]+' minutes',perMin(p),'card',{price:gbp(p[2])}]})};
 
 /* ---------- which journey are we on ---------- */
 var SIGN=['home','payg','work','talk'];
@@ -519,9 +522,9 @@ var STEPS=[
    note:function(a){return a.pay==='Pay myself'?'We\'ll confirm the price and send you a secure card payment link before your booking is confirmed.':a.pay==='ClickBSL minutes'?'Minutes come off your ClickBSL balance. No minutes yet? Choose Pay as you go on the first screen.':''}},
  /* sign-up */
  {id:'plan',ic:'home',sum:'Home plan',show:function(a){return rt(a)==='home'},title:'Choose your Home plan',sub:'Monthly, with 30 days\' notice to cancel. Minutes refresh each month. Includes an Echo Show 11.',
-   opts:PLANS.map(function(p){return [p[0],p[1],p[4]+' '+(tbc(p[3])?'Minutes: to be confirmed.':p[3]+' minutes a month.'),'home',{price:gbp(p[2]),per:'a month'}]})},
+   opts:planOpts()},
  {id:'pack',ic:'card',sum:'Minutes',show:function(a){return rt(a)==='payg'},title:'How many minutes?',sub:'Use them on your own phone, tablet or computer. No subscription.',
-   opts:PACKS.map(function(p){return [p[0],p[1]+' minutes','£2 a minute','card',{price:gbp(p[2])}]})},
+   opts:packOpts()},
  {id:'atw',ic:'shield',sum:'Access to Work',show:function(a){return rt(a)==='work'},title:'Your Access to Work budget',sub:'This helps us know what you need from us.',opts:[
    ['has_budget','I already have an Access to Work budget for ClickBSL','','shield'],['budget_other','I have a budget, but not for ClickBSL yet','','shield'],['no_budget','I don\'t have a budget yet and need help applying','','help']]},
  /* shared contact details */
@@ -748,6 +751,13 @@ if(pre==='org'||pre==='lsp'){location.href=url(LINKS[pre]);return}
 if(pre&&(step('how').opts.some(function(o){return o[0]===pre})||pre==='talk'||pre==='help')){
   if(pre==='talk'){S.a.how='help';S.a.soon='talk'}else S.a.how=pre;
   S.hist=['how'];var v=vis();S.cur=v[v.map(function(s){return s.id}).indexOf('how')+1+(pre==='talk'?1:0)].id}
+/* live prices: set by finance on the Prices tab (only pack/plan prices are public) */
+try{fetch('https://wkfdcfxutaqmapbdqrpg.supabase.co/rest/v1/rpc/public_prices',{method:'POST',headers:{apikey:'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6IndrZmRjZnh1dGFxbWFwYmRxcnBnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYxNDI1NjAsImV4cCI6MjExMTcxODU2MH0.GY_4EiSAVpG-Zuuh7NysvPjDkNr-S1tPS9HPdQI5m8Q',Authorization:'Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6IndrZmRjZnh1dGFxbWFwYmRxcnBnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYxNDI1NjAsImV4cCI6MjExMTcxODU2MH0.GY_4EiSAVpG-Zuuh7NysvPjDkNr-S1tPS9HPdQI5m8Q','Content-Type':'application/json'},body:'{}'})
+  .then(function(r){return r.ok?r.json():null}).then(function(pr){if(!pr)return;var ch=false;
+    PLANS.forEach(function(p){var x=pr[p[0]];if(x){if(x.price!=null&&x.price!==p[2]){p[2]=Number(x.price);ch=true}if(x.minutes!=null&&String(x.minutes)!==String(p[3])){p[3]=String(x.minutes);ch=true}}});
+    PACKS.forEach(function(p){var x=pr[p[0]];if(x){if(x.price!=null&&x.price!==p[2]){p[2]=Number(x.price);ch=true}if(x.minutes!=null&&x.minutes!==p[1]){p[1]=Number(x.minutes);ch=true}}});
+    if(ch){step('plan').opts=planOpts();step('pack').opts=packOpts();if(['plan','pack','review'].indexOf(S.cur)>=0)render(false)}})
+  .catch(function(){})}catch(e){}
 render(false);
 })();
 </script>

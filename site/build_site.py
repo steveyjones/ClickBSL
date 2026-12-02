@@ -28,6 +28,8 @@ V = {
   'START': '/start-here',
   'REPO': REPO,
   'SIGNUP_ENDPOINT': 'https://wkfdcfxutaqmapbdqrpg.supabase.co/functions/v1/signup-intake',
+  'SUPABASE_URL': 'https://wkfdcfxutaqmapbdqrpg.supabase.co',
+  'SUPABASE_ANON': 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6IndrZmRjZnh1dGFxbWFwYmRxcnBnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYxNDI1NjAsImV4cCI6MjExMTcxODU2MH0.GY_4EiSAVpG-Zuuh7NysvPjDkNr-S1tPS9HPdQI5m8Q',
   # The new booking form and portals live in the sub-account's "Booking Page Demo" website.
   # These paths work once that website is attached to the same domain as this site.
   'BOOKING_FORM': '/start-here',  # merged Get started flow (2 Dec); /external-booking-form shows the same flow full screen

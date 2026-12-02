@@ -4,6 +4,7 @@
 //   { action: "mark_paid", invoice_id, mode?, note? }  record a manual payment on the CRM invoice (syncs to Xero)
 //   { action: "void",      invoice_id }  void locally (charges go back to "ready to invoice") and in the CRM
 //   { action: "refresh",   invoice_id? } read status / amount paid back from the CRM
+//   { action: "sync_products" }          make each CRM product's price match the Finance → Prices tab (creates the price if missing)
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type" };
@@ -71,6 +72,34 @@ async function push(inv: any) {
   return { crm_invoice_id: r._id, invoice_number: r.invoiceNumber, total: r.total };
 }
 
+async function syncProducts() {
+  const { data: row } = await db.from("app_settings").select("value").eq("key", "products").maybeSingle();
+  const P = row?.value ?? {}; const out: Record<string, string> = {}; let changed = false;
+  for (const [k, p] of Object.entries<any>(P)) {
+    if (!p.crm_product_id) { out[k] = "no CRM product linked"; continue; }
+    const type = p.kind === "plan" ? "recurring" : "one_time";
+    const body: any = { name: `${p.label} – £${Number(p.price).toFixed(2)}${type === "recurring" ? " a month" : ""}`, type, currency: "GBP", amount: Number(p.price), locationId: LOC,
+      description: p.kind === "plan" ? `${p.minutes ?? "TBC"} minutes a month` : `${p.minutes} minutes` };
+    if (type === "recurring") body.recurring = { interval: "month", intervalCount: 1 };
+    const list = await crm("GET", `/products/${p.crm_product_id}/price?locationId=${LOC}`);
+    const prices: any[] = list.prices ?? list.data ?? [];
+    const cur = prices.find((x) => x._id === p.crm_price_id) ?? prices.find((x) => x.type === type);
+    if (!cur) {
+      const r = await crm("POST", `/products/${p.crm_product_id}/price`, body);
+      p.crm_price_id = r._id; changed = true; out[k] = "price created";
+    } else if (Number(cur.amount) !== Number(p.price) || cur.name !== body.name) {
+      await crm("PUT", `/products/${p.crm_product_id}/price/${cur._id}`, body);
+      if (p.crm_price_id !== cur._id) { p.crm_price_id = cur._id; changed = true; }
+      out[k] = "price updated";
+    } else {
+      if (p.crm_price_id !== cur._id) { p.crm_price_id = cur._id; changed = true; }
+      out[k] = "already matches";
+    }
+  }
+  if (changed) await db.from("app_settings").update({ value: P }).eq("key", "products");
+  return out;
+}
+
 async function refresh(inv: any) {
   if (!inv.crm_invoice_id || inv.status === "void") return { skipped: true };
   const r = await crm("GET", `/invoices/${inv.crm_invoice_id}?altId=${LOC}&altType=location`);
@@ -127,6 +156,7 @@ Deno.serve(async (req) => {
       if (inv.crm_invoice_id) await crm("POST", `/invoices/${inv.crm_invoice_id}/void`, { altId: LOC, altType: "location" }).catch((e) => console.error("crm void", e.message));
       return json({ void: true });
     }
+    if (b.action === "sync_products") return json({ products: await syncProducts() });
     if (b.action === "refresh") {
       let q = db.from("invoices").select("*").not("crm_invoice_id", "is", null).in("status", ["draft", "sent", "part_paid"]);
       if (b.invoice_id) q = q.eq("id", String(b.invoice_id));
