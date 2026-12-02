@@ -4,6 +4,7 @@
 //   { action: "mark_paid", invoice_id, mode?, note? }  record a manual payment on the CRM invoice (syncs to Xero)
 //   { action: "void",      invoice_id }  void locally (charges go back to "ready to invoice") and in the CRM
 //   { action: "refresh",   invoice_id? } read status / amount paid back from the CRM
+//   { action: "monthly_run" }            (cron, 1st of the month) put new drafts in the CRM and email finance a summary; at most once every 6 hours
 //   { action: "sync_products" }          make each CRM product's price match the Finance → Prices tab (creates the price if missing)
 import { createClient } from "npm:@supabase/supabase-js@2";
 
@@ -100,6 +101,37 @@ async function syncProducts() {
   return out;
 }
 
+async function monthlyRun() {
+  const cfg = await finance();
+  if (cfg.last_monthly_run && Date.now() - new Date(cfg.last_monthly_run).getTime() < 6 * 3600e3) return { skipped: "ran recently" };
+  await db.from("app_settings").update({ value: { ...cfg, last_monthly_run: new Date().toISOString() } }).eq("key", "finance");
+  const { data: drafts } = await db.from("invoices").select("*").eq("status", "draft").is("crm_invoice_id", null);
+  let ok = 0; const fails: string[] = [];
+  for (const inv of drafts ?? []) {
+    try { await push(inv); ok++; } catch (e) { fails.push(`${inv.payer_name}: ${(e as Error).message}`); await db.from("invoices").update({ crm_error: String((e as Error).message).slice(0, 500) }).eq("id", inv.id); }
+  }
+  const { data: all } = await db.from("invoices").select("payer_name,total,status").eq("status", "draft");
+  const { data: noMail } = await db.rpc("finance_missing_emails");
+  const total = (all ?? []).reduce((s, i) => s + Number(i.total), 0);
+  const html = `<p>Hi,</p><p>Last month's invoices are ready to check in <b>Finance → Invoices</b>.</p>
+    <p><b>${(all ?? []).length} draft invoice${(all ?? []).length === 1 ? "" : "s"}</b>, £${total.toFixed(2)} in total (incl. VAT).</p>
+    ${(all ?? []).length ? "<ul>" + (all ?? []).map((i) => `<li>${i.payer_name}: £${Number(i.total).toFixed(2)}</li>`).join("") + "</ul>" : ""}
+    ${fails.length ? `<p><b>Couldn't put these in the CRM:</b></p><ul>${fails.map((f) => `<li>${f}</li>`).join("")}</ul>` : ""}
+    ${(noMail ?? []).length ? `<p><b>Not invoiced (no invoice email):</b> ${(noMail as string[]).join(", ")}. Add an email on their funding account or organisation, then create them from Ready to invoice.</p>` : ""}
+    <p>Nothing has been sent to clients. Check each one, then press Send.</p><p>— ClickBSL</p>`;
+  const sent: string[] = [];
+  for (const email of (cfg.notify_emails ?? []) as string[]) {
+    try {
+      let id = (await crm("GET", `/contacts/search/duplicate?locationId=${LOC}&email=${encodeURIComponent(email)}`).catch(() => ({})))?.contact?.id;
+      if (!id) id = (await crm("POST", "/contacts/upsert", { locationId: LOC, email, source: "ClickBSL finance notifications" }))?.contact?.id;
+      if (!id) continue;
+      await crm("POST", "/conversations/messages", { type: "Email", contactId: id, subject: `ClickBSL: ${(all ?? []).length} invoice${(all ?? []).length === 1 ? "" : "s"} ready to check`, html });
+      sent.push(email);
+    } catch (e) { console.error("notify", email, (e as Error).message); }
+  }
+  return { pushed: ok, failed: fails.length, drafts: (all ?? []).length, notified: sent };
+}
+
 async function refresh(inv: any) {
   if (!inv.crm_invoice_id || inv.status === "void") return { skipped: true };
   const r = await crm("GET", `/invoices/${inv.crm_invoice_id}?altId=${LOC}&altType=location`);
@@ -113,8 +145,8 @@ Deno.serve(async (req) => {
   let b: any = {};
   try { b = await req.json(); } catch (_) { /* empty */ }
   try {
-    // refresh is safe for anyone (it only reads the CRM); everything else needs a finance/admin user
-    if (b.action !== "refresh") {
+    // refresh (reads the CRM) and monthly_run (cron; rate-limited, only acts on existing drafts) don't need a user; everything else needs finance/admin
+    if (!["refresh", "monthly_run"].includes(b.action)) {
       const jwt = (req.headers.get("Authorization") ?? "").replace("Bearer ", "");
       const { data: u } = await db.auth.getUser(jwt);
       if (!u?.user) return json({ error: "Please sign in again." }, 401);
@@ -157,6 +189,7 @@ Deno.serve(async (req) => {
       return json({ void: true });
     }
     if (b.action === "sync_products") return json({ products: await syncProducts() });
+    if (b.action === "monthly_run") return json(await monthlyRun());
     if (b.action === "refresh") {
       let q = db.from("invoices").select("*").not("crm_invoice_id", "is", null).in("status", ["draft", "sent", "part_paid"]);
       if (b.invoice_id) q = q.eq("id", String(b.invoice_id));

@@ -286,7 +286,7 @@ function diffText(a, b, pre = '') {
   for (const k of new Set([...Object.keys(a || {}), ...Object.keys(b || {})])) {
     const x = (a || {})[k], y = (b || {})[k];
     if (x && y && typeof x === 'object' && typeof y === 'object') { const d = diffText(x, y, pre + k + '.'); if (d && d !== 'no change') out.push(d); }
-    else if (JSON.stringify(x) !== JSON.stringify(y) && k !== 'version') out.push(`${pre}${k}: ${x ?? '–'} → ${y ?? '–'}`);
+    else if (JSON.stringify(x) !== JSON.stringify(y) && !['version', 'last_monthly_run', 'crm_product_id', 'crm_price_id'].includes(k)) out.push(`${pre}${k}: ${x ?? '–'} → ${y ?? '–'}`);
   }
   return out.join('; ') || 'no change';
 }
@@ -323,7 +323,9 @@ function settingsView(D) {
     <label class="small">Payment terms (days)<br><input id="fs-terms" type="number" min="0" value="${esc(f.payment_terms_days ?? 30)}"></label>
     <label class="small">VAT on self-billed invoices for VAT-registered interpreters (%)<br><input id="fs-sbvat" type="number" min="0" step="0.5" value="${esc(f.self_bill_vat_rate ?? 20)}"></label>
     <label class="small">CRM user ID for sending invoices <span class="muted">(Settings → My staff in the CRM)</span><br><input id="fs-user" value="${esc(f.crm_user_id || '')}" placeholder="Leave blank to send from the CRM by hand"></label>
-    <label class="small" style="grid-column:1/-1">Note printed on every invoice<br><input id="fs-note" style="width:100%" value="${esc(f.invoice_note || '')}"></label></div>
+    <label class="small" style="grid-column:1/-1">Note printed on every invoice<br><input id="fs-note" style="width:100%" value="${esc(f.invoice_note || '')}"></label>
+    <label class="small"><input type="checkbox" id="fs-auto" ${f.auto_invoices ? 'checked' : ''}> Create last month's draft invoices automatically on the 1st (7am)</label>
+    <label class="small">Email the summary to <span class="muted">(comma-separated)</span><br><input id="fs-notify" style="width:100%" value="${esc((f.notify_emails || []).join(', '))}"></label></div>
     <div style="margin-top:12px"><button data-act="fs-save">Save settings</button></div>
     <p class="muted small">Check the VAT rate with your accountant. It's applied to new invoices only. Interpreters' VAT numbers are set on the Bookings page (Edit interpreter).</p></div>`;
 }
@@ -529,7 +531,8 @@ async function ACT(act, t) {
 
   if (act === 'fs-save') {
     const v = id => root.querySelector('#' + id).value.trim();
-    const value = { ...FIN(), vat_rate: Number(v('fs-vat') || 0), payment_terms_days: Number(v('fs-terms') || 30), self_bill_vat_rate: Number(v('fs-sbvat') || 0), crm_user_id: v('fs-user') || null, invoice_note: v('fs-note') };
+    const value = { ...FIN(), vat_rate: Number(v('fs-vat') || 0), payment_terms_days: Number(v('fs-terms') || 30), self_bill_vat_rate: Number(v('fs-sbvat') || 0), crm_user_id: v('fs-user') || null, invoice_note: v('fs-note'), auto_invoices: root.querySelector('#fs-auto').checked,
+      notify_emails: v('fs-notify').split(/[,;\s]+/).map(x => x.trim()).filter(x => /^\S+@\S+\.\S+$/.test(x)) };
     const { error } = await sb.from('app_settings').update({ value }).eq('key', 'finance');
     if (error) return flash(error.message, true);
     await load(); return flash('Finance settings saved.');
