@@ -1,6 +1,6 @@
 # ClickBSL pages
 
-The four ClickBSL portals that run inside GoHighLevel (ClickBSL sub-account), with live data from Supabase.
+The five ClickBSL portals that run inside GoHighLevel (ClickBSL sub-account), with live data from Supabase.
 
 | Page | Who | Built file | GHL snippet |
 |---|---|---|---|
@@ -8,6 +8,7 @@ The four ClickBSL portals that run inside GoHighLevel (ClickBSL sub-account), wi
 | Management | Sarah, admins | `pages/management.html` | `ghl-snippets/management.html` |
 | Interpreter portal | Interpreters / CSWs | `pages/interpreter-portal.html` | `ghl-snippets/interpreter-portal.html` |
 | Client portal | Clients, bookers | `pages/client-portal.html` | `ghl-snippets/client-portal.html` |
+| Organisation portal | Employers, NHS, schools, councils (people with `organisation_id` + `org_admin`) | `pages/organisation-portal.html` | `ghl-snippets/organisation-portal.html` |
 
 ## How updates work
 1. Each GHL page holds a small **snippet** (from `ghl-snippets/`) in a Custom Code element. It never needs changing.

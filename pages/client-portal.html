@@ -198,7 +198,7 @@ root.addEventListener('click', async e => {
     if (act === 'restart') { S.ui.login = { step: 'email' }; return draw(); }
     if (act === 'signout') { await sb.auth.signOut(); S.user = S.me = S.data = null; S.ui = {}; return draw(); }
     if (act === 'refresh') { return load(); }
-    if (READONLY() && !['sel', 'pick', 'period', 'cancel', 'keep'].includes(act)) return flash('Staff view is read-only. Sign in as the person to make changes.', true);
+    if (READONLY() && !['sel', 'pick', 'period', 'cancel', 'keep', 'tab', 'svc', 'book-for'].includes(act)) return flash('Staff view is read-only. Sign in as the person to make changes.', true);
     await ACT(act, t, e);
   } catch (err) { flash(err.message || String(err), true); }
 });
