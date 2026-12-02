@@ -1,0 +1,26 @@
+{
+ "web-booking": {
+  "name": "ClickBSL Website \u2013 Booking request received",
+  "subject": "We've got your booking request",
+  "preview": "Thanks for booking with ClickBSL. Here's what happens next.",
+  "file": "confirm-web-booking.html"
+ },
+ "web-signup": {
+  "name": "ClickBSL Website \u2013 Sign-up received",
+  "subject": "Thanks for signing up to ClickBSL",
+  "preview": "We've got your details. Here's what happens next.",
+  "file": "confirm-web-signup.html"
+ },
+ "org-enquiry": {
+  "name": "ClickBSL Website \u2013 Organisation enquiry received",
+  "subject": "Thanks for your enquiry",
+  "preview": "Thanks for getting in touch about ClickBSL for your organisation.",
+  "file": "confirm-org-enquiry.html"
+ },
+ "lsp-application-full": {
+  "name": "ClickBSL Website \u2013 Interpreter / CSW application received",
+  "subject": "Thanks for applying to work with ClickBSL",
+  "preview": "We've got your application. Here's what happens next.",
+  "file": "confirm-lsp-application-full.html"
+ }
+}
