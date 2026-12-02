@@ -1,6 +1,7 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Alert, Text, TextInput, View } from 'react-native';
+import { gbp } from '@/components/money';
 import { Button, Card, Empty, H1, H2, P, Pill, Row, Screen, s } from '@/components/ui';
 import { SERVICE_LABEL, when } from '@/lib/format';
 import { useSession } from '@/lib/session';
@@ -13,6 +14,7 @@ const BOOKING_COLS = 'id,reference,service,status,starts_at,start_date,start_tim
 export default function Work() {
   const { person } = useSession();
   const [offers, setOffers] = useState<any[]>([]);
+  const [pay, setPay] = useState<Record<string, any>>({});
   const [jobs, setJobs] = useState<any[]>([]);
   const [due, setDue] = useState<any[]>([]);
   const [ts, setTs] = useState<Record<string, { st?: string; en?: string; br?: string; mi?: string }>>({});
@@ -30,6 +32,8 @@ export default function Work() {
         .lt('starts_at', nowIso).in('status', ['confirmed', 'in_progress']).order('starts_at').limit(50),
     ]);
     setOffers(o.data ?? []); setJobs(j.data ?? []); setDue(d.data ?? []);
+    const p = await supabase.rpc('my_offer_pay');
+    setPay(Object.fromEntries(((p.data as any[]) ?? []).map((r) => [r.offer_id, r])));
   }, [person]);
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
@@ -67,8 +71,10 @@ export default function Work() {
             <Pill text={SERVICE_LABEL[o.booking?.service] ?? ''} />
           </Row>
           <P muted style={{ marginTop: 4 }}>{o.booking?.duration_minutes} min · {o.booking?.support_type === 'csw' ? 'CSW' : 'Interpreter'} · {o.booking?.town || o.booking?.platform || ''}</P>
+          {pay[o.id] ? <P style={{ marginTop: 6 }}><Text style={{ fontFamily: F.bold }}>{gbp(pay[o.id].pay)}</Text> for {pay[o.id].billable_minutes} min at {gbp(pay[o.id].pay_rate)}/hr{o.booking?.service === 'onsite' && Number(pay[o.id].mileage_rate) ? ` + ${Math.round(pay[o.id].mileage_rate * 100)}p a mile` : ''}</P> : null}
+          {pay[o.id]?.blocked ? <P style={{ marginTop: 6, color: C.bad }}>{pay[o.id].blocked}. Upload the renewed document in Account to accept.</P> : null}
           <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
-            <Button title="Accept" style={{ flex: 1 }} busy={busy === o.id} onPress={() => respond(o.id, true)} />
+            {pay[o.id]?.blocked ? null : <Button title="Accept" style={{ flex: 1 }} busy={busy === o.id} onPress={() => respond(o.id, true)} />}
             <Button title="Decline" kind="ghost" style={{ flex: 1 }} disabled={busy === o.id} onPress={() => respond(o.id, false)} />
           </View>
         </Card>

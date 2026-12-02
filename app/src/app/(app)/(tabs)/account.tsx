@@ -1,6 +1,7 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Alert, Linking, Text } from 'react-native';
+import { ClientInvoices, InterpreterMoney } from '@/components/money';
 import { Button, Card, Field, H1, H2, P, Pill, Row, Screen } from '@/components/ui';
 import { mins } from '@/lib/format';
 import { fullName, useSession } from '@/lib/session';
@@ -12,7 +13,7 @@ const FUNDING_LABEL: Record<string, string> = {
 };
 
 export default function Account() {
-  const { person, refresh, signOut, isInterpreter, isStaff } = useSession();
+  const { session, person, refresh, signOut, isInterpreter, isStaff } = useSession();
   const [funding, setFunding] = useState<any[]>([]);
   const [first, setFirst] = useState(person?.first_name ?? '');
   const [last, setLast] = useState(person?.last_name ?? '');
@@ -52,6 +53,9 @@ export default function Account() {
           {f.end_date ? <P muted>Ends {new Date(f.end_date).toLocaleDateString('en-GB')}</P> : null}
         </Card>
       ))}
+
+      {person ? <ClientInvoices personId={person.id} /> : null}
+      {person && isInterpreter && session?.user ? <InterpreterMoney personId={person.id} authId={session.user.id} /> : null}
 
       <H2>Your details</H2>
       <Card>
