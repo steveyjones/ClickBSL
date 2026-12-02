@@ -4,7 +4,7 @@ import { Button, Card, Field, H1, Logo, P, Screen } from '@/components/ui';
 import { niceError, supabase } from '@/lib/supabase';
 import { C } from '@/lib/theme';
 
-/** One simple login for everyone: email, then the 6-digit code we email them. */
+/** One simple login for everyone: email, then the code we email them. */
 export default function SignIn() {
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
@@ -19,7 +19,7 @@ export default function SignIn() {
     const { error } = await supabase.auth.signInWithOtp({ email: e, options: { shouldCreateUser: true } });
     setBusy(false);
     if (error) setMsg(niceError(error));
-    else { setSent(true); setMsg(`We've emailed a 6-digit code to ${e}.`); }
+    else { setSent(true); setMsg(`We've emailed a sign-in code to ${e}.`); }
   }
 
   async function verify() {
@@ -37,7 +37,7 @@ export default function SignIn() {
         </View>
         <H1>{sent ? 'Enter your code' : 'Sign in'}</H1>
         <P muted style={{ marginBottom: 20 }}>
-          {sent ? 'Type the 6-digit code from your email.' : 'Book interpreters, connect to a live interpreter, or manage your work. New to ClickBSL? Just enter your email.'}
+          {sent ? 'Type the code from your email.' : 'Book interpreters, connect to a live interpreter, or manage your work. New to ClickBSL? Just enter your email.'}
         </P>
         <Card>
           {!sent ? (
@@ -48,8 +48,8 @@ export default function SignIn() {
             </>
           ) : (
             <>
-              <Field label="Code" value={code} onChangeText={(t) => setCode(t.replace(/\D/g, '').slice(0, 6))} keyboardType="number-pad"
-                textContentType="oneTimeCode" autoComplete="one-time-code" placeholder="123456" maxLength={6} onSubmitEditing={verify} />
+              <Field label="Code" value={code} onChangeText={(t) => setCode(t.replace(/\D/g, '').slice(0, 10))} keyboardType="number-pad"
+                textContentType="oneTimeCode" autoComplete="one-time-code" placeholder="Code" maxLength={10} onSubmitEditing={verify} />
               <Button title="Sign in" onPress={verify} busy={busy} disabled={code.length < 6} />
               <Button title="Use a different email" kind="ghost" onPress={() => { setSent(false); setCode(''); setMsg(null); }} style={{ marginTop: 10 }} />
             </>
