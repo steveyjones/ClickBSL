@@ -194,7 +194,13 @@ Deno.serve(async (req) => {
       const id = await syncOrganisation(r);
       await log(table, r.id, id, true);
     } else if (table === "bookings") {
-      const id = await upsert("booking", "booking_reference", r, BOOKING_FIELDS);
+      let id;
+      try { id = await upsert("booking", "booking_reference", r, BOOKING_FIELDS); }
+      catch (e) {
+        // GHL validates phone numbers strictly; never let a bad phone stop the booking reaching GHL
+        if (!r.client_phone || !/phone/i.test(String(e))) throw e;
+        id = await upsert("booking", "booking_reference", { ...r, client_phone: null }, BOOKING_FIELDS);
+      }
       if (r.ghl_record_id !== id) await db.from("bookings").update({ ghl_record_id: id }).eq("id", r.id);
       const people = await contactIds([r.client_id, r.interpreter_id, r.coworker_id, r.booker_id]);
       if (people[0]) await ghl.relate("bookingClient", people[0], id);
