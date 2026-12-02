@@ -7,7 +7,7 @@ Output
 - pages/start-here.html      the sign-up flow, loaded live from GitHub by
 - ghl-snippets/start-here.html  the loader you paste once into the GHL /start-here page.
 """
-import pathlib, re, sys
+import pathlib, re, sys, json, html as H
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SRC = ROOT / 'site/src'
 REPO = 'steveyjones/ClickBSL'
@@ -27,7 +27,12 @@ V = {
   'IMG_JEEVI': MEDIA.format(w=400, f='69bbedaf9c400ecb3a956201.jpeg'),
   'START': '/start-here',
   'SIGNUP_ENDPOINT': 'https://wkfdcfxutaqmapbdqrpg.supabase.co/functions/v1/signup-intake',
-  'BOOKING_FORM': 'https://connect.positivesigns.uk/widget/survey/DNyXY3VeL2fV98coGYVD',
+  # The new booking form and portals live in the sub-account's "Booking Page Demo" website.
+  # These paths work once that website is attached to the same domain as this site.
+  'BOOKING_FORM': '/external-booking-form',
+  'ORG_PORTAL': '/organisation-portal',
+  'LSP_PORTAL': '/interpreter',
+  'CLIENT_PORTAL': '/client-portal',
   'FEEDBACK': 'https://connect.positivesigns.uk/widget/survey/tGMcwoUjkKtJHBfKcgHu',
   # GHL checkout pages (Main Website). Leave a value as '' to stop at a thank-you screen instead.
   'CO_EVERYDAY': '/checkout-everyday', 'CO_FREEDOM': '/checkout-freedom', 'CO_INDEPENDENT': '/checkout-independent',
@@ -49,16 +54,20 @@ def part(name):
 
 def fill(html, page):
     nav = {'NAV_HOW': '', 'NAV_TECH': '', 'NAV_TEAM': '', 'NAV_CONTACT': ''}
-    key = {'team': 'NAV_TEAM', 'contact': 'NAV_CONTACT'}.get(page)
+    nav.update({'NAV_ORG': '', 'NAV_LSP': ''})
+    key = {'team': 'NAV_TEAM', 'contact': 'NAV_CONTACT', 'organisations': 'NAV_ORG', 'interpreters': 'NAV_LSP'}.get(page)
     if key: nav[key] = ' aria-current="page"'
-    html = html.replace('{{HEADER}}', part('HEADER')).replace('{{FOOTER}}', part('FOOTER'))
+    html = html.replace('{{HEADER}}', part('HEADER')).replace('{{FOOTER}}', part('FOOTER')).replace('{{FORM_JS}}', (SRC / 'form.js').read_text())
+    m = re.search(r'\{\{DEMO:([a-z]*):([a-z]*):([^}]*)\}\}', html)
+    if m:
+        role, tab, title = m.groups()
+        html = html.replace(m.group(0), demo_section(role, tab, title or 'Try the ClickBSL app')) + '\n' + app_demo_js()
     for k, val in {**V, **nav}.items():
         html = html.replace('{{' + k + '}}', val)
     left = sorted(set(re.findall(r'\{\{[A-Z0-9_]+\}\}', html)))
     if left: sys.exit(f'{page}: unfilled {left}')
     return html
 
-import json, html as H
 def faq_schema(page_html):
     qa = re.findall(r'<summary>(.*?)</summary><div class="a">(.*?)</div></details>', page_html, re.S)
     clean = lambda t: H.unescape(re.sub(r'<[^>]+>', '', t)).strip()
@@ -66,11 +75,63 @@ def faq_schema(page_html):
         {'@type': 'Question', 'name': clean(q), 'acceptedAnswer': {'@type': 'Answer', 'text': clean(a)}} for q, a in qa]}
     return '<script type="application/ld+json">' + json.dumps(data, ensure_ascii=False) + '</script>\n'
 
+def app_demo_js():
+    """Turns pages/app-demo.html (the ClickBSL app preview) into a self-contained component.
+    The phone runs inside a shadow root so its styles and the site's never touch."""
+    src = (ROOT / 'pages/app-demo.html').read_text()
+    css = re.search(r'<style>(.*?)</style>', src, re.S).group(1)
+    css = re.sub(r':root\[data-theme=[a-z]+\]\{[^}]*\}', '', css)
+    css = re.sub(r'light-dark\(([^,]+),[^)]+\)', r'\1', css)
+    css = css.replace(':root{color-scheme:light dark;', ':host{display:block;color-scheme:light;font:16px/1.55 Montserrat,system-ui,sans-serif;color:#04193f;')
+    css = re.sub(r'(^|\n)body\{[^}]*\}', r'\1', css)
+    css += '.ph{height:720px;box-shadow:0 30px 60px -20px rgba(4,25,63,.45),inset 0 0 0 2px #2a3550}@media(max-width:420px){.ph{height:680px}}'
+    js = re.findall(r'<script>\s*\{(.*)\}\s*</script>', src, re.S)[-1]
+    reps = [
+        ("const S={role:'client',tab:'home',signed:false", "const S={role:'client',tab:'home',signed:true"),
+        ("document.getElementById('scr')", "R.getElementById('scr')"),
+        ("document.querySelectorAll('#roles button').forEach(x=>x.classList.toggle('on',x.dataset.role===r));",
+         "document.querySelectorAll('#cbapp-roles button').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.role===r)));CTA(r);"),
+        ("document.getElementById('tips')", "document.getElementById('cbapp-tips')"),
+        ("document.getElementById('roles')", "document.getElementById('cbapp-roles')"),
+        ("setRole('client');", "setRole(H.dataset.role||'client');if(H.dataset.tab){S.tab=H.dataset.tab;draw()}"),
+    ]
+    for a, b in reps:
+        if a not in js: sys.exit('app-demo changed; update app_demo_js(): ' + a[:60])
+        js = js.replace(a, b)
+    return ('<script>(function(){var H=document.getElementById("cbapp");if(!H||!H.attachShadow)return;'
+            'var R=H.attachShadow({mode:"open"});R.innerHTML="<style>"+' + json.dumps(css) + '+"</style><div class=\\"ph\\"><div class=\\"scr\\" id=\\"scr\\"></div></div>";'
+            'var CTAS=' + json.dumps({
+                'client': [['Get started', V['START']], ['How it works', '/#modes']],
+                'interp': [['Join as an interpreter', '/interpreters#apply'], ['Interpreter portal', V['LSP_PORTAL']]],
+                'staff': [['For organisations', '/organisations'], ['Book an interpreter', V['BOOKING_FORM']]]}) + ';'
+            'function CTA(r){var c=document.getElementById("cbapp-cta");if(!c)return;c.innerHTML=(CTAS[r]||[]).map(function(x,i){return \'<a class="btn \'+(i?"btn-outline":"btn-primary")+\'" href="\'+x[1]+\'">\'+x[0]+"</a>"}).join("")}'
+            + '\n' + js + '\n})();</script>')
+
+def demo_section(role='client', tab='', title='Try the ClickBSL app', lead='One app and one sign-in for Deaf people, interpreters and the bookings team. Pick a view and tap around the phone.', mist=True):
+    pressed = lambda r: 'true' if r == role else 'false'
+    return f'''<section class="sec{' mist' if mist else ''}" id="try-the-app" aria-labelledby="demo-h">
+  <div class="wrap demo">
+    <div>
+      <h2 id="demo-h">{title}</h2>
+      <p class="lead" style="margin:16px 0 26px">{lead}</p>
+      <div class="role-switch" id="cbapp-roles" role="group" aria-label="Choose a view of the app">
+        <button type="button" data-role="client" aria-pressed="{pressed('client')}">Deaf person</button>
+        <button type="button" data-role="interp" aria-pressed="{pressed('interp')}">Interpreter</button>
+        <button type="button" data-role="staff" aria-pressed="{pressed('staff')}">Bookings team</button>
+      </div>
+      <ul class="help-list" id="cbapp-tips" aria-live="polite"></ul>
+      <div class="btn-row" id="cbapp-cta"></div>
+      <p class="hint" style="margin-top:22px">A demo with sample data. Nothing you do here books anything or sends a message.</p>
+    </div>
+    <div id="cbapp" data-role="{role}" data-tab="{tab}" aria-label="Interactive preview of the ClickBSL app"></div>
+  </div>
+</section>'''
+
 def bundle(page, body):
     return f'{FONTS}\n<style>{GHL_RESET}\n{css}</style>\n<div id="cbsite">\n{body}\n</div>\n'
 
 out = ROOT / 'site/dist'; out.mkdir(parents=True, exist_ok=True)
-for page in ['home', 'team', 'contact']:
+for page in ['home', 'team', 'contact', 'organisations', 'interpreters']:
     html = bundle(page, fill((SRC / f'{page}.html').read_text(), page))
     if page == 'home':
         html += faq_schema(html)

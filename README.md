@@ -26,6 +26,8 @@ Source in `site/src`, built by `python3 site/build_site.py`.
 | Home | `/` | Paste `site/dist/home.html` into one Custom Code element (static, so Google can read it) |
 | About | `/team` | Paste `site/dist/team.html` |
 | Contact | `/contact` | Paste `site/dist/contact.html` |
+| Organisations | `/organisations` | Paste `site/dist/organisations.html` (enquiry form → `signup-intake` route `org`) |
+| Interpreters | `/interpreters` | Paste `site/dist/interpreters.html` (application form → route `lsp`) |
 | Start here (sign-up) | `/start-here` | Paste `ghl-snippets/start-here.html` once; it loads `pages/start-here.html` live from GitHub |
 
 Sign-ups and contact messages post to the Supabase function `signup-intake` (`supabase/functions/signup-intake`). It creates the person and a pending funding account (mirrored into GHL by `ghl-sync`), upserts the GHL contact with tags (`web-signup`, `signup-home|payg|work|talk`, `plan-*`, `payg-*`, `atw-*`) and adds a note with every answer. AtW documents go to the private `signup-uploads` bucket.
@@ -33,3 +35,5 @@ Sign-ups and contact messages post to the Supabase function `signup-intake` (`su
 Home and PAYG then hand off to GHL checkout pages (`/checkout-everyday`, `/checkout-freedom`, `/checkout-independent`, `/checkout-payg-15|60|120`), prefilled from the URL. Settings such as plan minutes and checkout paths live at the top of `site/build_site.py`.
 
 Design system: `site/src/site.css`. Ink `#04193F`, blue `#004899`, pink `#E6007E` (accent) / `#C2006A` (pink text and fills behind white text), mist `#F2F5FB`, muted text `#4A5878`. Montserrat. No gradients behind text.
+
+The interactive app preview (`pages/app-demo.html`, also the GHL /app--demo page) is built into Home, Organisations and Interpreters as a shadow-DOM component by `app_demo_js()` in `site/build_site.py`. Edit the app preview once and rebuild; the site picks it up. If the build stops with "app-demo changed", update the replacement list in `app_demo_js()`.

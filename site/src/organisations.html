@@ -1,0 +1,91 @@
+{{HEADER}}
+<main id="main">
+<section class="page-hero">
+  <div class="wrap">
+    <h1>BSL interpreting for your organisation</h1>
+    <p class="lead">Book qualified BSL interpreters and communication support workers for meetings, appointments and events, or give Deaf staff and customers instant video access to an interpreter.</p>
+    <div class="btn-row">
+      <a class="btn btn-primary" href="{{BOOKING_FORM}}">Book an interpreter</a>
+      <a class="btn btn-outline" href="#enquire">Talk to us about your needs</a>
+    </div>
+    <ul class="chips" aria-label="Who we work with">
+      <li>Employers</li><li>NHS and health</li><li>Schools, colleges and universities</li><li>Councils and public services</li><li>Charities and community groups</li>
+    </ul>
+  </div>
+</section>
+
+<section class="sec" aria-labelledby="org-what-h">
+  <div class="wrap">
+    <div class="sec-head"><h2 id="org-what-h">What we can do for you</h2></div>
+    <ul class="feat">
+      <li><h3>In-person and remote interpreters</h3><p>Book a BSL interpreter or communication support worker for a one-off appointment or a repeating booking, on site or by Teams, Zoom or ClickBSL video.</p></li>
+      <li><h3>Instant video interpreting</h3><p>Put ClickBSL on a reception screen, a tablet or a staff phone, so Deaf customers and colleagues can reach an interpreter in seconds.</p></li>
+      <li><h3>Support for Deaf employees</h3><p>We help your Deaf staff apply for Access to Work, which can pay for their ClickBSL Work mode, and we set up their app and device.</p></li>
+      <li><h3>One organisation portal</h3><p>Your bookers see every booking, book support for colleagues, manage your team, and track spend and invoices against your purchase order.</p></li>
+      <li><h3>Checked interpreters</h3><p>We keep a record of each interpreter's NRCPD registration, DBS check and insurance, with expiry dates.</p></li>
+      <li><h3>Advice on accessibility</h3><p>Not sure what you need? We'll talk it through and show you ClickBSL working.</p></li>
+    </ul>
+  </div>
+</section>
+
+<section class="sec mist" aria-labelledby="org-how-h">
+  <div class="wrap atw">
+    <div>
+      <h2 id="org-how-h">How booking works</h2>
+      <p class="lead" style="margin-top:18px">Send one request. We find the interpreter, confirm by email, and invoice to your purchase order.</p>
+      <div class="btn-row" style="margin-top:28px"><a class="btn btn-primary" href="{{BOOKING_FORM}}">Book an interpreter</a><a class="btn btn-outline" href="{{ORG_PORTAL}}">Organisation portal</a></div>
+    </div>
+    <ol class="steps" aria-label="How booking works">
+      <li><h3>Request</h3><p>Tell us the date, time, place or platform, and who the booking is for.</p></li>
+      <li><h3>Matched</h3><p>We offer the booking to suitable interpreters. Bookings over two hours usually need two interpreters, so they can take turns.</p></li>
+      <li><h3>Confirmed</h3><p>You get the interpreter's details by email, and the booking appears in your portal.</p></li>
+      <li><h3>Invoiced</h3><p>After the booking, the interpreter sends a timesheet and we invoice the email and purchase order on your account.</p></li>
+    </ol>
+  </div>
+</section>
+
+{{DEMO:client:book:See how booking looks in the app}}
+
+<section class="sec" id="enquire" aria-labelledby="enq-h">
+  <div class="wrap form-wrap">
+    <div>
+      <h2 id="enq-h">Tell us what you need</h2>
+      <p class="lead" style="margin-top:18px">We'll reply by the next working day to arrange a call and, if you'd like, a demonstration.</p>
+      <ul class="help-list">
+        <li>Need an interpreter for a specific date? <a href="{{BOOKING_FORM}}">Use the booking form</a> instead.</li>
+        <li>Already have an account? <a href="{{ORG_PORTAL}}">Log in to the organisation portal</a>.</li>
+      </ul>
+    </div>
+    <form class="form" data-cb-form="org" novalidate>
+      <div class="hp" aria-hidden="true"><label>Leave this empty<input name="website" tabindex="-1" autocomplete="off"></label></div>
+      <div><label for="o-org">Organisation <span class="req" aria-hidden="true">*</span></label><input id="o-org" name="organisation" type="text" autocomplete="organization" required></div>
+      <div><label for="o-sector">Type of organisation <span class="req" aria-hidden="true">*</span></label>
+        <select id="o-sector" name="sector" required><option value="">Choose one</option><option>Employer</option><option>NHS or health</option><option>School, college or university</option><option>Council or public service</option><option>Charity or community group</option><option>Other</option></select></div>
+      <div class="row2">
+        <div><label for="o-fn">First name <span class="req" aria-hidden="true">*</span></label><input id="o-fn" name="first_name" type="text" autocomplete="given-name" required></div>
+        <div><label for="o-ln">Last name <span class="req" aria-hidden="true">*</span></label><input id="o-ln" name="last_name" type="text" autocomplete="family-name" required></div>
+      </div>
+      <div><label for="o-role">Your role <span class="muted">(optional)</span></label><input id="o-role" name="job_title" type="text" autocomplete="organization-title"></div>
+      <div class="row2">
+        <div><label for="o-em">Work email <span class="req" aria-hidden="true">*</span></label><input id="o-em" name="email" type="email" autocomplete="email" required></div>
+        <div><label for="o-ph">Phone <span class="muted">(optional)</span></label><input id="o-ph" name="phone" type="tel" autocomplete="tel"></div>
+      </div>
+      <fieldset><legend>What are you interested in? <span class="muted">(optional)</span></legend><div class="checks">
+        <label class="check"><input type="checkbox" name="needs" value="In-person interpreters"> In-person interpreters</label>
+        <label class="check"><input type="checkbox" name="needs" value="Remote interpreters"> Remote interpreters</label>
+        <label class="check"><input type="checkbox" name="needs" value="Instant video interpreting"> Instant video interpreting (reception, staff, customers)</label>
+        <label class="check"><input type="checkbox" name="needs" value="Access to Work for Deaf staff"> Access to Work support for Deaf staff</label>
+        <label class="check"><input type="checkbox" name="needs" value="Accessibility advice"> Accessibility advice</label>
+      </div></fieldset>
+      <div><label for="o-often">How often might you need support? <span class="muted">(optional)</span></label>
+        <select id="o-often" name="frequency"><option value="">Not sure yet</option><option>One-off</option><option>A few times a year</option><option>Monthly</option><option>Weekly or more</option></select></div>
+      <div><label for="o-msg">Anything else? <span class="muted">(optional)</span></label><textarea id="o-msg" name="message"></textarea></div>
+      <label class="check"><input type="checkbox" name="consent" value="yes" required><span>I agree that ClickBSL can contact me about this enquiry, and I have read the <a href="/privacy">privacy policy</a>. <span class="req" aria-hidden="true">*</span></span></label>
+      <div class="err" role="alert"></div>
+      <div><button class="btn btn-primary" type="submit">Send enquiry</button></div>
+    </form>
+  </div>
+</section>
+</main>
+{{FOOTER}}
+{{FORM_JS}}

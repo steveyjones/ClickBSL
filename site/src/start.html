@@ -89,7 +89,9 @@ function stepHTML(s){
       {v:'home',t:'Home subscription',d:'Regular support in everyday life, paid monthly. Includes a device.'},
       {v:'payg',t:'Pay as you go',d:'Occasional use. Buy minutes, no subscription.'},
       {v:'work',t:'Work mode with Access to Work',d:'Support at work, paid for by your Access to Work budget.'},
-      {v:'talk',t:'Talk to us first',d:"Leave your details and we'll get back to you the next working day."}]);
+      {v:'talk',t:'Talk to us first',d:"Leave your details and we'll get back to you the next working day."},
+      {v:'org',t:'My organisation needs BSL support',d:'Book interpreters, or set up video interpreting for staff and customers.'},
+      {v:'lsp',t:"I'm an interpreter or CSW",d:'Apply to work with ClickBSL.'}]);
   if(s==='plan') return '<h1>Choose your Home plan</h1><p class="sub">Monthly, with 30 days’ notice to cancel. Minutes refresh each month.</p>'+
     radios('plan','Home plan',PLANS.map(function(p){return {v:p.id,t:p.name,d:p.desc+' '+(/^\{\{|^$/.test(p.minutes)?'<span class="tbc">Minutes: to be confirmed</span>':p.minutes+' minutes a month.'),p:gbp(p.price)+'<small>a month</small>'}}));
   if(s==='pack') return '<h1>How many minutes?</h1><p class="sub">Use them on your own phone, tablet or computer. No subscription.</p>'+
@@ -165,7 +167,8 @@ function validate(f){var bad=[],first=null;[].forEach.call(f.querySelectorAll('[
     if(!ok){x.setAttribute('aria-invalid','true');var lab=(x.closest('fieldset')&&x.type!=='checkbox'?x.closest('fieldset').querySelector('legend'):f.querySelector('label[for="'+x.id+'"]')||x.closest('label'));var t=lab?lab.textContent.replace(/\*|\(optional\)/g,'').trim():x.name;if(bad.indexOf(t)<0)bad.push(t);if(!first)first=x}});
   var e=document.getElementById('cb-err');e.textContent=bad.length?'Please check: '+bad.join('; ')+'.':'';if(first)first.focus();return !bad.length}
 function next(f,cur){if(!validate(f))return;collect(f);if(f.website&&f.website.value)return;
-  if(cur==='route'){S.route=S.d.route;S.i=0;save();return render(true)}
+  if(cur==='route'){if(S.d.route==='org'||S.d.route==='lsp'){var to=S.d.route==='org'?'/organisations#enquire':'/interpreters#apply';S.d.route='';save();location.href=to;return}
+    S.route=S.d.route;S.i=0;save();return render(true)}
   if(cur!=='review'){S.i++;save();return render(true)}
   submit(f)}
 function submit(f){f.classList.add('busy');var btn=f.querySelector('[type=submit]');btn.textContent='Sending…';

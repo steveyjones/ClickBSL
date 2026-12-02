@@ -46,14 +46,15 @@
 #cbsite .hdr{position:sticky;top:0;z-index:40;background:rgba(255,255,255,.96);backdrop-filter:saturate(1.4) blur(8px);border-bottom:1px solid var(--line)}
 #cbsite .hdr .wrap{display:flex;align-items:center;gap:28px;height:76px}
 #cbsite .logo img{height:34px;width:auto}
-#cbsite .nav{display:flex;gap:26px;margin-left:auto}
-#cbsite .nav a{color:var(--ink);text-decoration:none;font-weight:600;font-size:15px}
+#cbsite .nav{display:flex;gap:22px;margin-left:auto}
+#cbsite .nav a{color:var(--ink);text-decoration:none;font-weight:600;font-size:15px;white-space:nowrap}
+#cbsite .hdr-cta a{white-space:nowrap}
 #cbsite .nav a:hover,#cbsite .nav a[aria-current=page]{color:var(--blue);text-decoration:underline;text-decoration-thickness:2px}
 #cbsite .hdr-cta{display:flex;gap:10px;align-items:center}
 #cbsite .hdr-cta .login{font-weight:600;font-size:15px;color:var(--ink);text-decoration:none;padding:10px 6px}
 #cbsite .hdr .btn{padding:13px 20px;font-size:15px}
 #cbsite .menu-btn{display:none;margin-left:auto;background:none;border:2px solid var(--line);border-radius:999px;padding:10px 16px;font:700 15px Montserrat,sans-serif;color:var(--ink);cursor:pointer}
-@media (max-width:960px){
+@media (max-width:1080px){
   #cbsite .menu-btn{display:block}
   #cbsite .nav,#cbsite .hdr-cta{display:none}
   #cbsite .hdr.open .nav,#cbsite .hdr.open .hdr-cta{display:flex}
@@ -167,7 +168,7 @@
 #cbsite .ftr{background:var(--ink);color:var(--nav-2);padding:64px 0 40px;font-size:15px}
 #cbsite .ftr a{color:#fff;text-decoration:none}
 #cbsite .ftr a:hover{text-decoration:underline}
-#cbsite .ftr-grid{display:grid;grid-template-columns:1.4fr 1fr 1fr 1fr;gap:36px}
+#cbsite .ftr-grid{display:grid;grid-template-columns:1.4fr 1fr 1.1fr 1fr .8fr;gap:32px}
 #cbsite .ftr h2{font-size:15px;color:#fff;margin-bottom:14px;letter-spacing:0}
 #cbsite .ftr li+li{margin-top:9px}
 #cbsite .ftr .logo-w img{height:30px;width:auto;margin-bottom:16px}
@@ -209,6 +210,37 @@
 #cbsite .check input{width:22px;height:22px;margin:1px 0 0;accent-color:var(--blue);flex:none}
 #cbsite .form-ok{background:#E8F5EC;border-radius:var(--r-m);padding:22px;color:#0B4A23;font-weight:600}
 #cbsite .hp{position:absolute!important;left:-5000px!important;width:1px;height:1px;overflow:hidden}
+
+/* audience doors */
+#cbsite .doors{display:grid;grid-template-columns:repeat(3,1fr);gap:clamp(16px,2.5vw,28px)}
+#cbsite .door{display:flex;flex-direction:column;gap:10px;padding:28px 26px 26px;border-radius:var(--r-m);border:2px solid var(--line);background:#fff;text-decoration:none;color:var(--ink)}
+#cbsite .door:hover{border-color:var(--blue);color:var(--ink)}
+#cbsite .door h3{font-size:22px}
+#cbsite .door p{color:var(--muted);font-size:16px;flex:1}
+#cbsite .door .go{font-weight:700;color:var(--blue);text-decoration:underline;text-underline-offset:3px}
+#cbsite .door.deaf{border-top:6px solid var(--blue)}#cbsite .door.org{border-top:6px solid var(--pink-t)}#cbsite .door.lsp{border-top:6px solid var(--ink)}
+@media (max-width:860px){#cbsite .doors{grid-template-columns:1fr}}
+
+/* app demo */
+#cbsite .demo{display:grid;grid-template-columns:1fr 410px;gap:clamp(32px,5vw,72px);align-items:center}
+#cbsite #cbapp{min-height:720px}
+#cbsite .role-switch{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:22px}
+#cbsite .role-switch button{font:700 16px/1 Montserrat,sans-serif;padding:14px 20px;border-radius:999px;border:2px solid var(--blue);background:#fff;color:var(--blue);cursor:pointer;min-height:48px}
+#cbsite .role-switch button[aria-pressed=true]{background:var(--blue);color:#fff}
+#cbsite #cbapp-tips{margin:0 0 26px}
+@media (max-width:900px){#cbsite .demo{grid-template-columns:1fr}#cbsite #cbapp{max-width:410px;width:100%;margin:0 auto}}
+
+/* feature list with icons-free headings, used on audience pages */
+#cbsite .feat{display:grid;grid-template-columns:repeat(2,1fr);gap:0 48px;border-top:1px solid var(--line)}
+#cbsite .feat li{padding:24px 0;border-bottom:1px solid var(--line)}
+#cbsite .feat h3{font-size:19px;margin-bottom:6px}
+#cbsite .feat p{color:var(--muted);font-size:16px}
+@media (max-width:760px){#cbsite .feat{grid-template-columns:1fr}}
+#cbsite .chips{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px}
+#cbsite .chips li{border:2px solid var(--line);border-radius:999px;padding:9px 16px;font-weight:600;font-size:15px;background:#fff}
+#cbsite .page-hero .btn-row{margin-top:28px}
+#cbsite .form-wrap{display:grid;grid-template-columns:.8fr 1.2fr;gap:clamp(32px,5vw,72px);align-items:start}
+@media (max-width:900px){#cbsite .form-wrap{grid-template-columns:1fr}}
 </style>
 <div id="cbsite">
 <a class="skip" href="#main">Skip to content</a>
@@ -218,8 +250,8 @@
     <button class="menu-btn" type="button" aria-expanded="false" aria-controls="cb-nav" onclick="var h=document.getElementById('cb-hdr');var o=h.classList.toggle('open');this.setAttribute('aria-expanded',o);this.textContent=o?'Close':'Menu'">Menu</button>
     <nav class="nav" id="cb-nav" aria-label="Main">
       <a href="/#modes">How it works</a>
-      <a href="/#access-to-work">Access to Work</a>
-      <a href="/tech-support">Deaf Tech guide</a>
+      <a href="/organisations">Organisations</a>
+      <a href="/interpreters">Interpreters</a>
       <a href="/team">About us</a>
       <a href="/contact">Contact</a>
     </nav>
@@ -258,18 +290,32 @@
   </div>
 </section>
 
-<section class="sec mist" aria-labelledby="svc-h">
+<section class="sec mist" aria-labelledby="doors-h">
   <div class="wrap">
-    <div class="sec-head">
-      <h2 id="svc-h">One app, four kinds of help</h2>
-      <p>Open the app, tap what you need, and a qualified BSL interpreter or communication support worker joins you on video.</p>
+    <div class="sec-head"><h2 id="doors-h">Who ClickBSL is for</h2><p>One service, connecting Deaf people, the organisations they deal with, and the interpreters who make it work.</p></div>
+    <div class="doors">
+      <a class="door deaf" href="#modes"><h3>Deaf people</h3><p>Instant BSL support for calls, conversations, letters and tech, at home, at work or pay as you go.</p><span class="go">Choose how you use it</span></a>
+      <a class="door org" href="/organisations"><h3>Organisations</h3><p>Employers, NHS, schools, councils and charities: book interpreters, give Deaf staff and customers instant video access, and manage it all in one portal.</p><span class="go">BSL for your organisation</span></a>
+      <a class="door lsp" href="/interpreters"><h3>Interpreters and CSWs</h3><p>Registered BSL interpreters and communication support workers: take job offers and live video calls from the ClickBSL app.</p><span class="go">Work with ClickBSL</span></a>
     </div>
-    <ul class="svc">
-      <li><span class="ic"><img src="https://cdn.jsdelivr.net/gh/steveyjones/ClickBSL@main/assets/brand/icons/call-white.svg" alt=""></span><h3>Call</h3><p>Phone your GP, bank, colleagues or clients. The interpreter voices for you and signs back everything that's said.</p></li>
-      <li><span class="ic"><img src="https://cdn.jsdelivr.net/gh/steveyjones/ClickBSL@main/assets/brand/icons/meet-white.svg" alt=""></span><h3>Meet</h3><p>Quick face-to-face conversations at home, at work, in shops or at appointments, over Wi-Fi or 5G.</p></li>
-      <li><span class="ic"><img src="https://cdn.jsdelivr.net/gh/steveyjones/ClickBSL@main/assets/brand/icons/read-write-white.svg" alt=""></span><h3>Read &amp; write</h3><p>Understand letters, forms and emails, and write clear replies with someone checking them in BSL.</p></li>
-      <li><span class="ic"><img src="https://cdn.jsdelivr.net/gh/steveyjones/ClickBSL@main/assets/brand/icons/tech-white.svg" alt=""></span><h3>Tech</h3><p>A BSL-fluent technician helps with phones, tablets, TV, Microsoft and Apple tools, and workplace systems.</p></li>
-    </ul>
+  </div>
+</section>
+
+<section class="sec mist" id="try-the-app" aria-labelledby="demo-h">
+  <div class="wrap demo">
+    <div>
+      <h2 id="demo-h">Try the ClickBSL app</h2>
+      <p class="lead" style="margin:16px 0 26px">One app and one sign-in for Deaf people, interpreters and the bookings team. Pick a view and tap around the phone.</p>
+      <div class="role-switch" id="cbapp-roles" role="group" aria-label="Choose a view of the app">
+        <button type="button" data-role="client" aria-pressed="true">Deaf person</button>
+        <button type="button" data-role="interp" aria-pressed="false">Interpreter</button>
+        <button type="button" data-role="staff" aria-pressed="false">Bookings team</button>
+      </div>
+      <ul class="help-list" id="cbapp-tips" aria-live="polite"></ul>
+      <div class="btn-row" id="cbapp-cta"></div>
+      <p class="hint" style="margin-top:22px">A demo with sample data. Nothing you do here books anything or sends a message.</p>
+    </div>
+    <div id="cbapp" data-role="client" data-tab="" aria-label="Interactive preview of the ClickBSL app"></div>
   </div>
 </section>
 
@@ -410,8 +456,9 @@
       <h3>Getting help</h3>
       <details><summary>Who do I contact for help?</summary><div class="a"><p><a href="/contact">Send us a message or connect on a video call</a>. We're here Monday to Friday, 9am to 5pm.</p></div></details>
       <details><summary>Can I book a call to find out more?</summary><div class="a"><p>Yes. <a href="/contact">Ask for a call</a> and the team will arrange a time.</p></div></details>
-      <details><summary>Can you book an interpreter for a meeting?</summary><div class="a"><p>Yes. <a href="https://connect.positivesigns.uk/widget/survey/DNyXY3VeL2fV98coGYVD">Fill in the booking form</a> and our bookings team will be in touch.</p></div></details>
-      <details><summary>Can you help my business become accessible?</summary><div class="a"><p>Yes. <a href="/contact">Get in touch</a> and we'll arrange a call and a demonstration.</p></div></details>
+      <details><summary>Can you book an interpreter for a meeting?</summary><div class="a"><p>Yes. <a href="/external-booking-form">Fill in the booking form</a> and our bookings team will be in touch.</p></div></details>
+      <details><summary>Can you help my business become accessible?</summary><div class="a"><p>Yes. See <a href="/organisations">BSL for organisations</a>, or tell us what you need and we'll arrange a call and a demonstration.</p></div></details>
+      <details><summary>I'm an interpreter. Can I work with ClickBSL?</summary><div class="a"><p>Yes. We work with registered BSL/English interpreters and communication support workers. <a href="/interpreters#apply">Apply to join</a>.</p></div></details>
     </div>
   </div>
 </section>
@@ -449,6 +496,16 @@
         </ul>
       </div>
       <div>
+        <h2>Organisations and interpreters</h2>
+        <ul>
+          <li><a href="/organisations">BSL for organisations</a></li>
+          <li><a href="/external-booking-form">Book an interpreter</a></li>
+          <li><a href="/organisation-portal">Organisation portal</a></li>
+          <li><a href="/interpreters">Work with us</a></li>
+          <li><a href="/interpreter">Interpreter portal</a></li>
+        </ul>
+      </div>
+      <div>
         <h2>Company</h2>
         <ul>
           <li><a href="/team">About us</a></li>
@@ -482,5 +539,114 @@ tabs.forEach(function(t,i){t.addEventListener('click',function(){sel(t)});t.addE
 var h=(location.hash||'').replace('#','');var m={home:'t-home',work:'t-work',payg:'t-payg'};if(m[h])sel(document.getElementById(m[h]));})();
 </script>
 
+<script>(function(){var H=document.getElementById("cbapp");if(!H||!H.attachShadow)return;var R=H.attachShadow({mode:"open"});R.innerHTML="<style>"+"\n/* VOICE: calm, confident product demo for a Deaf-led interpreting service\n   IDEA: the real ClickBSL app on a phone, clickable, with a role switch beside it\n   PICTURE: the phone itself, large, centre of the first screen\n   COLOUR and TYPE: ClickBSL blue #004899, deep #04193f, magenta #E6007E; Montserrat\n   LAYOUT: deep blue band, intro and role switch left, phone right; stacks on mobile */\n:host{display:block;color-scheme:light;font:16px/1.55 Montserrat,system-ui,sans-serif;color:#04193f;--bg:#eef3fa;--ink:#04193f;--muted:#5a6b86;--blue:#004899;--deep:#04193f;--pink:#E6007E;--card:#fff;--line:#e2e8f2}\n\n*{box-sizing:border-box;min-width:0}\n\n.band{background:linear-gradient(160deg,#04193f 0%,#004899 70%,#0a5cb8 100%);color:#fff;padding:clamp(28px,4vw,56px) max(5vw,16px)}\n.wrap{max-width:1180px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:48px;align-items:center}\n.logo{font-weight:800;font-size:28px;letter-spacing:-.5px}.logo b{background:var(--pink);color:#fff;padding:0 6px;border-radius:6px;margin-left:2px}\nh1{font-size:clamp(32px,4.4vw,48px);line-height:1.05;margin:18px 0 12px;text-wrap:balance}\n.lead{font-size:17px;opacity:.9;max-width:560px;margin:0 0 22px}\n.roles{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 18px}\n.roles button{font:inherit;font-weight:700;border:2px solid rgba(255,255,255,.35);background:transparent;color:#fff;border-radius:999px;padding:10px 18px;min-height:44px;cursor:pointer}\n.roles button.on{background:#fff;color:var(--deep);border-color:#fff}\n.roles button:focus-visible,.ph button:focus-visible,.ph input:focus-visible,.ph select:focus-visible{outline:3px solid var(--pink);outline-offset:2px}\n.tips{list-style:none;padding:0;margin:0;display:grid;gap:8px;font-size:15px;opacity:.92}\n.tips li::before{content:\"\";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--pink);margin-right:10px;vertical-align:middle}\n.small{font-size:13px;opacity:.75;margin-top:18px}\n/* phone */\n.ph{width:390px;max-width:100%;height:780px;margin:0 auto;background:#0b1220;border-radius:46px;padding:12px;box-shadow:0 30px 80px rgba(0,0,0,.45),inset 0 0 0 2px #2a3550}\n.scr{background:#f3f6fb;color:#04193f;border-radius:36px;height:100%;overflow:hidden;display:flex;flex-direction:column;position:relative}\n.sb{display:flex;justify-content:space-between;padding:12px 26px 4px;font-size:13px;font-weight:700}\n.top{display:flex;align-items:center;justify-content:space-between;padding:6px 20px 10px}\n.top .logo{font-size:20px;color:var(--blue)}\n.body{flex:1;overflow-y:auto;padding:4px 18px 18px}\n.tabs{display:flex;border-top:1px solid var(--line);background:#fff}\n.tabs button{flex:1;font:inherit;font-size:12px;font-weight:700;border:0;background:none;color:#5a6b86;padding:10px 0 14px;min-height:56px;cursor:pointer}\n.tabs button.on{color:var(--pink)}\n.tabs i{display:block;font-style:normal;font-size:18px;line-height:1.2}\nh2{font-size:22px;margin:6px 0 4px;line-height:1.15}h3{font-size:16px;margin:16px 0 8px}\n.mut{color:#5a6b86;font-size:14px;margin:0}\n.card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:14px 16px;margin-top:12px}\n.big{font-size:34px;font-weight:800;line-height:1;color:var(--blue)}\n.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}\n.tile{font:inherit;text-align:left;border:1px solid #e2e8f2;border-radius:18px;padding:14px 16px;min-height:120px;background:#fff;color:#04193f;cursor:pointer;display:flex;flex-direction:column;justify-content:space-between;gap:8px;box-shadow:0 2px 8px rgba(4,25,63,.06)}.tile:active{transform:scale(.98)}\n.tile b{font-size:17px}.tile span span{font-size:12px;color:#5a6b86}\n.btn{font:inherit;font-weight:700;border:0;border-radius:14px;padding:13px 16px;min-height:48px;width:100%;cursor:pointer;background:var(--blue);color:#fff;margin-top:12px}\n.btn.pink{background:var(--pink)}.btn.ghost{background:#e9eef6;color:#04193f}.btn.sm{width:auto;min-height:40px;padding:8px 14px;margin:0;font-size:14px}\nlabel{display:block;font-size:13px;font-weight:700;margin:12px 0 4px}\n.ph input,.ph select,.ph textarea{font:inherit;font-size:16px;width:100%;padding:11px 12px;border:1px solid #cfd8e6;border-radius:12px;background:#fff;color:#04193f}\n.seg{display:flex;background:#e9eef6;border-radius:12px;padding:3px}.seg button{flex:1;font:inherit;font-size:14px;font-weight:700;border:0;background:none;padding:9px;border-radius:10px;cursor:pointer;color:#04193f}.seg button.on{background:#fff;box-shadow:0 1px 3px rgba(4,25,63,.15)}\n.row{display:flex;justify-content:space-between;align-items:center;gap:10px}\n.pill{font-size:11px;font-weight:800;padding:3px 9px;border-radius:99px;background:#e9eef6;white-space:nowrap}.pill.g{background:#dcf3e6;color:#11673d}.pill.a{background:#fdf0d5;color:#8a5a00}.pill.p{background:#fde0ef;color:#a1005a}\n.li{padding:12px 0;border-bottom:1px solid #eef2f8}.li:last-child{border:0}\n.sw{width:54px;height:32px;border-radius:99px;background:#cfd8e6;border:0;position:relative;cursor:pointer}.sw::after{content:\"\";position:absolute;top:4px;left:4px;width:24px;height:24px;border-radius:50%;background:#fff;transition:.2s}.sw.on{background:#1a9e5c}.sw.on::after{left:26px}\n.full{position:absolute;inset:0;background:#04193f;color:#fff;display:flex;flex-direction:column;z-index:5;border-radius:36px;overflow:hidden}\n.vid{flex:1;position:relative;background:radial-gradient(circle at 50% 35%,#1d3b70,#04193f 70%)}\n.vid .them{position:absolute;inset:0;display:grid;place-items:center;text-align:center}\n.av{width:120px;height:120px;border-radius:50%;background:linear-gradient(160deg,#E6007E,#7a3fd1);display:grid;place-items:center;font-size:44px;font-weight:800;margin:0 auto 12px}\n.me{position:absolute;right:14px;bottom:14px;width:96px;height:132px;border-radius:16px;background:linear-gradient(160deg,#004899,#0a7cc2);display:grid;place-items:center;font-weight:700;font-size:13px;border:2px solid rgba(255,255,255,.4)}\n.bar{display:flex;justify-content:space-between;align-items:center;padding:14px 18px;background:rgba(0,0,0,.25)}\n.spin{width:64px;height:64px;border-radius:50%;border:6px solid rgba(255,255,255,.2);border-top-color:#E6007E;animation:sp 1s linear infinite;margin:0 auto 18px}\n@keyframes sp{to{transform:rotate(1turn)}}\n@media(prefers-reduced-motion:reduce){.spin{animation:none}.sw::after{transition:none}}\n.toast{position:absolute;left:14px;right:14px;top:54px;background:#04193f;color:#fff;border-radius:16px;padding:12px 14px;font-size:14px;z-index:6;box-shadow:0 10px 30px rgba(0,0,0,.3)}\n.toast.pinkt{background:var(--pink)}\n#cbdemo{position:fixed;inset:0;z-index:2147483000;width:100vw;height:100vh;height:100dvh;overflow-y:auto;overflow-x:hidden;background:var(--bg);color:var(--ink);font:16px/1.55 Montserrat,system-ui,sans-serif}\n#cbdemo .band{min-height:calc(100dvh - 70px);display:flex;align-items:center}#cbdemo .wrap{width:100%}\n.note{max-width:1180px;margin:0 auto;padding:22px max(5vw,16px);color:var(--muted);font-size:14px}\n@media(max-width:900px){.wrap{grid-template-columns:1fr;gap:28px}.ph{height:720px}}\n@media(max-width:420px){.ph{padding:8px;border-radius:38px}.scr{border-radius:30px}}\n.ph{height:720px;box-shadow:0 30px 60px -20px rgba(4,25,63,.45),inset 0 0 0 2px #2a3550}@media(max-width:420px){.ph{height:680px}}"+"</style><div class=\"ph\"><div class=\"scr\" id=\"scr\"></div></div>";var CTAS={"client": [["Get started", "/start-here"], ["How it works", "/#modes"]], "interp": [["Join as an interpreter", "/interpreters#apply"], ["Interpreter portal", "/interpreter"]], "staff": [["For organisations", "/organisations"], ["Book an interpreter", "/external-booking-form"]]};function CTA(r){var c=document.getElementById("cbapp-cta");if(!c)return;c.innerHTML=(CTAS[r]||[]).map(function(x,i){return '<a class="btn '+(i?"btn-outline":"btn-primary")+'" href="'+x[1]+'">'+x[0]+"</a>"}).join("")}
+
+const S={role:'client',tab:'home',signed:true,email:'',step:'email',minutes:300,online:false,call:null,toast:null,
+  form:{who:'me',svc:'onsite'},
+  bookings:[{id:'CBSL-7A21C4',d:'Fri 4 Dec',t:'10:00',len:'2h',svc:'In person',where:'Exeter EX1 1AA',st:'Confirmed',int:'Interpreter A'},{id:'CBSL-91F0B2',d:'Tue 8 Dec',t:'14:00',len:'1h',svc:'Remote video',where:'Teams',st:'Being arranged',int:''}],
+  past:[{id:'CBSL-3C77D1',d:'Mon 23 Nov',t:'09:30',len:'1.5h',svc:'In person',where:'Truro TR1 2AB',st:'Completed',int:'Interpreter C'}],
+  offers:[{id:'o1',d:'Thu 10 Dec',t:'11:00',len:'3h',svc:'In person · Medical',where:'Plymouth PL4 8AA'},{id:'o2',d:'Mon 14 Dec',t:'15:00',len:'1h',svc:'Remote · Work',where:'Zoom'}],
+  sheets:[{id:'s1',d:'Tue 1 Dec',svc:'In person · Education',len:120}],
+  coming:[{d:'Fri 4 Dec',t:'10:00',svc:'In person · Work',where:'Exeter EX1 1AA'}],
+  queue:[],today:[]};
+const TABS={client:[['home','⌂','Home'],['book','＋','Book'],['bookings','▤','Bookings'],['account','◉','Account']],
+  interp:[['live','●','Live'],['work','▤','My work'],['account','◉','Account']],staff:[['board','▦','Ops board'],['account','◉','Account']]};
+const TIPS={client:['Tap Call for a live interpreter in seconds','Book ahead for in-person or remote support','Cancel a booking, with the 48-hour warning'],
+  interp:['Go online to receive live calls','Take a waiting call: first to take it gets it','Accept job offers and send timesheets'],
+  staff:['See live calls and who is online','Spot bookings that still need an interpreter','The full ops tools are in the web portals']};
+const NAMES={client:'Sam',interp:'Jo',staff:'Lucy'};
+const scr=R.getElementById('scr');
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let timer=null,secs=0,findT=null,simT=null;
+function toast(text,pink){S.toast={text,pink};draw();setTimeout(()=>{if(S.toast&&S.toast.text===text){S.toast=null;draw()}},3200)}
+function pill(st){const c=/Confirmed|Completed|Accepted/.test(st)?'g':/arranged|Waiting/.test(st)?'a':/Cancelled/.test(st)?'p':'';return `<span class="pill ${c}">${esc(st)}</span>`}
+function signIn(){return `<div class="body" style="display:flex;flex-direction:column;justify-content:center">
+  <img src="https://cdn.jsdelivr.net/gh/steveyjones/ClickBSL@main/assets/brand/clickbsl-logo-800.png" alt="ClickBSL" style="height:46px;width:auto;display:block;margin:0 auto">
+  ${S.step==='email'?`<h2 style="text-align:center;margin-top:24px">Sign in</h2><p class="mut" style="text-align:center">We'll email you a code. No password needed.</p>
+  <label for="em">Email</label><input id="em" type="email" placeholder="you@example.com" value="${esc(S.email)}"><button class="btn pink" data-a="send">Email me a code</button>`
+  :`<h2 style="text-align:center;margin-top:24px">Enter your code</h2><p class="mut" style="text-align:center">Sent to ${esc(S.email||'your email')}. In this demo any code works.</p>
+  <label for="cd">Code</label><input id="cd" inputmode="numeric" placeholder="123456"><button class="btn pink" data-a="verify">Sign in</button><button class="btn ghost" data-a="back">Use a different email</button>`}</div>`}
+function home(){const n=S.bookings[0];return `<h2>Hi ${NAMES.client}</h2><p class="mut">Who do you need to talk to?</p>
+  <div class="card row"><div><div class="mut">Minutes left</div><div class="big">${S.minutes}</div></div><span class="pill g">Home package</span></div>
+  <div class="grid2">${[['Call','A phone call','call'],['Meet','A video meeting','meet'],['Read & write','Letters and forms','read-write'],['Tech help','Get set up','tech']].map(([b,s,i])=>`<button class="tile" data-a="request" data-m="${b}"><img src="https://cdn.jsdelivr.net/gh/steveyjones/ClickBSL@main/assets/brand/icons/${i}.svg" alt="" width="46" height="46"><span><b>${b}</b><br><span>${s}</span></span></button>`).join('')}</div>
+  <div class="card"><div class="row"><b>Need someone in person?</b><button class="btn sm pink" data-a="tab" data-t="book">Book</button></div><p class="mut" style="margin-top:6px">Book an interpreter or CSW ahead of time.</p></div>
+  ${n?`<div class="card"><div class="mut">Next booking</div><b>${esc(n.d)} · ${esc(n.t)}</b><div class="mut">${esc(n.svc)} · ${esc(n.where)}</div></div>`:''}`}
+function book(){const F=S.form;return `<h2>Book support</h2><p class="mut">We'll confirm your interpreter by email.</p>
+  <label>Who is it for?</label><div class="seg">${[['me','Me'],['other','Someone else']].map(([k,l])=>`<button class="${F.who===k?'on':''}" data-a="who" data-v="${k}">${l}</button>`).join('')}</div>
+  ${F.who==='other'?`<label for="fn">Their name</label><input id="fn" placeholder="Full name"><label for="fc">Their email or mobile</label><input id="fc" placeholder="So we can contact them">`:''}
+  <label for="su">Support</label><select id="su"><option>BSL interpreter</option><option>Communication Support Worker</option></select>
+  <label>How</label><div class="seg">${[['onsite','In person'],['remote','Remote video']].map(([k,l])=>`<button class="${F.svc===k?'on':''}" data-a="svc" data-v="${k}">${l}</button>`).join('')}</div>
+  <label for="ap">Appointment</label><select id="ap"><option>Medical</option><option>Work</option><option>Education</option><option>Legal</option><option>Other</option></select>
+  <div class="grid2" style="margin-top:0"><div><label for="dt">Date</label><input id="dt" type="date" value="2026-12-15"></div><div><label for="tm">Time</label><input id="tm" type="time" value="10:00"></div></div>
+  <label for="ln">Length</label><select id="ln"><option>1h</option><option>1.5h</option><option selected>2h</option><option>3h</option></select>
+  ${F.svc==='onsite'?`<label for="ad">Address</label><input id="ad" placeholder="e.g. 1 High Street, Exeter EX1 1AA">`:`<label for="pl">Platform</label><select id="pl"><option>ClickBSL video</option><option>Teams</option><option>Zoom</option></select>`}
+  <label for="nt">Notes</label><textarea id="nt" rows="2" placeholder="Anything the interpreter should know"></textarea>
+  <button class="btn pink" data-a="submit">Send booking request</button>
+  <p class="mut" style="margin-top:10px;font-size:13px">Booking for your organisation? Use the online booking form.</p>`}
+function bookings(){const C=S.cancel;const row=(b,can)=>`<div class="li"><div class="row"><b>${esc(b.d)} · ${esc(b.t)}</b>${pill(b.st)}</div><div class="mut">${esc(b.svc)} · ${esc(b.len)} · ${esc(b.where)}</div><div class="mut">${b.int?esc(b.int):'Interpreter being arranged'} · ${esc(b.id)}</div>
+  ${can?(C===b.id?`<div class="card" style="background:#fff4fa"><b>Cancel this booking?</b><p class="mut">Inside 48 hours a late-cancellation charge may apply.</p><div class="row" style="margin-top:8px"><button class="btn sm pink" data-a="docancel" data-id="${b.id}">Yes, cancel</button><button class="btn sm ghost" data-a="keep">Keep it</button></div></div>`:`<button class="btn sm ghost" style="margin-top:8px" data-a="cancel" data-id="${b.id}">Cancel</button>`):''}</div>`;
+  return `<h2>Your bookings</h2><div class="card"><h3 style="margin-top:0">Upcoming</h3>${S.bookings.length?S.bookings.map(b=>row(b,true)).join(''):'<p class="mut">No upcoming bookings.</p>'}</div>
+  <div class="card"><h3 style="margin-top:0">Past</h3>${S.past.map(b=>row(b,false)).join('')}</div>`}
+function account(){const r=S.role;return `<h2>Account</h2><div class="card"><b>${NAMES[r]} Demo</b><div class="mut">${r==='client'?'Deaf client':r==='interp'?'Interpreter':'Bookings team'} · ${esc(S.email||'demo@example.com')}</div></div>
+  ${r==='client'?`<div class="card"><div class="row"><b>Home package</b><span class="pill g">Active</span></div><div style="height:9px;background:#e9eef6;border-radius:99px;margin:10px 0;overflow:hidden"><i style="display:block;height:100%;width:${Math.round(100*S.minutes/300)}%;background:#004899"></i></div><div class="mut">${S.minutes} of 300 minutes left · renews 1 Jan</div></div>`:''}
+  ${r!=='client'?`<div class="card"><b>Web portal</b><p class="mut">Full tools on a computer: offers, schedule, documents, reports.</p></div>`:''}
+  <button class="btn ghost" data-a="signout">Sign out</button>`}
+function live(){return `<h2>Live calls</h2><div class="card row"><div><b>${S.online?'You are online':'You are offline'}</b><div class="mut">${S.online?'Calls will alert you':'Go online to take calls'}</div></div><button class="sw ${S.online?'on':''}" data-a="online" aria-label="Online"></button></div>
+  <div class="grid2"><div class="card" style="margin:0"><div class="mut">Waiting now</div><div class="big">${S.queue.length}</div></div><div class="card" style="margin:0"><div class="mut">Taken today</div><div class="big">${S.today.length}</div></div></div>
+  <div class="card"><h3 style="margin-top:0">Waiting calls</h3>${S.queue.length?S.queue.map(q=>`<div class="li"><div class="row"><b>${esc(q.mode)}</b><span class="pill a">Waiting ${q.wait}s</span></div><div class="mut">${esc(q.who)}</div><button class="btn pink" data-a="take" data-id="${q.id}">Take this call</button></div>`).join(''):`<p class="mut">${S.online?'No one waiting. A demo call arrives in a few seconds.':'Go online to see waiting calls.'}</p>`}</div>
+  ${S.today.length?`<div class="card"><h3 style="margin-top:0">Today</h3>${S.today.map(t=>`<div class="li row"><span>${esc(t.mode)} · ${esc(t.who)}</span><b>${t.min} min</b></div>`).join('')}</div>`:''}`}
+function work(){return `<h2>My work</h2><div class="card"><h3 style="margin-top:0">Job offers</h3>${S.offers.length?S.offers.map(o=>`<div class="li"><b>${esc(o.d)} · ${esc(o.t)} · ${esc(o.len)}</b><div class="mut">${esc(o.svc)} · ${esc(o.where)}</div><div class="row" style="margin-top:8px;justify-content:flex-start"><button class="btn sm pink" data-a="accept" data-id="${o.id}">Accept</button><button class="btn sm ghost" data-a="decline" data-id="${o.id}">Decline</button></div></div>`).join(''):'<p class="mut">No offers right now.</p>'}</div>
+  <div class="card"><h3 style="margin-top:0">Timesheets to send</h3>${S.sheets.length?S.sheets.map(s=>`<div class="li"><b>${esc(s.d)}</b><div class="mut">${esc(s.svc)} · booked ${s.len} min</div><label for="m${s.id}">Minutes worked</label><input id="m${s.id}" inputmode="numeric" value="${s.len}"><button class="btn" data-a="sheet" data-id="${s.id}">Send timesheet</button></div>`).join(''):'<p class="mut">All sent.</p>'}</div>
+  <div class="card"><h3 style="margin-top:0">Coming up</h3>${S.coming.map(c=>`<div class="li"><b>${esc(c.d)} · ${esc(c.t)}</b><div class="mut">${esc(c.svc)} · ${esc(c.where)}</div></div>`).join('')}</div>`}
+function board(){return `<h2>Ops board</h2><p class="mut">Live right now</p><div class="grid2">${[['Live calls','2'],['Online','5'],['Waiting','1'],['Need cover','3']].map(([l,v])=>`<div class="card" style="margin:0"><div class="mut">${l}</div><div class="big">${v}</div></div>`).join('')}</div>
+  <div class="card"><h3 style="margin-top:0">Live calls</h3>${[['Meet','Interpreter A','6 min'],['Call','Interpreter D','2 min']].map(([m,i,t])=>`<div class="li row"><span><b>${m}</b> · ${i}</span><span class="pill g">${t}</span></div>`).join('')}</div>
+  <div class="card"><h3 style="margin-top:0">Needs an interpreter (next 14 days)</h3>${[['Tue 8 Dec 14:00','Remote · Work'],['Thu 10 Dec 11:00','In person · Medical'],['Mon 14 Dec 15:00','Remote · Work']].map(([d,s])=>`<div class="li"><b>${d}</b><div class="mut">${s}</div></div>`).join('')}</div>
+  <div class="card"><h3 style="margin-top:0">Online interpreters</h3><p class="mut">Interpreter A, C, D, E, F</p></div>`}
+function callScreen(){const c=S.call;if(c.stage==='finding')return `<div class="full"><div style="flex:1;display:grid;place-items:center;text-align:center;padding:24px"><div><div class="spin"></div><h2>Finding your interpreter</h2><p style="opacity:.8">${esc(c.mode)} · online interpreters have been alerted</p></div></div><div style="padding:18px"><button class="btn ghost" data-a="endcall">Cancel</button></div></div>`;
+  if(c.stage==='live'){const m=Math.floor(secs/60),s=String(secs%60).padStart(2,'0');return `<div class="full"><div class="bar"><b>${esc(c.mode)}</b><span>${m}:${s}</span></div><div class="vid"><div class="them"><div><div class="av">${c.role==='interp'?'S':'J'}</div><b>${c.role==='interp'?'Sam (client)':'Jo (interpreter)'}</b><p style="opacity:.7;font-size:13px;margin:4px 0 0">Private video room</p></div></div><div class="me">You</div></div><div style="padding:16px"><button class="btn pink" data-a="endcall">End call</button></div></div>`}
+  return `<div class="full"><div style="flex:1;display:grid;place-items:center;text-align:center;padding:24px"><div><h2>Call ended</h2><p style="font-size:44px;font-weight:800;margin:8px 0">${c.min} min</p><p style="opacity:.85">${c.role==='client'?`${S.minutes} minutes left`:'Added to your calls today'}</p></div></div><div style="padding:18px"><button class="btn" data-a="closecall">Done</button></div></div>`}
+function draw(){const y=scr.querySelector('.body')?.scrollTop||0;
+  const head=`<div class="sb"><span>9:41</span><span>●●● ▮</span></div>`;
+  if(!S.signed){scr.innerHTML=head+signIn();return}
+  const views={home,book,bookings,account,live,work,board};
+  scr.innerHTML=head+`<div class="top"><img src="https://cdn.jsdelivr.net/gh/steveyjones/ClickBSL@main/assets/brand/clickbsl-logo-800.png" alt="ClickBSL" style="height:26px;width:auto"><span class="pill">${S.role==='client'?'Client':S.role==='interp'?'Interpreter':'Staff'}</span></div><div class="body">${views[S.tab]()}</div>
+  <nav class="tabs">${TABS[S.role].map(([k,i,l])=>`<button class="${S.tab===k?'on':''}" data-a="tab" data-t="${k}"><i>${i}</i>${l}</button>`).join('')}</nav>`
+  +(S.call?callScreen():'')+(S.toast?`<div class="toast ${S.toast.pink?'pinkt':''}">${esc(S.toast.text)}</div>`:'');
+  const b=scr.querySelector('.body');if(b)b.scrollTop=y}
+function setRole(r){S.role=r;S.tab=TABS[r][0][0];S.call=null;S.cancel=null;clearInterval(timer);clearTimeout(findT);
+  document.querySelectorAll('#cbapp-roles button').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.role===r)));CTA(r);
+  document.getElementById('cbapp-tips').innerHTML=TIPS[r].map(t=>`<li>${esc(t)}</li>`).join('');draw()}
+function startLive(role,mode){S.call={stage:'live',mode,role};secs=0;clearInterval(timer);timer=setInterval(()=>{secs++;draw()},1000);draw()}
+function queueDemo(){clearTimeout(simT);if(!S.online||S.role!=='interp')return;simT=setTimeout(()=>{if(!S.online)return;S.queue.push({id:Date.now(),mode:['Call','Meet','Read & write'][S.queue.length%3],who:'Sam · Home package',wait:4});toast('Incoming ClickBSL call',true)},4000)}
+setInterval(()=>{if(S.queue.length&&S.role==='interp'&&!S.call){S.queue.forEach(q=>q.wait++);draw()}},1000);
+scr.addEventListener('click',e=>{const t=e.target.closest('[data-a]');if(!t)return;const a=t.dataset.a,v=id=>scr.querySelector(id)?.value?.trim()||'';
+  if(a==='send'){S.email=v('#em');S.step='code';draw()}
+  else if(a==='back'){S.step='email';draw()}
+  else if(a==='verify'){S.signed=true;draw()}
+  else if(a==='signout'){S.signed=false;S.step='email';draw()}
+  else if(a==='tab'){S.tab=t.dataset.t;S.cancel=null;draw()}
+  else if(a==='request'){if(S.minutes<=0)return toast('No minutes left. Top up to connect.');S.call={stage:'finding',mode:t.dataset.m,role:'client'};draw();findT=setTimeout(()=>{if(S.call&&S.call.stage==='finding')startLive('client',S.call.mode)},3500)}
+  else if(a==='endcall'){clearTimeout(findT);clearInterval(timer);if(S.call.stage==='finding'){S.call=null;toast('Request cancelled');return}
+    const min=Math.max(1,Math.ceil(secs/60));S.call.stage='done';S.call.min=min;if(S.call.role==='client')S.minutes=Math.max(0,S.minutes-min);else S.today.unshift({mode:S.call.mode,who:'Sam',min});draw()}
+  else if(a==='closecall'){S.call=null;draw();if(S.role==='interp')queueDemo()}
+  else if(a==='who'){S.form.who=t.dataset.v;draw()}
+  else if(a==='svc'){S.form.svc=t.dataset.v;draw()}
+  else if(a==='submit'){if(S.form.svc==='onsite'&&!v('#ad'))return toast('Please add the address.');if(S.form.who==='other'&&!v('#fn'))return toast("Please add their name.");
+    const id='CBSL-'+Math.random().toString(16).slice(2,8).toUpperCase(),d=new Date(v('#dt')+'T00:00');
+    S.bookings.push({id,d:d.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'}),t:v('#tm'),len:v('#ln'),svc:S.form.svc==='onsite'?'In person':'Remote video',where:S.form.svc==='onsite'?v('#ad'):v('#pl'),st:'Being arranged',int:''});
+    S.form={who:'me',svc:'onsite'};S.tab='bookings';draw();toast(`Booking ${id} sent. We'll confirm by email.`)}
+  else if(a==='cancel'){S.cancel=t.dataset.id;draw()}
+  else if(a==='keep'){S.cancel=null;draw()}
+  else if(a==='docancel'){const b=S.bookings.find(x=>x.id===t.dataset.id);S.bookings=S.bookings.filter(x=>x!==b);b.st='Cancelled';S.past.unshift(b);S.cancel=null;draw();toast('Booking cancelled')}
+  else if(a==='online'){S.online=!S.online;if(!S.online){S.queue=[];clearTimeout(simT)}draw();queueDemo()}
+  else if(a==='take'){const q=S.queue.find(x=>String(x.id)===t.dataset.id);S.queue=S.queue.filter(x=>x!==q);startLive('interp',q.mode)}
+  else if(a==='accept'||a==='decline'){const o=S.offers.find(x=>x.id===t.dataset.id);S.offers=S.offers.filter(x=>x!==o);if(a==='accept'){S.coming.push({d:o.d,t:o.t,svc:o.svc,where:o.where});toast("It's yours. Added to Coming up.")}else{draw();toast('Offer declined')}draw()}
+  else if(a==='sheet'){const s=S.sheets.find(x=>x.id===t.dataset.id);S.sheets=S.sheets.filter(x=>x!==s);draw();toast('Timesheet sent for approval')}
+});
+scr.addEventListener('keydown',e=>{if(e.key!=='Enter')return;if(e.target.id==='em')scr.querySelector('[data-a=send]').click();if(e.target.id==='cd')scr.querySelector('[data-a=verify]').click()});
+document.getElementById('cbapp-roles').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setRole(b.dataset.role)});
+setRole(H.dataset.role||'client');if(H.dataset.tab){S.tab=H.dataset.tab;draw()}
+
+})();</script>
 </div>
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Can Access to Work pay for ClickBSL?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. ClickBSL is eligible for funding through the UK Government's Access to Work scheme, so you and your employer can use it to cover the full cost of Work mode. We can help with your application or renewal so your support carries on without a break."}}, {"@type": "Question", "name": "What if I already have a provider?", "acceptedAnswer": {"@type": "Answer", "text": "That's fine. You can switch to ClickBSL at any time. We'll help you move your Access to Work funding across with no gap in your interpreting support."}}, {"@type": "Question", "name": "What if I run out of minutes?", "acceptedAnswer": {"@type": "Answer", "text": "You can upgrade your plan or ask Access to Work for more support. Our team will guide you through the top-up or renewal."}}, {"@type": "Question", "name": "What is Home mode?", "acceptedAnswer": {"@type": "Answer", "text": "BSL support for everyday life, at home or out and about: appointments, shopping, talking to organisations, forms and everyday technology."}}, {"@type": "Question", "name": "What is Work mode?", "acceptedAnswer": {"@type": "Answer", "text": "BSL communication support for the workplace: calls, meetings, conversations, documents, emails and workplace technology. It's paid for through Access to Work."}}, {"@type": "Question", "name": "What is Pay as you go?", "acceptedAnswer": {"@type": "Answer", "text": "Use ClickBSL without a monthly subscription. Buy a pack of minutes and use them when you need to. It's useful for quick conversations, calls, paperwork, letters and short tech sessions."}}, {"@type": "Question", "name": "Can I have both Work mode and Home mode?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. Work mode is set up by our team once your Access to Work award is confirmed. Home mode is a personal subscription you buy online. They're separate accounts with their own minutes, so work and home minutes never get mixed up."}}, {"@type": "Question", "name": "What happens to Home minutes I don't use?", "acceptedAnswer": {"@type": "Answer", "text": "Home mode minutes refresh at the start of each billing month and don't carry over. If you often have minutes left, you can move to a smaller plan at renewal. If you run short, add a Pay as you go top-up at any time."}}, {"@type": "Question", "name": "Can I end my contract early?", "acceptedAnswer": {"@type": "Answer", "text": "Give us 30 days' notice for Home or Work mode. You keep access until the notice ends. There's no cancellation fee, but we don't refund part-used months. If your Access to Work award ends or you leave your job, tell us and we'll close Work mode in line with your funding. You won't be charged personally."}}, {"@type": "Question", "name": "Can I switch from Home mode to Work mode?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. If you get an Access to Work award, contact us and we'll set up Work mode. You can keep Home mode for personal use, or cancel it and let it run to the end of the paid month. Unused Home minutes can't be moved to Work."}}, {"@type": "Question", "name": "When is ClickBSL available?", "acceptedAnswer": {"@type": "Answer", "text": "Monday to Friday, 9am to 5pm."}}, {"@type": "Question", "name": "What if I can't connect on my phone?", "acceptedAnswer": {"@type": "Answer", "text": "Check your internet connection first. Switching between Wi-Fi and mobile data often helps. Make sure the app is up to date and has camera and microphone access, then close and reopen it.Still stuck? Contact our Deaf Technology Expert through portal.clickbsl.com. Minutes lost to a connection failure on our side are credited back."}}, {"@type": "Question", "name": "What if something goes wrong with the app or my device?", "acceptedAnswer": {"@type": "Answer", "text": "We support the ClickBSL app and the devices we supply. Contact the support team and we'll help."}}, {"@type": "Question", "name": "Who do I contact for help?", "acceptedAnswer": {"@type": "Answer", "text": "Send us a message or connect on a video call. We're here Monday to Friday, 9am to 5pm."}}, {"@type": "Question", "name": "Can I book a call to find out more?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. Ask for a call and the team will arrange a time."}}, {"@type": "Question", "name": "Can you book an interpreter for a meeting?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. Fill in the booking form and our bookings team will be in touch."}}, {"@type": "Question", "name": "Can you help my business become accessible?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. Get in touch and we'll arrange a call and a demonstration."}}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Can Access to Work pay for ClickBSL?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. ClickBSL is eligible for funding through the UK Government's Access to Work scheme, so you and your employer can use it to cover the full cost of Work mode. We can help with your application or renewal so your support carries on without a break."}}, {"@type": "Question", "name": "What if I already have a provider?", "acceptedAnswer": {"@type": "Answer", "text": "That's fine. You can switch to ClickBSL at any time. We'll help you move your Access to Work funding across with no gap in your interpreting support."}}, {"@type": "Question", "name": "What if I run out of minutes?", "acceptedAnswer": {"@type": "Answer", "text": "You can upgrade your plan or ask Access to Work for more support. Our team will guide you through the top-up or renewal."}}, {"@type": "Question", "name": "What is Home mode?", "acceptedAnswer": {"@type": "Answer", "text": "BSL support for everyday life, at home or out and about: appointments, shopping, talking to organisations, forms and everyday technology."}}, {"@type": "Question", "name": "What is Work mode?", "acceptedAnswer": {"@type": "Answer", "text": "BSL communication support for the workplace: calls, meetings, conversations, documents, emails and workplace technology. It's paid for through Access to Work."}}, {"@type": "Question", "name": "What is Pay as you go?", "acceptedAnswer": {"@type": "Answer", "text": "Use ClickBSL without a monthly subscription. Buy a pack of minutes and use them when you need to. It's useful for quick conversations, calls, paperwork, letters and short tech sessions."}}, {"@type": "Question", "name": "Can I have both Work mode and Home mode?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. Work mode is set up by our team once your Access to Work award is confirmed. Home mode is a personal subscription you buy online. They're separate accounts with their own minutes, so work and home minutes never get mixed up."}}, {"@type": "Question", "name": "What happens to Home minutes I don't use?", "acceptedAnswer": {"@type": "Answer", "text": "Home mode minutes refresh at the start of each billing month and don't carry over. If you often have minutes left, you can move to a smaller plan at renewal. If you run short, add a Pay as you go top-up at any time."}}, {"@type": "Question", "name": "Can I end my contract early?", "acceptedAnswer": {"@type": "Answer", "text": "Give us 30 days' notice for Home or Work mode. You keep access until the notice ends. There's no cancellation fee, but we don't refund part-used months. If your Access to Work award ends or you leave your job, tell us and we'll close Work mode in line with your funding. You won't be charged personally."}}, {"@type": "Question", "name": "Can I switch from Home mode to Work mode?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. If you get an Access to Work award, contact us and we'll set up Work mode. You can keep Home mode for personal use, or cancel it and let it run to the end of the paid month. Unused Home minutes can't be moved to Work."}}, {"@type": "Question", "name": "When is ClickBSL available?", "acceptedAnswer": {"@type": "Answer", "text": "Monday to Friday, 9am to 5pm."}}, {"@type": "Question", "name": "What if I can't connect on my phone?", "acceptedAnswer": {"@type": "Answer", "text": "Check your internet connection first. Switching between Wi-Fi and mobile data often helps. Make sure the app is up to date and has camera and microphone access, then close and reopen it.Still stuck? Contact our Deaf Technology Expert through portal.clickbsl.com. Minutes lost to a connection failure on our side are credited back."}}, {"@type": "Question", "name": "What if something goes wrong with the app or my device?", "acceptedAnswer": {"@type": "Answer", "text": "We support the ClickBSL app and the devices we supply. Contact the support team and we'll help."}}, {"@type": "Question", "name": "Who do I contact for help?", "acceptedAnswer": {"@type": "Answer", "text": "Send us a message or connect on a video call. We're here Monday to Friday, 9am to 5pm."}}, {"@type": "Question", "name": "Can I book a call to find out more?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. Ask for a call and the team will arrange a time."}}, {"@type": "Question", "name": "Can you book an interpreter for a meeting?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. Fill in the booking form and our bookings team will be in touch."}}, {"@type": "Question", "name": "Can you help my business become accessible?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. See BSL for organisations, or tell us what you need and we'll arrange a call and a demonstration."}}, {"@type": "Question", "name": "I'm an interpreter. Can I work with ClickBSL?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. We work with registered BSL/English interpreters and communication support workers. Apply to join."}}]}</script>

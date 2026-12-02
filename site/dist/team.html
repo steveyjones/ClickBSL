@@ -46,14 +46,15 @@
 #cbsite .hdr{position:sticky;top:0;z-index:40;background:rgba(255,255,255,.96);backdrop-filter:saturate(1.4) blur(8px);border-bottom:1px solid var(--line)}
 #cbsite .hdr .wrap{display:flex;align-items:center;gap:28px;height:76px}
 #cbsite .logo img{height:34px;width:auto}
-#cbsite .nav{display:flex;gap:26px;margin-left:auto}
-#cbsite .nav a{color:var(--ink);text-decoration:none;font-weight:600;font-size:15px}
+#cbsite .nav{display:flex;gap:22px;margin-left:auto}
+#cbsite .nav a{color:var(--ink);text-decoration:none;font-weight:600;font-size:15px;white-space:nowrap}
+#cbsite .hdr-cta a{white-space:nowrap}
 #cbsite .nav a:hover,#cbsite .nav a[aria-current=page]{color:var(--blue);text-decoration:underline;text-decoration-thickness:2px}
 #cbsite .hdr-cta{display:flex;gap:10px;align-items:center}
 #cbsite .hdr-cta .login{font-weight:600;font-size:15px;color:var(--ink);text-decoration:none;padding:10px 6px}
 #cbsite .hdr .btn{padding:13px 20px;font-size:15px}
 #cbsite .menu-btn{display:none;margin-left:auto;background:none;border:2px solid var(--line);border-radius:999px;padding:10px 16px;font:700 15px Montserrat,sans-serif;color:var(--ink);cursor:pointer}
-@media (max-width:960px){
+@media (max-width:1080px){
   #cbsite .menu-btn{display:block}
   #cbsite .nav,#cbsite .hdr-cta{display:none}
   #cbsite .hdr.open .nav,#cbsite .hdr.open .hdr-cta{display:flex}
@@ -167,7 +168,7 @@
 #cbsite .ftr{background:var(--ink);color:var(--nav-2);padding:64px 0 40px;font-size:15px}
 #cbsite .ftr a{color:#fff;text-decoration:none}
 #cbsite .ftr a:hover{text-decoration:underline}
-#cbsite .ftr-grid{display:grid;grid-template-columns:1.4fr 1fr 1fr 1fr;gap:36px}
+#cbsite .ftr-grid{display:grid;grid-template-columns:1.4fr 1fr 1.1fr 1fr .8fr;gap:32px}
 #cbsite .ftr h2{font-size:15px;color:#fff;margin-bottom:14px;letter-spacing:0}
 #cbsite .ftr li+li{margin-top:9px}
 #cbsite .ftr .logo-w img{height:30px;width:auto;margin-bottom:16px}
@@ -209,6 +210,37 @@
 #cbsite .check input{width:22px;height:22px;margin:1px 0 0;accent-color:var(--blue);flex:none}
 #cbsite .form-ok{background:#E8F5EC;border-radius:var(--r-m);padding:22px;color:#0B4A23;font-weight:600}
 #cbsite .hp{position:absolute!important;left:-5000px!important;width:1px;height:1px;overflow:hidden}
+
+/* audience doors */
+#cbsite .doors{display:grid;grid-template-columns:repeat(3,1fr);gap:clamp(16px,2.5vw,28px)}
+#cbsite .door{display:flex;flex-direction:column;gap:10px;padding:28px 26px 26px;border-radius:var(--r-m);border:2px solid var(--line);background:#fff;text-decoration:none;color:var(--ink)}
+#cbsite .door:hover{border-color:var(--blue);color:var(--ink)}
+#cbsite .door h3{font-size:22px}
+#cbsite .door p{color:var(--muted);font-size:16px;flex:1}
+#cbsite .door .go{font-weight:700;color:var(--blue);text-decoration:underline;text-underline-offset:3px}
+#cbsite .door.deaf{border-top:6px solid var(--blue)}#cbsite .door.org{border-top:6px solid var(--pink-t)}#cbsite .door.lsp{border-top:6px solid var(--ink)}
+@media (max-width:860px){#cbsite .doors{grid-template-columns:1fr}}
+
+/* app demo */
+#cbsite .demo{display:grid;grid-template-columns:1fr 410px;gap:clamp(32px,5vw,72px);align-items:center}
+#cbsite #cbapp{min-height:720px}
+#cbsite .role-switch{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:22px}
+#cbsite .role-switch button{font:700 16px/1 Montserrat,sans-serif;padding:14px 20px;border-radius:999px;border:2px solid var(--blue);background:#fff;color:var(--blue);cursor:pointer;min-height:48px}
+#cbsite .role-switch button[aria-pressed=true]{background:var(--blue);color:#fff}
+#cbsite #cbapp-tips{margin:0 0 26px}
+@media (max-width:900px){#cbsite .demo{grid-template-columns:1fr}#cbsite #cbapp{max-width:410px;width:100%;margin:0 auto}}
+
+/* feature list with icons-free headings, used on audience pages */
+#cbsite .feat{display:grid;grid-template-columns:repeat(2,1fr);gap:0 48px;border-top:1px solid var(--line)}
+#cbsite .feat li{padding:24px 0;border-bottom:1px solid var(--line)}
+#cbsite .feat h3{font-size:19px;margin-bottom:6px}
+#cbsite .feat p{color:var(--muted);font-size:16px}
+@media (max-width:760px){#cbsite .feat{grid-template-columns:1fr}}
+#cbsite .chips{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px}
+#cbsite .chips li{border:2px solid var(--line);border-radius:999px;padding:9px 16px;font-weight:600;font-size:15px;background:#fff}
+#cbsite .page-hero .btn-row{margin-top:28px}
+#cbsite .form-wrap{display:grid;grid-template-columns:.8fr 1.2fr;gap:clamp(32px,5vw,72px);align-items:start}
+@media (max-width:900px){#cbsite .form-wrap{grid-template-columns:1fr}}
 </style>
 <div id="cbsite">
 <a class="skip" href="#main">Skip to content</a>
@@ -218,8 +250,8 @@
     <button class="menu-btn" type="button" aria-expanded="false" aria-controls="cb-nav" onclick="var h=document.getElementById('cb-hdr');var o=h.classList.toggle('open');this.setAttribute('aria-expanded',o);this.textContent=o?'Close':'Menu'">Menu</button>
     <nav class="nav" id="cb-nav" aria-label="Main">
       <a href="/#modes">How it works</a>
-      <a href="/#access-to-work">Access to Work</a>
-      <a href="/tech-support">Deaf Tech guide</a>
+      <a href="/organisations">Organisations</a>
+      <a href="/interpreters">Interpreters</a>
       <a href="/team" aria-current="page">About us</a>
       <a href="/contact">Contact</a>
     </nav>
@@ -317,6 +349,16 @@
           <li><a href="/start-here">Get started</a></li>
           <li><a href="/tech-support">Deaf Tech guide</a></li>
           <li><a href="/inclusiondirectory">Inclusion Directory</a></li>
+        </ul>
+      </div>
+      <div>
+        <h2>Organisations and interpreters</h2>
+        <ul>
+          <li><a href="/organisations">BSL for organisations</a></li>
+          <li><a href="/external-booking-form">Book an interpreter</a></li>
+          <li><a href="/organisation-portal">Organisation portal</a></li>
+          <li><a href="/interpreters">Work with us</a></li>
+          <li><a href="/interpreter">Interpreter portal</a></li>
         </ul>
       </div>
       <div>
