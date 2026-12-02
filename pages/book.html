@@ -1,0 +1,741 @@
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800&display=swap" rel="stylesheet">
+<style>/* undo GHL section/row/column spacing and width limits around this element */:is(section,.c-section,.c-row,.c-column,.c-wrapper,.c-custom-code,.inner,.vertical,.horizontal,.container,.fullSection,.c-element):has(#cbsite,#cbsite-mount){padding:0!important;margin:0!important;max-width:none!important;width:100%!important;overflow:visible!important}body:has(#cbsite,#cbsite-mount){margin:0;overflow-x:clip}
+/* ClickBSL website design system. Everything is scoped to #cbsite so GHL's own styles can't leak in or out.
+   Colour roles (all text pairs pass WCAG AA):
+   ink #04193F (17:1 on white) · body-muted #4A5878 (7.1:1) · blue #004899 (8.8:1) · pink #E6007E (accents, large/bold only)
+   pink-text #C2006A (6:1, small pink text) · mist #F2F5FB (light surface) · navy band #04193F with #B8C4DA secondary text */
+#cbsite{--ink:#04193F;--muted:#4A5878;--blue:#004899;--blue-d:#003A7A;--pink:#E6007E;--pink-t:#C2006A;--pink-soft:#FDEAF3;--mist:#F2F5FB;--line:#DCE3EF;--white:#fff;--nav-2:#B8C4DA;
+  --r-s:8px;--r-m:14px;--r-l:28px;--max:1180px;--gut:clamp(18px,4vw,40px);
+  font-family:Montserrat,system-ui,-apple-system,Segoe UI,sans-serif;color:var(--ink);background:var(--white);font-size:17px;line-height:1.6;-webkit-font-smoothing:antialiased;text-align:left}
+#cbsite *,#cbsite *::before,#cbsite *::after{box-sizing:border-box}
+#cbsite h1,#cbsite h2,#cbsite h3,#cbsite h4,#cbsite p,#cbsite ul,#cbsite ol,#cbsite figure,#cbsite dl{margin:0;padding:0}
+#cbsite ul{list-style:none}
+#cbsite img{max-width:100%;display:block}
+#cbsite a{color:var(--blue);text-underline-offset:3px}
+#cbsite a:hover{color:var(--blue-d)}
+#cbsite :focus-visible{outline:3px solid var(--pink);outline-offset:3px;border-radius:4px}
+#cbsite h1[tabindex="-1"]:focus{outline:none}
+#cbsite .wrap{max-width:var(--max);margin:0 auto;padding:0 var(--gut)}
+#cbsite .skip{position:absolute;left:-9999px;top:8px;background:var(--ink);color:#fff;padding:10px 16px;border-radius:var(--r-s);z-index:50}
+#cbsite .skip:focus{left:12px}
+
+/* type scale (1.25 ratio) */
+#cbsite h1{font-size:clamp(36px,5.4vw,64px);line-height:1.04;font-weight:800;letter-spacing:-.025em}
+#cbsite h2{font-size:clamp(28px,3.4vw,42px);line-height:1.12;font-weight:800;letter-spacing:-.02em}
+#cbsite h3{font-size:22px;line-height:1.25;font-weight:700;letter-spacing:-.01em}
+#cbsite h4{font-size:17px;line-height:1.35;font-weight:700}
+#cbsite .lead{font-size:clamp(18px,1.6vw,21px);color:var(--muted);max-width:40ch}
+#cbsite .muted{color:var(--muted)}
+#cbsite .measure{max-width:62ch}
+#cbsite .sec{padding:clamp(64px,9vw,120px) 0}
+#cbsite .sec.mist{background:var(--mist)}
+#cbsite .sec-head{max-width:680px;margin-bottom:clamp(32px,4vw,52px)}
+#cbsite .sec-head p{margin-top:14px;color:var(--muted);font-size:18px}
+
+/* buttons: one primary style (blue), one secondary (outline), one on-dark (white) */
+#cbsite .btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;font:700 16px/1 Montserrat,system-ui,sans-serif;padding:17px 26px;border-radius:999px;text-decoration:none;border:2px solid transparent;cursor:pointer;transition:background .15s,color .15s,border-color .15s}
+#cbsite .btn-primary{background:var(--blue);color:#fff}
+#cbsite .btn-primary:hover{background:var(--blue-d);color:#fff}
+#cbsite .btn-outline{background:transparent;color:var(--blue);border-color:var(--blue)}
+#cbsite .btn-outline:hover{background:var(--blue);color:#fff}
+#cbsite .btn-light{background:#fff;color:var(--ink)}
+#cbsite .btn-light:hover{background:var(--pink-soft);color:var(--ink)}
+#cbsite .btn-row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+
+/* header */
+#cbsite .hdr{position:sticky;top:0;z-index:40;background:rgba(255,255,255,.96);backdrop-filter:saturate(1.4) blur(8px);border-bottom:1px solid var(--line)}
+#cbsite .hdr .wrap{display:flex;align-items:center;gap:28px;height:76px}
+#cbsite .logo img{height:34px;width:auto}
+#cbsite .nav{display:flex;gap:22px;margin-left:auto}
+#cbsite .nav a{color:var(--ink);text-decoration:none;font-weight:600;font-size:15px;white-space:nowrap}
+#cbsite .hdr-cta a{white-space:nowrap}
+#cbsite .nav a:hover,#cbsite .nav a[aria-current=page]{color:var(--blue);text-decoration:underline;text-decoration-thickness:2px}
+#cbsite .hdr-cta{display:flex;gap:10px;align-items:center}
+#cbsite .hdr-cta .login{font-weight:600;font-size:15px;color:var(--ink);text-decoration:none;padding:10px 6px}
+#cbsite .hdr .btn{padding:13px 20px;font-size:15px}
+#cbsite .menu-btn{display:none;margin-left:auto;background:none;border:2px solid var(--line);border-radius:999px;padding:10px 16px;font:700 15px Montserrat,sans-serif;color:var(--ink);cursor:pointer}
+@media (max-width:1080px){
+  #cbsite .menu-btn{display:block}
+  #cbsite .nav,#cbsite .hdr-cta{display:none}
+  #cbsite .hdr.open .nav,#cbsite .hdr.open .hdr-cta{display:flex}
+  #cbsite .hdr.open .wrap{flex-wrap:wrap;height:auto;padding-top:16px;padding-bottom:20px}
+  #cbsite .hdr.open .nav{order:3;flex-direction:column;width:100%;gap:4px;margin:8px 0 0}
+  #cbsite .hdr.open .nav a{padding:12px 0;font-size:18px;border-bottom:1px solid var(--line)}
+  #cbsite .hdr.open .hdr-cta{order:4;width:100%;justify-content:space-between;margin-top:8px}
+}
+
+/* hero: the product itself — the four buttons people press in the app */
+#cbsite .hero{padding:clamp(48px,7vw,96px) 0 clamp(56px,8vw,110px);overflow:hidden}
+#cbsite .hero .wrap{display:grid;grid-template-columns:1.05fr .95fr;gap:clamp(32px,5vw,72px);align-items:center}
+#cbsite .hero h1{max-width:15ch}
+#cbsite .hero .lead{margin:24px 0 34px}
+#cbsite .hero .note{margin-top:22px;font-size:14px;color:var(--muted)}
+#cbsite .hero-art{position:relative;min-height:520px}
+#cbsite .hero-photo{position:absolute;right:-4%;bottom:0;width:78%;max-width:470px;aspect-ratio:3/4;border-radius:var(--r-l);background:var(--pink-soft);overflow:hidden}
+#cbsite .hero-photo img{width:100%;height:100%;object-fit:cover;object-position:79% 40%;mix-blend-mode:multiply}
+#cbsite .app{position:absolute;left:0;bottom:28px;width:min(300px,62%);background:#fff;border-radius:34px;padding:22px 18px 18px;border:1px solid var(--line);box-shadow:0 30px 60px -28px rgba(4,25,63,.45)}
+#cbsite .app-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+#cbsite .app-top img{height:20px;width:auto}
+#cbsite .app-top span{font-size:12px;font-weight:700;color:var(--muted)}
+#cbsite .app p{font-size:13px;color:var(--muted);margin-bottom:12px}
+#cbsite .app-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#cbsite .app-btn{border-radius:18px;padding:16px 12px 14px;color:#fff;font-weight:700;font-size:14px;display:flex;flex-direction:column;gap:10px;min-height:104px}
+#cbsite .app-btn img{width:34px;height:34px}
+#cbsite .app-btn.b{background:var(--blue)}
+#cbsite .app-btn.p{background:var(--pink-t)}
+@media (max-width:900px){#cbsite .hero .wrap{grid-template-columns:1fr}#cbsite .hero-art{min-height:440px;max-width:520px}}
+@media (max-width:480px){#cbsite .hero-art{min-height:400px}#cbsite .app{width:72%}}
+
+/* what you can do */
+#cbsite .svc{display:grid;grid-template-columns:repeat(4,1fr);gap:clamp(20px,3vw,40px)}
+#cbsite .svc li{display:grid;gap:10px;align-content:start}
+#cbsite .svc .ic{width:56px;height:56px;border-radius:16px;display:grid;place-items:center;background:var(--blue)}
+#cbsite .svc li:nth-child(even) .ic{background:var(--pink-t)}
+#cbsite .svc .ic img{width:30px;height:30px}
+#cbsite .svc p{color:var(--muted);font-size:16px}
+@media (max-width:860px){#cbsite .svc{grid-template-columns:1fr 1fr}}
+@media (max-width:480px){#cbsite .svc{grid-template-columns:1fr}}
+
+/* mode switcher — the one bold moment */
+#cbsite .modes{background:var(--ink);color:#fff}
+#cbsite .modes .sec-head p{color:var(--nav-2)}
+#cbsite .tabs{display:inline-flex;gap:6px;padding:6px;border-radius:999px;background:rgba(255,255,255,.08);margin-bottom:clamp(32px,4vw,48px);flex-wrap:wrap}
+#cbsite .tab{font:700 clamp(17px,1.6vw,20px)/1 Montserrat,sans-serif;color:#fff;background:transparent;border:0;border-radius:999px;padding:16px 26px;cursor:pointer}
+#cbsite .tab[aria-selected=true]{background:#fff;color:var(--ink)}
+#cbsite .tab:not([aria-selected=true]):hover{background:rgba(255,255,255,.12)}
+#cbsite .panel{display:grid;grid-template-columns:1fr 1fr;gap:clamp(32px,5vw,72px);align-items:start}
+#cbsite .panel[hidden]{display:none}
+#cbsite .panel h3{font-size:clamp(30px,3.6vw,46px);line-height:1.08;font-weight:800;letter-spacing:-.02em}
+#cbsite .panel .intro{color:var(--nav-2);font-size:18px;margin:18px 0 22px;max-width:46ch}
+#cbsite .panel .fund{display:inline-block;background:var(--pink-t);color:#fff;font-weight:700;font-size:15px;padding:8px 14px;border-radius:999px;margin-bottom:26px}
+#cbsite .panel dl{display:grid;gap:2px;border-radius:var(--r-m);overflow:hidden}
+#cbsite .panel dl>div{background:rgba(255,255,255,.06);padding:20px 22px;display:grid;grid-template-columns:44px 1fr;gap:4px 16px}
+#cbsite .panel dt{font-weight:700;font-size:17px;grid-column:2}
+#cbsite .panel dd{margin:0;color:var(--nav-2);font-size:15.5px;grid-column:2}
+#cbsite .panel dl img{grid-row:1/3;width:36px;height:36px}
+#cbsite .panel figure{margin-top:28px;border-radius:var(--r-m);overflow:hidden;background:#fff;max-width:420px}
+#cbsite .panel figure img{width:100%;aspect-ratio:4/3;object-fit:cover}
+@media (max-width:900px){#cbsite .panel{grid-template-columns:1fr}}
+
+/* Access to Work: a real sequence, so numbered */
+#cbsite .atw{display:grid;grid-template-columns:.9fr 1.1fr;gap:clamp(32px,5vw,80px);align-items:start}
+#cbsite .steps{counter-reset:s;display:grid;gap:0}
+#cbsite .steps li{counter-increment:s;display:grid;grid-template-columns:56px 1fr;gap:6px 18px;padding:22px 0;border-top:1px solid var(--line)}
+#cbsite .steps li:last-child{border-bottom:1px solid var(--line)}
+#cbsite .steps li::before{content:counter(s);grid-row:1/3;width:44px;height:44px;border-radius:50%;background:var(--blue);color:#fff;font-weight:800;display:grid;place-items:center;font-size:18px}
+#cbsite .steps li:nth-child(even)::before{background:var(--pink-t)}
+#cbsite .steps p{color:var(--muted);font-size:16px}
+#cbsite .help-list{display:grid;gap:12px;margin:26px 0 32px}
+#cbsite .help-list li{padding-left:34px;position:relative}
+#cbsite .help-list li::before{content:"";position:absolute;left:0;top:3px;width:22px;height:22px;border-radius:50%;background:var(--pink-soft) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23C2006A' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center/13px no-repeat}
+@media (max-width:900px){#cbsite .atw{grid-template-columns:1fr}}
+
+/* why */
+#cbsite .why{display:grid;grid-template-columns:repeat(3,1fr);gap:0;border-top:1px solid var(--line)}
+#cbsite .why li{padding:26px 28px 26px 0;border-bottom:1px solid var(--line)}
+#cbsite .why h3{font-size:19px;margin-bottom:6px}
+#cbsite .why p{color:var(--muted);font-size:16px}
+@media (max-width:860px){#cbsite .why{grid-template-columns:1fr 1fr}}
+@media (max-width:540px){#cbsite .why{grid-template-columns:1fr}}
+
+/* story */
+#cbsite .story{display:grid;grid-template-columns:1fr 1fr;gap:clamp(32px,5vw,80px);align-items:center}
+#cbsite .story p+p{margin-top:16px}
+#cbsite .story blockquote{margin:0;font-size:clamp(24px,2.6vw,32px);line-height:1.25;font-weight:700;letter-spacing:-.01em;color:var(--blue);border-left:6px solid var(--pink);padding-left:24px}
+@media (max-width:860px){#cbsite .story{grid-template-columns:1fr}}
+
+/* FAQ */
+#cbsite .faq-groups{display:grid;grid-template-columns:240px 1fr;gap:clamp(24px,4vw,64px)}
+#cbsite .faq-groups h3{font-size:18px;margin:34px 0 8px;color:var(--blue)}
+#cbsite .faq-groups h3:first-child{margin-top:0}
+#cbsite details{border-bottom:1px solid var(--line)}
+#cbsite summary{list-style:none;cursor:pointer;padding:20px 44px 20px 0;font-weight:700;font-size:18px;position:relative}
+#cbsite summary::-webkit-details-marker{display:none}
+#cbsite summary::after{content:"";position:absolute;right:6px;top:50%;width:14px;height:14px;margin-top:-10px;border-right:3px solid var(--blue);border-bottom:3px solid var(--blue);transform:rotate(45deg);transition:transform .2s}
+#cbsite details[open] summary::after{transform:rotate(225deg);margin-top:-2px}
+#cbsite details .a{padding:0 0 22px;color:var(--ink);max-width:68ch}
+#cbsite details .a p+p{margin-top:10px}
+#cbsite .faq-aside p{color:var(--muted);margin:12px 0 22px}
+@media (max-width:860px){#cbsite .faq-groups{grid-template-columns:1fr}}
+
+/* closing band */
+#cbsite .band{background:var(--blue);color:#fff;padding:clamp(56px,7vw,88px) 0}
+#cbsite .band .wrap{display:flex;flex-wrap:wrap;gap:28px;align-items:center;justify-content:space-between}
+#cbsite .band h2{max-width:18ch}
+#cbsite .band p{color:#DCE7F7;margin-top:10px;max-width:46ch}
+
+/* footer */
+#cbsite .ftr{background:var(--ink);color:var(--nav-2);padding:64px 0 40px;font-size:15px}
+#cbsite .ftr a{color:#fff;text-decoration:none}
+#cbsite .ftr a:hover{text-decoration:underline}
+#cbsite .ftr-grid{display:grid;grid-template-columns:1.4fr 1fr 1.1fr 1fr .8fr;gap:32px}
+#cbsite .ftr h2{font-size:15px;color:#fff;margin-bottom:14px;letter-spacing:0}
+#cbsite .ftr li+li{margin-top:9px}
+#cbsite .ftr .logo-w img{height:30px;width:auto;margin-bottom:16px}
+#cbsite .stores{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}
+#cbsite .stores a{border:1.5px solid rgba(255,255,255,.4);border-radius:10px;padding:9px 14px;font-weight:600;font-size:14px}
+#cbsite .stores a:hover{border-color:#fff;text-decoration:none}
+#cbsite .social{display:flex;flex-wrap:wrap;gap:16px;margin-top:18px}
+#cbsite .legal{border-top:1px solid rgba(255,255,255,.14);margin-top:44px;padding-top:24px;font-size:13.5px;line-height:1.6}
+@media (max-width:860px){#cbsite .ftr-grid{grid-template-columns:1fr 1fr}}
+@media (max-width:480px){#cbsite .ftr-grid{grid-template-columns:1fr}}
+
+/* inner pages */
+#cbsite .page-hero{padding:clamp(48px,7vw,88px) 0 clamp(32px,4vw,48px);border-bottom:1px solid var(--line)}
+#cbsite .page-hero .lead{margin-top:18px;max-width:56ch}
+#cbsite .team{display:grid;grid-template-columns:repeat(2,1fr);gap:clamp(24px,4vw,48px)}
+#cbsite .person{display:grid;grid-template-columns:150px 1fr;gap:24px;align-items:start}
+#cbsite .person img{width:150px;height:180px;object-fit:cover;border-radius:var(--r-m);background:var(--mist)}
+#cbsite .person .role{color:var(--pink-t);font-weight:700;font-size:15px;margin:2px 0 10px}
+#cbsite .person p{font-size:16px}
+#cbsite .person p+p{margin-top:8px}
+@media (max-width:860px){#cbsite .team{grid-template-columns:1fr}}
+@media (max-width:480px){#cbsite .person{grid-template-columns:1fr}#cbsite .person img{width:100%;height:280px}}
+
+/* forms (shared with the start-here flow) */
+#cbsite .form{display:grid;gap:20px;max-width:640px}
+#cbsite .row2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media (max-width:560px){#cbsite .row2{grid-template-columns:1fr}}
+#cbsite label,#cbsite legend{display:block;font-weight:700;font-size:16px;margin-bottom:8px;padding:0}
+#cbsite .hint{display:block;font-weight:500;color:var(--muted);font-size:14.5px;margin-top:-4px;margin-bottom:8px}
+#cbsite input[type=text],#cbsite input[type=email],#cbsite input[type=tel],#cbsite input[type=date],#cbsite input[type=number],#cbsite select,#cbsite textarea{width:100%;font:500 17px/1.4 Montserrat,system-ui,sans-serif;color:var(--ink);background:#fff;border:2px solid #B9C4D8;border-radius:var(--r-s);padding:14px 16px;min-height:54px}
+#cbsite textarea{min-height:120px;resize:vertical}
+#cbsite input:focus,#cbsite select:focus,#cbsite textarea:focus{border-color:var(--blue);outline:3px solid rgba(0,72,153,.2);outline-offset:0}
+#cbsite fieldset{border:0;margin:0;padding:0;min-width:0}
+#cbsite .req{color:var(--pink-t)}
+#cbsite .err{color:#B3261E;font-weight:600;font-size:15px;margin-top:6px}
+#cbsite [aria-invalid=true]{border-color:#B3261E!important}
+#cbsite .checks{display:grid;gap:10px}
+#cbsite .check{display:flex;gap:12px;align-items:flex-start;font-weight:500;font-size:16px;margin:0;cursor:pointer}
+#cbsite .check input{width:22px;height:22px;margin:1px 0 0;accent-color:var(--blue);flex:none}
+#cbsite .form-ok{background:#E8F5EC;border-radius:var(--r-m);padding:22px;color:#0B4A23;font-weight:600}
+#cbsite .hp{position:absolute!important;left:-5000px!important;width:1px;height:1px;overflow:hidden}
+
+/* audience doors */
+#cbsite .doors{display:grid;grid-template-columns:repeat(3,1fr);gap:clamp(16px,2.5vw,28px)}
+#cbsite .door{display:flex;flex-direction:column;gap:10px;padding:28px 26px 26px;border-radius:var(--r-m);border:2px solid var(--line);background:#fff;text-decoration:none;color:var(--ink)}
+#cbsite .door:hover{border-color:var(--blue);color:var(--ink)}
+#cbsite .door h3{font-size:22px}
+#cbsite .door p{color:var(--muted);font-size:16px;flex:1}
+#cbsite .door .go{font-weight:700;color:var(--blue);text-decoration:underline;text-underline-offset:3px}
+#cbsite .door.deaf{border-top:6px solid var(--blue)}#cbsite .door.org{border-top:6px solid var(--pink-t)}#cbsite .door.lsp{border-top:6px solid var(--ink)}
+@media (max-width:860px){#cbsite .doors{grid-template-columns:1fr}}
+
+/* app demo */
+#cbsite .demo{display:grid;grid-template-columns:1fr 410px;gap:clamp(32px,5vw,72px);align-items:center}
+#cbsite #cbapp{min-height:720px}
+#cbsite .role-switch{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:22px}
+#cbsite .role-switch button{font:700 16px/1 Montserrat,sans-serif;padding:14px 20px;border-radius:999px;border:2px solid var(--blue);background:#fff;color:var(--blue);cursor:pointer;min-height:48px}
+#cbsite .role-switch button[aria-pressed=true]{background:var(--blue);color:#fff}
+#cbsite #cbapp-tips{margin:0 0 26px}
+@media (max-width:900px){#cbsite .demo{grid-template-columns:1fr}#cbsite #cbapp{max-width:410px;width:100%;margin:0 auto}}
+
+/* feature list with icons-free headings, used on audience pages */
+#cbsite .feat{display:grid;grid-template-columns:repeat(2,1fr);gap:0 48px;border-top:1px solid var(--line)}
+#cbsite .feat li{padding:24px 0;border-bottom:1px solid var(--line)}
+#cbsite .feat h3{font-size:19px;margin-bottom:6px}
+#cbsite .feat p{color:var(--muted);font-size:16px}
+@media (max-width:760px){#cbsite .feat{grid-template-columns:1fr}}
+#cbsite .chips{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px}
+#cbsite .chips li{border:2px solid var(--line);border-radius:999px;padding:9px 16px;font-weight:600;font-size:15px;background:#fff}
+#cbsite .page-hero .btn-row{margin-top:28px}
+#cbsite .form-wrap{display:grid;grid-template-columns:.8fr 1.2fr;gap:clamp(32px,5vw,72px);align-items:start}
+@media (max-width:900px){#cbsite .form-wrap{grid-template-columns:1fr}}
+</style>
+<div id="cbsite">
+<script>/* Preview link map: only active on link.clickmovements.com/preview/ (no domain yet). Page IDs in site/build_site.py */(function(){var P={"/": "URFvKvHVKqoanfSvWbPj", "/home": "URFvKvHVKqoanfSvWbPj", "/team": "uL4reeaThiE1HUP1zCw1", "/contact": "3LDBdbUesFi35f50eqyO", "/organisations": "7e18LQAfSlok2AxBeUBr", "/interpreters": "AdBucRDMXRI96s5nxYiw", "/start-here": "Xj0mAfxsg9we9qZV7X2u", "/checkout-everyday": "WDTW56x2zvX1giu0cJjg", "/external-booking-form": "yLmjyzG2ycc0YbNzBGEa", "/organisation-portal": "ZwPoFQzPBDEMQypIdbqh", "/interpreter": "Uc1D7coytoPoHMfVHOMF", "/client-portal": "rBuS0uHEdkuNoycFWSIb"},L={"/privacy": "https://www.clickbsl.com/privacy", "/tech-support": "https://www.clickbsl.com/tech-support", "/inclusiondirectory": "https://www.clickbsl.com/inclusiondirectory"};window.cbUrl=function(h){if(!h||!/\/preview\//.test(location.pathname))return h;var m=String(h).match(/^(\/[^?#]*)([?#].*)?$/);if(!m)return h;var p=m[1].replace(/\/$/,"")||"/",r=m[2]||"";if(P[p])return "/preview/"+P[p]+r;if(L[p])return L[p]+r;return h};if(window.cbLinkMap)return;window.cbLinkMap=1;document.addEventListener("click",function(e){var a=e.target.closest&&e.target.closest("#cbsite a[href^=\"/\"]");if(!a)return;var h=a.getAttribute("href"),u=cbUrl(h);if(u===h)return;e.preventDefault();var here=location.pathname+location.search;if(u.split("#")[0]===here&&u.indexOf("#")>-1){var t=document.getElementById(u.split("#")[1]);if(t){t.scrollIntoView({behavior:"smooth"});return}}location.href=u},true)})();</script>
+<!-- ClickBSL Get started: ONE flow for booking an interpreter and setting up ClickBSL.
+     Merges the old /start-here sign-up flow with the "Booking Page Demo" concierge booking form (2 Dec 2026).
+     Built twice by site/build_site.py:
+       pages/start-here.html  (inside the site header/footer, GHL /start-here)
+       pages/book.html        (full-screen, GHL Booking Page Demo /external-booking-form)
+     Everything posts to the signup-intake edge function: route "book" for bookings (Supabase bookings table,
+     mirrored to GHL by ghl-sync), routes home/payg/work/talk for sign-ups. -->
+<style>
+#cbsl{color-scheme:light;--bg:#ffffff;--ink:#0d1326;--soft:#4A5878;--line:#dde3ee;--card:#f5f7fc;--sel:#eaf1fb;--blue:#004899;--deep:#04193f;--pink:#e6007e;--selb:#004899;
+  font:16px/1.55 Montserrat,system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink);background:var(--bg);display:grid;grid-template-columns:minmax(300px,36%) minmax(0,1fr);min-height:calc(100vh - 80px);text-align:left;position:relative}
+#cbsl.fs{position:fixed!important;inset:0!important;z-index:2147483000;width:100vw!important;max-width:100vw!important;height:100vh;height:100dvh;margin:0!important;overflow-y:auto;overflow-x:hidden;min-height:0}
+#cbsl *{box-sizing:border-box;min-width:0}
+#cbsl button,#cbsl input,#cbsl textarea{font:inherit;color:inherit}
+#cbsl button{cursor:pointer;border:0;background:none;min-height:44px}
+#cbsl :focus-visible{outline:3px solid var(--pink);outline-offset:2px}
+#cbsl h1,#cbsl h2{font-weight:700;letter-spacing:-.02em;line-height:1.08;margin:0;text-wrap:balance}
+#cbsl .rail{background:radial-gradient(90% 60% at 100% 0%,#e6007e40,transparent 60%),linear-gradient(170deg,#004899,#04193f 70%);color:#fff;padding:40px clamp(24px,3.4vw,52px);display:flex;flex-direction:column;gap:28px;position:sticky;top:0;height:100vh;max-height:100vh;overflow:auto}
+#cbsl .logo{height:40px;width:auto;display:block;max-width:100%;align-self:flex-start;object-fit:contain}
+#cbsl .rail h1{font-size:clamp(32px,3.2vw,44px);color:#fff}
+#cbsl .rail p{margin:12px 0 0;opacity:.88;max-width:40ch}
+#cbsl .sumh{font-weight:700;font-size:14px;opacity:.8;margin-bottom:10px}
+#cbsl .sum{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px}
+#cbsl .sum li button{width:100%;display:grid;grid-template-columns:28px minmax(0,1fr);gap:10px;align-items:start;text-align:left;padding:8px 10px;border-radius:12px;min-height:0;color:#fff}
+#cbsl .sum li button:hover{background:#ffffff14}
+#cbsl .sum svg{width:20px;height:20px;margin-top:2px;stroke:#ff9fd0}
+#cbsl .sum small{display:block;font-size:13px;opacity:.75}
+#cbsl .sum b{font-weight:600;font-size:15px}
+#cbsl .empty{font-size:14px;opacity:.7;padding:8px 10px;border:1.5px dashed #ffffff50;border-radius:12px}
+#cbsl .railfoot{margin-top:auto;font-size:14px;opacity:.85;display:flex;gap:10px;align-items:center}
+#cbsl .railfoot svg{width:22px;height:22px;flex:none;stroke:#fff}
+#cbsl .main{display:flex;flex-direction:column;min-height:100%}
+#cbsl .bar{height:6px;background:var(--line)}
+#cbsl .bar i{display:block;height:100%;background:var(--pink);border-radius:0 6px 6px 0;transition:width .4s ease;width:4%}
+#cbsl .mtop{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:16px clamp(20px,5vw,72px)}
+#cbsl .mlogo{display:none}
+#cbsl .stepn{font-size:14px;color:var(--soft);font-weight:600;white-space:nowrap}
+#cbsl .back{display:inline-flex;align-items:center;gap:6px;font-weight:600;color:var(--soft);padding:0 10px;border-radius:10px}
+#cbsl .back:hover{color:var(--ink);background:var(--card)}
+#cbsl .back svg{width:18px;height:18px}
+#cbsl .stage{flex:1;display:flex;align-items:flex-start;padding:8px clamp(20px,5vw,72px) 56px}
+#cbsl .q{width:100%;max-width:700px}
+#cbsl .q.in{animation:cb-in .42s cubic-bezier(.2,.8,.2,1)}
+@keyframes cb-in{from{opacity:0;transform:translateY(22px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){#cbsl .q.in{animation:none}#cbsl .bar i{transition:none}}
+#cbsl .q h2{font-size:clamp(28px,3.4vw,40px);color:var(--ink)}
+#cbsl .qsub{color:var(--soft);margin:12px 0 0;max-width:60ch}
+#cbsl .bsl{display:inline-flex;align-items:center;gap:8px;margin-top:16px;padding:0 14px 0 6px;border-radius:999px;background:var(--card);border:1.5px solid var(--line);font-weight:600;font-size:14px;min-height:40px}
+#cbsl .bsl span{width:28px;height:28px;border-radius:50%;background:var(--pink);display:grid;place-items:center}
+#cbsl .bsl svg{width:14px;height:14px;fill:#fff}
+#cbsl .vid{margin-top:14px;border-radius:18px;aspect-ratio:16/9;max-width:420px;background:linear-gradient(150deg,#004899,#04193f);color:#fff;display:grid;place-items:center;text-align:center;padding:16px}
+#cbsl .vid b{display:block;font-size:17px}
+#cbsl .vid small{opacity:.85;font-size:13px}
+#cbsl .vid .play{width:56px;height:56px;border-radius:50%;background:#ffffff26;border:2px solid #ffffff80;display:grid;place-items:center;margin:0 auto 10px}
+#cbsl .vid .play svg{width:20px;height:20px;fill:#fff;margin-left:3px}
+#cbsl .grp{font-weight:800;font-size:14px;text-transform:uppercase;letter-spacing:.06em;color:var(--pink-t,#C2006A);margin:30px 0 -14px}
+#cbsl .opts{display:grid;gap:12px;margin-top:28px}
+#cbsl .opts.two{grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
+#cbsl .opt{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:14px;align-items:center;text-align:left;padding:16px 18px;border-radius:16px;background:var(--card);border:2px solid transparent;transition:border-color .15s,background .15s,transform .15s;width:100%}
+#cbsl .opt:hover{border-color:var(--line);transform:translateY(-1px)}
+#cbsl .opt[aria-checked=true]{border-color:var(--selb);background:var(--sel)}
+#cbsl .opt .ic{width:44px;height:44px;border-radius:12px;background:var(--bg);display:grid;place-items:center;border:1.5px solid var(--line)}
+#cbsl .opt .ic svg{width:22px;height:22px;stroke:var(--selb)}
+#cbsl .opt[aria-checked=true] .ic{background:var(--blue);border-color:var(--blue)}
+#cbsl .opt[aria-checked=true] .ic svg{stroke:#fff}
+#cbsl .opt b{display:block;font-size:17px;font-weight:700}
+#cbsl .opt small{display:block;color:var(--soft);font-size:14px;margin-top:2px}
+#cbsl .opt .pr{font-weight:800;font-size:17px;white-space:nowrap;text-align:right}
+#cbsl .opt .pr small{font-weight:600;font-size:12px}
+#cbsl .key{font-size:12px;font-weight:700;color:var(--soft);border:1.5px solid var(--line);border-radius:7px;min-width:26px;height:26px;display:grid;place-items:center;padding:0 6px}
+#cbsl .opt[aria-checked=true] .key{background:var(--blue);color:#fff;border-color:var(--blue)}
+#cbsl .more{display:flex;flex-wrap:wrap;gap:8px 22px;margin-top:26px;padding-top:20px;border-top:1.5px solid var(--line)}
+#cbsl .more a,#cbsl .more button{font-weight:700;color:var(--blue);text-decoration:underline;text-underline-offset:3px;padding:0;min-height:40px;display:inline-flex;align-items:center}
+#cbsl .flds{display:grid;gap:16px;margin-top:24px;grid-template-columns:repeat(2,minmax(0,1fr))}
+#cbsl .fld{display:flex;flex-direction:column;gap:6px;grid-column:span 2;margin:0}
+#cbsl .fld.half{grid-column:span 1}
+#cbsl .fld>span{font-weight:600;font-size:15px}
+#cbsl .fld i{font-style:normal;font-weight:500;color:var(--soft);font-size:13px}
+#cbsl input:not([type=checkbox]):not([type=radio]):not([type=file]),#cbsl textarea{font-size:16px;border:1.5px solid #B9C4D8;background:var(--bg);border-radius:12px;padding:12px 14px;min-height:50px;width:100%;color:var(--ink)}
+#cbsl textarea{min-height:120px;resize:vertical}
+#cbsl input:focus,#cbsl textarea:focus{border-color:var(--selb);outline:none;box-shadow:0 0 0 4px #00489933}
+#cbsl .chk{display:flex;gap:12px;align-items:flex-start;font-weight:500;cursor:pointer;margin:0}
+#cbsl .chk input{width:22px;height:22px;margin:1px 0 0;accent-color:var(--blue);flex:none}
+#cbsl .file{border:2px dashed #B9C4D8;border-radius:14px;padding:14px 16px;grid-column:span 2}
+#cbsl .file input{font-size:15px;width:100%;margin-top:6px}
+#cbsl .reveal{margin-top:18px;padding:18px;border-radius:16px;border:1.5px solid var(--line)}
+#cbsl .reveal .flds{margin-top:0}
+#cbsl .note{display:flex;gap:10px;align-items:flex-start;margin-top:16px;padding:12px 14px;border-radius:12px;background:#fdeef6;font-size:14px}
+#cbsl .note svg{width:18px;height:18px;stroke:var(--pink);flex:none;margin-top:2px}
+#cbsl .err{color:#B3261E;font-weight:600;font-size:14px;margin-top:14px;min-height:1em}
+#cbsl .lbl{font-weight:700;font-size:15px;margin:26px 0 10px}
+#cbsl .days{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:6px}
+#cbsl .months{display:flex;gap:6px;overflow-x:auto;padding-bottom:10px}
+#cbsl .mon{flex:none;padding:8px 14px;border-radius:999px;background:var(--card);border:2px solid transparent;font-weight:700;font-size:14px;color:var(--soft)}
+#cbsl .mon[aria-selected=true]{background:var(--sel);border-color:var(--selb);color:var(--selb)}
+#cbsl .day{flex:none;scroll-snap-align:start;width:68px;padding:10px 0;border-radius:14px;background:var(--card);border:2px solid transparent;text-align:center;line-height:1.2}
+#cbsl .day small{display:block;font-size:13px;color:var(--soft);font-weight:600}
+#cbsl .day b{display:block;font-size:22px;font-weight:800;margin:2px 0}
+#cbsl .day[aria-checked=true]{background:var(--blue);color:#fff}
+#cbsl .day[aria-checked=true] small{color:#ffffffcc}
+#cbsl .chips{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#cbsl .chip{padding:0 16px;border-radius:999px;background:var(--card);border:2px solid transparent;font-weight:600;white-space:nowrap}
+#cbsl .chip[aria-checked=true]{background:var(--blue);color:#fff}
+#cbsl .chip:hover{border-color:var(--line)}
+#cbsl .act{display:flex;flex-wrap:wrap;align-items:center;gap:14px;margin-top:28px}
+#cbsl .go{background:var(--pink);color:#fff;font-weight:700;padding:0 26px;border-radius:14px;min-height:52px;display:inline-flex;align-items:center;gap:10px;text-decoration:none}
+#cbsl .go:hover{filter:brightness(1.08);color:#fff}
+#cbsl .go svg{width:18px;height:18px;stroke:#fff}
+#cbsl .go[disabled]{opacity:.6;cursor:wait}
+#cbsl .ghost{font-weight:700;color:var(--selb);padding:0 14px;border-radius:12px;text-decoration:none;display:inline-flex;align-items:center;min-height:44px}
+#cbsl .ghost:hover{background:var(--card)}
+#cbsl .hint{font-size:13px;color:var(--soft)}
+#cbsl .hint kbd{font:inherit;font-weight:700;border:1.5px solid var(--line);border-radius:6px;padding:0 6px}
+#cbsl .rev{margin:24px 0 0;border:1.5px solid var(--line);border-radius:18px;overflow:hidden}
+#cbsl .rev div{display:grid;grid-template-columns:minmax(110px,32%) minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px 16px;border-top:1.5px solid var(--line)}
+#cbsl .rev div:first-child{border-top:0}
+#cbsl .rev div.tot{background:var(--card)}
+#cbsl .rev dt{color:var(--soft);font-size:14px;font-weight:600}
+#cbsl .rev dd{margin:0;font-weight:600;overflow-wrap:anywhere}
+#cbsl .rev button{font-weight:700;color:var(--selb);font-size:14px;padding:0 8px;min-height:36px}
+#cbsl .tick{width:72px;height:72px;border-radius:50%;background:var(--pink);display:grid;place-items:center;margin-bottom:22px}
+#cbsl .tick svg{width:34px;height:34px;stroke:#fff}
+#cbsl .ref{display:inline-block;margin-top:16px;font-weight:800;font-size:20px;letter-spacing:.02em;background:var(--card);padding:8px 16px;border-radius:12px;white-space:nowrap}
+#cbsl .tl{list-style:none;margin:26px 0 0;padding:0;display:grid}
+#cbsl .tl li{display:grid;grid-template-columns:32px minmax(0,1fr);gap:14px;padding-bottom:18px;position:relative}
+#cbsl .tl li::before{content:"";position:absolute;left:15px;top:30px;bottom:0;width:2px;background:var(--line)}
+#cbsl .tl li:last-child::before{display:none}
+#cbsl .tl span{width:32px;height:32px;border-radius:50%;background:var(--sel);color:var(--selb);display:grid;place-items:center;font-weight:800;font-size:14px}
+#cbsl .tl b{display:block}
+#cbsl .tl small{color:var(--soft);font-size:14px}
+#cbsl .hp{position:absolute!important;left:-5000px!important;width:1px;height:1px;overflow:hidden}
+#cbsl .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media(max-width:860px){
+  #cbsl{grid-template-columns:minmax(0,1fr)}
+  #cbsl .rail{display:none}
+  #cbsl .mtop{background:linear-gradient(150deg,#004899,#04193f);color:#fff;padding:14px 16px}
+  #cbsl .mlogo{display:block;height:24px;width:auto;object-fit:contain}
+  #cbsl .stepn{color:#ffffffcc}
+  #cbsl .back{color:#fff}
+  #cbsl .back:hover{background:#ffffff1f;color:#fff}
+  #cbsl .stage{padding:28px 16px 40px}
+}
+@media(max-width:520px){
+  #cbsl .flds{grid-template-columns:minmax(0,1fr)}
+  #cbsl .fld.half{grid-column:span 2}
+  #cbsl .key{display:none}
+  #cbsl .opt{grid-template-columns:auto minmax(0,1fr) auto;padding:14px}
+  #cbsl .rev div{grid-template-columns:minmax(0,1fr) auto}
+  #cbsl .rev dt{grid-column:1/-1;margin-bottom:-8px}
+  #cbsl .hint{display:none}
+}
+</style>
+<div id="cbsl" class="fs">
+  <aside class="rail" aria-label="Your answers so far">
+    <img class="logo" src="https://cdn.jsdelivr.net/gh/steveyjones/ClickBSL@main/assets/brand/clickbsl-logo-white-800.png" alt="ClickBSL">
+    <div><h1>Get started</h1><p>Book an interpreter, or set ClickBSL up for everyday life. One question at a time.</p></div>
+    <div><div class="sumh">Your answers</div><ul class="sum" id="cb-sum"></ul></div>
+    <div class="railfoot"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 11V6a2 2 0 00-4 0v5M14 10V4a2 2 0 00-4 0v6M10 10.5V6a2 2 0 00-4 0v8a8 8 0 0016 0v-3a2 2 0 00-4 0"/></svg><span>Every question has a BSL video. Tap <b>Watch in BSL</b>.</span></div>
+  </aside>
+  <div class="main">
+    <div class="bar" aria-hidden="true"><i id="cb-bar"></i></div>
+    <div class="mtop"><img class="mlogo" src="https://cdn.jsdelivr.net/gh/steveyjones/ClickBSL@main/assets/brand/clickbsl-logo-white-800.png" alt="ClickBSL"><button type="button" class="back" id="cb-back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 6l-6 6 6 6"/></svg>Back</button><span class="stepn" id="cb-stepn"></span></div>
+    <div class="stage"><div class="q" id="cb-q" aria-live="polite"></div></div>
+    <div class="hp" aria-hidden="true"><label>Leave this empty<input id="cb-hp" tabindex="-1" autocomplete="off"></label></div>
+  </div>
+</div>
+<script>
+(function(){
+var root=document.getElementById('cbsl'); if(!root) return;
+/* ---------- settings (filled by site/build_site.py) ---------- */
+var ENDPOINT='https://wkfdcfxutaqmapbdqrpg.supabase.co/functions/v1/signup-intake';
+var APPSTORE='https://apps.apple.com/gb/app/clickbsl/id6754636891', PLAY='https://play.google.com/store/apps/details?id=com.positivesignstrainingthnc.clickbsl';
+var LINKS={org:'/organisations#enquire', lsp:'/interpreters#apply', privacy:'/privacy'};
+var PLANS=[['everyday','Everyday',225,'','For regular everyday calls, chats and letters.','/checkout-everyday'],
+           ['freedom','Freedom',279,'','More minutes for busier months.','/checkout-freedom'],
+           ['independent','Independent+',399,'','Our largest Home plan.','/checkout-independent']];
+var PACKS=[['payg15',15,30,'/checkout-payg-15'],['payg60',60,120,'/checkout-payg-60'],['payg120',120,240,'/checkout-payg-120']];
+var ACCESS=['Large text','High contrast','Simpler screens','A setup video call with the team'];
+/* ------------------------------------------------------------- */
+var url=function(h){return window.cbUrl?window.cbUrl(h):h};
+var P={bolt:'<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>',video:'<rect x="2" y="5" width="15" height="14" rx="3"/><path d="M17 10l5-3v10l-5-3"/>',pin:'<path d="M12 22s7-6.3 7-12a7 7 0 10-14 0c0 5.7 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/>',help:'<circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 015.8 1c0 2-3 3-3 3M12 17h.01"/>',clock:'<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',cal:'<rect x="3" y="4" width="18" height="18" rx="3"/><path d="M16 2v4M8 2v4M3 10h18"/>',user:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0116 0"/>',users:'<circle cx="9" cy="8" r="3.5"/><path d="M2 21a7 7 0 0114 0M16 4.5a3.5 3.5 0 010 7M18 14a6 6 0 014 7"/>',org:'<path d="M3 21h18M5 21V7l7-4 7 4v14M9 9h1M14 9h1M9 13h1M14 13h1M10 21v-4h4v4"/>',heart:'<path d="M20.8 4.6a5.5 5.5 0 00-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 00-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 000-7.8z"/>',brief:'<rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 00-2-2h-4a2 2 0 00-2 2v2"/>',cap:'<path d="M22 10L12 5 2 10l10 5 10-5z"/><path d="M6 12v5c3 2 9 2 12 0v-5"/>',scale:'<path d="M12 3v18M7 21h10M5 7h14M5 7l-3 7a3 3 0 006 0zM19 7l-3 7a3 3 0 006 0z"/>',home:'<path d="M3 11l9-8 9 8v10H3z"/><path d="M9 21v-6h6v6"/>',dots:'<circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/>',repeat:'<path d="M17 2l4 4-4 4"/><path d="M3 11V9a3 3 0 013-3h15M7 22l-4-4 4-4"/><path d="M21 13v2a3 3 0 01-3 3H3"/>',one:'<rect x="3" y="4" width="18" height="18" rx="3"/><path d="M3 10h18M11 14l1-1v5"/>',star:'<path d="M12 2l3 6.6 7 .7-5.3 4.7 1.6 7L12 17.3 5.7 21l1.6-7L2 9.3l7-.7z"/>',pound:'<path d="M17 6a4 4 0 00-7 2.5V20M6 20h12M6 13h8"/>',card:'<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/>',shield:'<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>',mail:'<rect x="2" y="4" width="20" height="16" rx="2"/><path d="M22 6l-10 7L2 6"/>',phone:'<rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/>',chat:'<path d="M21 12a8 8 0 01-11.6 7.1L3 21l1.9-6.4A8 8 0 1121 12z"/>',cc:'<rect x="2" y="5" width="20" height="14" rx="3"/><path d="M10.5 10.2A2.5 2.5 0 1010.5 13.8M17.5 10.2A2.5 2.5 0 1017.5 13.8"/>',hand:'<path d="M18 11V6a2 2 0 00-4 0v5M14 10V4a2 2 0 00-4 0v6M10 10.5V6a2 2 0 00-4 0v8a8 8 0 0016 0v-3a2 2 0 00-4 0"/>',note:'<path d="M4 4h16v12l-4 4H4z"/><path d="M16 20v-4h4"/>',info:'<circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>',arrow:'<path d="M5 12h14M13 6l6 6-6 6"/>',check:'<path d="M5 12.5l4.5 4.5L19 7.5"/>',link:'<path d="M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1"/>',doc:'<path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M14 2v6h6"/>',eye:'<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8S1 12 1 12z"/><circle cx="12" cy="12" r="3"/>'};
+var ic=function(k){return '<svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'+(P[k]||'')+'</svg>'};
+var esc=function(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})};
+var gbp=function(n){return '£'+n};
+var tbc=function(m){return !m||/^\{\{/.test(m)};
+
+/* ---------- which journey are we on ---------- */
+var SIGN=['home','payg','work','talk'];
+function mode(a){ if(a.how==='help') return a.soon==='now'?'now':a.soon==='later'?(a.place||null):null; return ['now','remote','onsite'].indexOf(a.how)>-1?a.how:null }
+function booking(a){ return ['remote','onsite'].indexOf(mode(a))>-1 }
+function rt(a){ if(SIGN.indexOf(a.how)>-1) return a.how; if(mode(a)==='now'&&a.acct==='new') return 'payg'; if(a.how==='help'&&a.soon==='talk') return 'talk'; return null }
+function signup(a){ return !!rt(a) }
+var who_=function(a){return a.support==='csw'?'CSW':'interpreter'};
+
+/* ---------- date helpers (from the booking form) ---------- */
+var pad=function(n){return String(n).padStart(2,'0')};
+var days=(function(){var out=[],d=new Date();for(var i=1;i<=366;i++){var x=new Date(d);x.setDate(d.getDate()+i);out.push({k:x.getFullYear()+'-'+pad(x.getMonth()+1)+'-'+pad(x.getDate()),mk:x.getFullYear()+'-'+pad(x.getMonth()+1),ml:x.toLocaleDateString('en-GB',{month:'short'})+(x.getFullYear()!==d.getFullYear()?' '+x.getFullYear():''),w:x.toLocaleDateString('en-GB',{weekday:'short'}),n:x.getDate(),m:x.toLocaleDateString('en-GB',{month:'short'}),full:x.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'})})}return out})();
+var months=days.reduce(function(m,d){return m.some(function(x){return x.mk===d.mk})?m:m.concat({mk:d.mk,ml:d.ml})},[]);
+var TIMES=['08:00','09:00','09:30','10:00','11:00','12:00','13:00','14:00','15:00','16:00','17:00','18:00'];
+var DUR={remote:[[30,'30 min'],[60,'1 hour'],[90,'1.5 hours'],[120,'2 hours'],[180,'3 hours']],onsite:[[120,'2 hours'],[180,'3 hours'],[240,'Half day'],[420,'Full day']]};
+function durL(a){var all=(DUR[mode(a)]||[]).concat(DUR.remote,DUR.onsite);for(var i=0;i<all.length;i++)if(all[i][0]===a.dur)return all[i][1];return ''}
+
+/* ---------- the questions ----------
+   opts rows: [value, label, description, icon, group-or-price]
+   fields rows: [key, label, placeholder, required(1 yes, 0 no, 2 = only when booking for someone else, -1 = note), width, input type] */
+var PC=/^[A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2}$/i;
+var STEPS=[
+ {id:'how',ic:'help',sum:'You chose',title:'What do you need?',sub:'Pick the one that fits. You can always add another later.',opts:[
+   ['now','Right now','A video call with the next available interpreter, usually within minutes','bolt','Get an interpreter'],
+   ['remote','Online, booked ahead','An interpreter joins your video call or meeting at a set time','video','Get an interpreter'],
+   ['onsite','In person, booked ahead','An interpreter comes to you, wherever the appointment is','pin','Get an interpreter'],
+   ['captions','Live captions','Real-time speech-to-text on your screen','cc','Get an interpreter'],
+   ['home','Home plan','Regular support in everyday life, paid monthly. Includes a device.','home','Set up regular support'],
+   ['payg','Pay as you go minutes','Buy minutes for video calls. No subscription.','card','Set up regular support'],
+   ['work','Access to Work','Support at work, paid for by your Access to Work budget','brief','Set up regular support']],
+   hidden:['help','talk']},
+ {id:'soon',ic:'clock',sum:'When',show:function(a){return a.how==='help'},title:'When is it happening?',opts:[
+   ['now','Now, or within the hour','You need someone straight away','bolt'],
+   ['later','Later today or another day','You know the date and time','cal'],
+   ['talk','I\'d rather talk to someone','Leave your details and we\'ll get back to you the next working day','chat']]},
+ {id:'place',ic:'pin',sum:'Where',show:function(a){return a.how==='help'&&a.soon==='later'},title:'Will everyone be in the same room?',sub:'Think about you, the interpreter and the hearing people you\'re meeting.',opts:[
+   ['onsite','Yes, same place','A GP surgery, an office, a classroom','pin'],
+   ['remote','No, it\'s online','Zoom, Teams, a phone call','video']],two:true},
+ {id:'support',ic:'hand',sum:'Support',show:function(a){return !!mode(a)},title:'What kind of support do you need?',sub:'Not sure? Most people choose an interpreter.',opts:[
+   ['interpreter','A BSL interpreter','A qualified, registered interpreter who translates between BSL and English','hand'],
+   ['csw','A Communication Support Worker (CSW)','Supports communication in education, training and some work settings','chat']]},
+ {id:'acct',ic:'user',sum:'ClickBSL account',show:function(a){return mode(a)==='now'&&!!a.support},title:'Have you used ClickBSL before?',sub:'Right-now calls happen in the ClickBSL app and use minutes.',opts:[
+   ['have','Yes, I have the app and minutes','Open the app and tap Connect now','bolt'],
+   ['new','No, I\'m new or I need minutes','Buy a minute pack, then connect in the app','card']]},
+ {id:'connect',type:'connect',show:function(a){return mode(a)==='now'&&a.acct==='have'}},
+ {id:'captions',type:'captions',show:function(a){return a.how==='captions'}},
+ /* booking */
+ {id:'who',ic:'user',sum:'For',show:booking,title:function(a){return 'Who is the '+who_(a)+' for?'},opts:[
+   ['me','Me','I\'m Deaf or a BSL user','user'],['other','Someone else','A person I support, care for or employ','users'],['org','My organisation','A meeting, event or group of people','org']]},
+ {id:'why',ic:'note',sum:'Appointment',show:booking,title:'What\'s the appointment?',sub:'This helps us match an interpreter with the right experience.',opts:[
+   ['Medical or health','Medical or health','GP, hospital, dentist, mental health','heart'],['Work','Work','Meetings, interviews, training, appraisals','brief'],
+   ['Education','Education','School, college, university, parents\' evening','cap'],['Legal','Legal','Solicitor, court, police, tribunal','scale'],
+   ['Social care or housing','Social care or housing','Social worker, benefits, housing office','home'],['Something else','Something else','Weddings, funerals, events, anything else','dots']],two:true,
+   note:function(a){return ['Medical or health','Legal'].indexOf(a.why)>-1?'We\'ll only send interpreters with experience in '+(a.why==='Legal'?'legal settings.':'medical and health settings.'):''}},
+ {id:'when',ic:'cal',sum:'Date & time',type:'when',show:booking,title:'When do you need them?'},
+ {id:'repeat',ic:'repeat',sum:'Repeats',show:booking,title:'Is this a one-off?',opts:[
+   ['once','Just this once','','one'],['weekly','Every week','Same day and time','repeat'],['fortnightly','Every two weeks','Same day and time','repeat'],['monthly','Every month','Same day and time','repeat']],two:true},
+ {id:'where',ic:'pin',sum:'Address',type:'fields',show:function(a){return booking(a)&&mode(a)==='onsite'},title:function(a){return 'Where should the '+who_(a)+' go?'},fields:[
+   ['addr','Address','Building name and street',1],['town','Town or city','',1,'half'],['pc','Postcode','',1,'half'],['ask','Who should they ask for when they arrive?','Name and room, e.g. Dr Patel, Room 4',0]]},
+ {id:'platform',ic:'video',sum:'Call on',show:function(a){return booking(a)&&mode(a)==='remote'},title:'Where will the call happen?',opts:[
+   ['ClickBSL video','ClickBSL video','We send everyone a link. Nothing to install','video'],['Zoom','Zoom','','link'],['Microsoft Teams','Microsoft Teams','','link'],['Google Meet','Google Meet','','link'],
+   ['Phone call','A phone call','You sign, the interpreter speaks to the hearing person','phone']],two:true,
+   reveal:{'Zoom':[['link','Meeting link','Paste it here, or send it to us later',0]],'Microsoft Teams':[['link','Meeting link','Paste it here, or send it to us later',0]],'Google Meet':[['link','Meeting link','Paste it here, or send it to us later',0]],'Phone call':[['callno','Number we\'ll be calling','',1,'','tel']]}},
+ {id:'interp',ic:'star',sum:'Preference',show:booking,title:function(a){return 'Any '+who_(a)+' preference?'},opts:[
+   ['Anyone available','Anyone available','The fastest way to get confirmed','users'],['A specific interpreter','A specific interpreter','Someone you\'ve worked with before','star'],
+   ['Female interpreter','A female interpreter','','user'],['Male interpreter','A male interpreter','','user']],two:true,
+   reveal:{'A specific interpreter':[['iname','Interpreter\'s name','We\'ll ask them first',1]]}},
+ {id:'pay',ic:'pound',sum:'Paid by',show:booking,title:'How will this be paid for?',opts:[
+   ['Access to Work','Access to Work','We invoice AtW and handle the paperwork','shield'],['Employer or organisation','My employer or organisation','We invoice them directly','org'],
+   ['NHS or public body','NHS, council or public body','The service you\'re visiting pays','heart'],['ClickBSL minutes','My ClickBSL minutes','Use your subscription or prepaid credit','bolt'],
+   ['Pay myself','I\'ll pay myself','We send the price and a card payment link','card']],
+   reveal:{'Access to Work':[['atw','Access to Work reference','e.g. AtW 1234567',0],['atwnote','No reference yet? Leave it blank and we\'ll help you apply.',null,-1]],
+     'Employer or organisation':[['org','Organisation name','',1,'half'],['po','PO number','If they use one',0,'half'],['billto','Invoice email','accounts@company.co.uk',1,'','email']],
+     'NHS or public body':[['org','Organisation name','e.g. Royal Cornwall Hospital',1,'half'],['po','PO or booking reference','',0,'half']]},
+   note:function(a){return a.pay==='Pay myself'?'We\'ll confirm the price and send you a secure card payment link before your booking is confirmed.':a.pay==='ClickBSL minutes'?'Minutes come off your ClickBSL balance. No minutes yet? Choose Pay as you go on the first screen.':''}},
+ /* sign-up */
+ {id:'plan',ic:'home',sum:'Home plan',show:function(a){return rt(a)==='home'},title:'Choose your Home plan',sub:'Monthly, with 30 days\' notice to cancel. Minutes refresh each month. Includes an Echo Show 11.',
+   opts:PLANS.map(function(p){return [p[0],p[1],p[4]+' '+(tbc(p[3])?'Minutes: to be confirmed.':p[3]+' minutes a month.'),'home',{price:gbp(p[2]),per:'a month'}]})},
+ {id:'pack',ic:'card',sum:'Minutes',show:function(a){return rt(a)==='payg'},title:'How many minutes?',sub:'Use them on your own phone, tablet or computer. No subscription.',
+   opts:PACKS.map(function(p){return [p[0],p[1]+' minutes','£2 a minute','card',{price:gbp(p[2])}]})},
+ {id:'atw',ic:'shield',sum:'Access to Work',show:function(a){return rt(a)==='work'},title:'Your Access to Work budget',sub:'This helps us know what you need from us.',opts:[
+   ['has_budget','I already have an Access to Work budget for ClickBSL','','shield'],['budget_other','I have a budget, but not for ClickBSL yet','','shield'],['no_budget','I don\'t have a budget yet and need help applying','','help']]},
+ /* shared contact details */
+ {id:'you',ic:'mail',sum:'Contact',type:'fields',show:function(a){return booking(a)||signup(a)},
+   title:function(a){return rt(a)==='talk'?'How can we reach you?':booking(a)&&a.who==='me'?'How can we reach you?':'Your details'},
+   sub:function(a){return booking(a)?'We\'ll send the confirmation and reminders here.':'We use these to set up your account and contact you.'},
+   fields:[['name','Your full name','',1],['email','Email','',1,'half','email'],['mob','Mobile','For text updates and video calls',3,'half','tel'],['deaf','Name of the Deaf person','Who the interpreter is for',2]]},
+ {id:'device',ic:'phone',sum:'Device',show:function(a){return rt(a)==='payg'},title:'Which device will you use?',opts:[['phone','Phone','','phone'],['tablet','Tablet','','phone'],['computer','Laptop or desktop','','video']],two:true},
+ {id:'install',ic:'help',sum:'Install help',show:function(a){return rt(a)==='payg'},title:'Would you like help installing the app?',opts:[['yes','Yes, please','We\'ll book a quick setup call','help'],['no','No, I\'ll do it myself','','check']],two:true},
+ {id:'delivery',ic:'home',sum:'Delivery',type:'fields',show:function(a){return rt(a)==='home'},title:'Where should we send your device?',sub:'We deliver to UK addresses only.',fields:[
+   ['addr1','Address line 1','',1],['addr2','Address line 2','',0],['town','Town or city','',1,'half'],['pc','Postcode','',1,'half']]},
+ {id:'homeaddr',ic:'home',sum:'Home address',type:'fields',show:function(a){return rt(a)==='work'},title:'Your home address',sub:'Access to Work asks for this.',fields:[
+   ['address','Address','',1],['town','Town or city','',1,'half'],['pc','Postcode','',1,'half']]},
+ {id:'contact',ic:'chat',sum:'Reach me by',show:function(a){return booking(a)||['work','talk'].indexOf(rt(a))>-1},title:'Best way to keep in touch?',opts:[
+   ['Email','Email','','mail'],['Text message','Text message','','phone'],['WhatsApp video','WhatsApp video call','Our team signs to you directly','video']]},
+ {id:'job',ic:'brief',sum:'Your job',type:'fields',show:function(a){return rt(a)==='work'},title:'About your job',sub:'Access to Work asks for this. Fill in what you know; we can help with the rest.',fields:[
+   ['job_title','Your job title','',1],['employer','Employer name','',0,'half'],['employer_email','Employer email (HR or manager)','',0,'half','email'],['employer_address','Workplace address','',0],
+   ['hours','Hours a week','',0,'half','number'],['job_start','Start date, if a new job','',0,'half','date'],['barriers','What communication barriers do you face at work?','',0,'','area'],['jwhy','How would ClickBSL help?','',0,'','area']]},
+ {id:'docs',ic:'doc',sum:'Documents',type:'files',show:function(a){return rt(a)==='work'&&a.atw&&a.atw!=='no_budget'},title:'Your Access to Work documents',
+   sub:function(a){return a.atw==='has_budget'?'Upload your award letter so we can start straight away. The others help if you have them.':'Upload what you have. If you don\'t have these yet, carry on and we\'ll help.'},
+   files:[['award_letter','Award letter',function(a){return a.atw==='has_budget'}],['budget_breakdown','Budget breakdown'],['portal_screenshot','Screenshot of your Access to Work account'],['adviser_contact','Your Access to Work adviser\'s details']]},
+ {id:'access',ic:'eye',sum:'Access needs',type:'multi',show:function(a){return signup(a)&&rt(a)!=='talk'},title:'Anything that makes things easier for you?',sub:'Optional. We\'ll set up the app to suit you.',items:ACCESS,other:'access_other'},
+ {id:'notes',ic:'note',sum:'Notes',type:'notes',show:function(a){return booking(a)||rt(a)==='talk'},
+   title:function(a){return rt(a)==='talk'?'What would you like to talk about?':'Anything else we should know?'},
+   sub:function(a){return rt(a)==='talk'?'Optional. A few words is fine.':'Parking, access, topics, documents to share with the interpreter. Optional.'}},
+ {id:'review',type:'review',show:function(a){return booking(a)||signup(a)}},
+ {id:'done',type:'done',show:function(a){return booking(a)||signup(a)}}
+];
+var HIDE=['review','done','connect','captions'];
+
+var S={a:{},cur:'how',hist:[],ret:false,err:'',bsl:false,ref:'',files:{},busy:false,mon:null};
+var vis=function(){return STEPS.filter(function(s){return !s.show||s.show(S.a)})};
+var step=function(id){return STEPS.filter(function(s){return s.id===id})[0]};
+var T=function(v){return typeof v==='function'?v(S.a):v};
+function label(st,v){var o=(st.opts||[]).concat((st.hidden||[]).map(function(h){return [h,h==='help'?'Not sure':'Talk to us']})).filter(function(o){return o[0]===v})[0];return o?o[1]:''}
+function answerOf(st){var a=S.a;
+  if(st.type==='when')return a.day?((days.filter(function(d){return d.k===a.day})[0]||{}).full||a.day)+', '+(a.time||'')+' · '+durL(a):'';
+  if(st.type==='fields')return st.fields.filter(function(f){return f[3]!==-1&&a[f[0]]&&['addr','addr1','address','town','pc','name','email','job_title'].indexOf(f[0])>-1}).map(function(f){return a[f[0]]}).join(', ');
+  if(st.type==='files'){var n=Object.keys(S.files).filter(function(k){return S.files[k]}).length;return n?n+' file'+(n>1?'s':''):''}
+  if(st.type==='multi')return [(a.access||[]).join(', '),a.access_other].filter(Boolean).join('; ');
+  if(st.type==='notes')return a.notes?(a.notes.length>60?a.notes.slice(0,60)+'…':a.notes):'';
+  if(st.opts){var v=a[st.id];if(!v)return '';var t=label(st,v);if(v==='A specific interpreter'&&a.iname)t=a.iname;if(st.id==='pay'&&v==='Access to Work'&&a.atw)t+=' · '+a.atw;return t}
+  return ''}
+
+/* ---------- rendering ---------- */
+function opt(st,o,i){var pr=o[4]&&o[4].price?'<span class="pr">'+o[4].price+(o[4].per?'<small><br>'+o[4].per+'</small>':'')+'</span>':'<span class="key">'+String.fromCharCode(65+i)+'</span>';
+  return '<button type="button" class="opt" role="radio" aria-checked="'+(S.a[st.id]===o[0])+'" data-pick="'+esc(o[0])+'"><span class="ic">'+ic(o[3]||'dots')+'</span><span><b>'+esc(o[1])+'</b>'+(o[2]?'<small>'+esc(o[2])+'</small>':'')+'</span>'+pr+'</button>'}
+function req(f){var a=S.a;if(f[3]===1)return true;if(f[3]===2)return a.who==='other';if(f[3]===3)return signup(S.a)&&rt(S.a)!=='talk';return false}
+function field(f){var a=S.a;
+  if(f[3]===-1)return '<div class="note" style="grid-column:span 2;margin-top:0">'+ic('info')+'<span>'+esc(f[1])+'</span></div>';
+  if(f[3]===2&&a.who!=='other')return '';
+  var r=req(f),id='cb-'+f[0],type=f[5]||'text',ac={email:'email',tel:'tel'}[type]||{name:'name',pc:'postal-code',addr1:'address-line1',addr2:'address-line2',address:'street-address',town:'address-level2'}[f[0]]||'';
+  var ctl=type==='area'?'<textarea id="'+id+'" data-f="'+f[0]+'">'+esc(a[f[0]]||'')+'</textarea>'
+    :'<input id="'+id+'" data-f="'+f[0]+'" type="'+type+'" value="'+esc(a[f[0]]||'')+'" placeholder="'+esc(f[2]||'')+'"'+(ac?' autocomplete="'+ac+'"':'')+(type==='number'?' inputmode="numeric" min="0"':'')+'>';
+  return '<label class="fld '+(f[4]||'')+'" for="'+id+'"><span>'+esc(f[1])+(r?'':' <i>optional</i>')+'</span>'+ctl+'</label>'}
+function bslBtn(t){return '<button type="button" class="bsl" data-bsl aria-expanded="'+S.bsl+'"><span><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span>Watch in BSL</button>'+(S.bsl?'<div class="vid" role="region" aria-label="BSL video"><div><div class="play"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></div><b>'+esc(t)+'</b><small>The BSL clip for this question plays here</small></div></div>':'')}
+function actions(txt){return '<div class="err" role="alert">'+esc(S.err)+'</div><div class="act"><button type="button" class="go" data-next>'+(txt||'Continue')+ic('arrow')+'</button><span class="hint">or press <kbd>Enter ↵</kbd></span></div>'}
+function appButtons(){return '<a class="go" href="'+APPSTORE+'" target="_blank" rel="noopener">App Store'+ic('arrow')+'</a><a class="go" style="background:var(--blue)" href="'+PLAY+'" target="_blank" rel="noopener">Google Play'+ic('arrow')+'</a>'}
+
+function body(st){var a=S.a,t=T(st.title),sub=T(st.sub);
+  var head='<h2 id="cb-title" tabindex="-1">'+esc(t)+'</h2>'+(sub?'<p class="qsub">'+esc(sub)+'</p>':'')+bslBtn(t);
+  if(st.type==='captions')return '<h2 id="cb-title" tabindex="-1">Live captions are in the ClickBSL app</h2><p class="qsub">Turn speech into text on your phone, tablet or laptop, in real time. Open the app and tap <b>Live captions</b>. There\'s nothing to book.</p>'+bslBtn('Live captions')+
+    '<div class="act">'+appButtons()+'<button type="button" class="ghost" data-switch="remote">Book an interpreter instead</button></div><div class="note">'+ic('info')+'<span>Captions are machine-generated. For medical, legal or other important appointments, a qualified interpreter is safer.</span></div>';
+  if(st.type==='connect')return '<h2 id="cb-title" tabindex="-1">You don\'t need to book for that</h2><p class="qsub">Open the ClickBSL app and tap <b>Connect now</b>. You\'ll be on a video call with an available '+who_(a)+' in a few minutes.</p>'+bslBtn('Connect now')+
+    '<div class="act">'+appButtons()+'<button type="button" class="ghost" data-switch="remote">Book ahead instead</button></div><div class="note">'+ic('info')+'<span>Need someone in person today? Choose <b>Book ahead instead</b>, then <b>In person</b>, and we\'ll treat it as urgent.</span></div>';
+  if(st.id==='how'){var g='',h='';st.opts.forEach(function(o,i){if(o[4]!==g){g=o[4];h+=(i?'</div>':'')+'<h3 class="grp">'+esc(g)+'</h3><div class="opts" role="radiogroup" aria-label="'+esc(g)+'">'}h+=opt(st,o,i)});h+='</div>';
+    return head+h+'<div class="more"><a href="'+url(LINKS.org)+'">My organisation needs BSL support</a><a href="'+url(LINKS.lsp)+'">I\'m an interpreter or CSW</a><button type="button" data-pick="help">Not sure? Two quick questions</button></div>'+actions()}
+  if(st.opts){var rv=st.reveal&&st.reveal[a[st.id]],n=st.note&&st.note(a);
+    var list=st.opts.filter(function(o){return !(st.id==='pay'&&o[0]==='ClickBSL minutes'&&mode(a)!=='remote')});
+    return head+'<div class="opts '+(st.two?'two':'')+'" role="radiogroup" aria-labelledby="cb-title">'+list.map(function(o,i){return opt(st,o,i)}).join('')+'</div>'+
+      (rv?'<div class="reveal"><div class="flds">'+rv.map(field).join('')+'</div></div>':'')+(n?'<div class="note">'+ic('info')+'<span>'+esc(n)+'</span></div>':'')+
+      (st.id==='plan'&&PLANS.some(function(p){return tbc(p[3])})?'<div class="note">'+ic('info')+'<span>Minutes for each plan are being confirmed. We\'ll tell you before you pay.</span></div>':'')+actions()}
+  if(st.type==='fields')return head+'<div class="flds">'+st.fields.map(field).join('')+'</div>'+actions();
+  if(st.type==='files')return head+'<div class="flds">'+st.files.map(function(f){var r=f[2]&&f[2](a),c=S.files[f[0]];return '<div class="file"><label for="cb-'+f[0]+'"><b>'+esc(f[1])+'</b>'+(r?'':' <i class="hint">optional</i>')+'</label><input id="cb-'+f[0]+'" type="file" data-file="'+f[0]+'" accept=".pdf,.doc,.docx,.xls,.xlsx,.csv,.jpg,.jpeg,.png,.heic">'+(c?'<span class="hint">Chosen: '+esc(c.name)+'</span>':'')+'</div>'}).join('')+'</div><p class="hint" style="margin-top:12px">PDF, Word, Excel or photos, up to 10MB each.</p>'+actions();
+  if(st.type==='multi'){var cur=a.access||[];return head+'<div class="flds"><div class="fld" role="group" aria-labelledby="cb-title" style="gap:12px">'+st.items.map(function(x){return '<label class="chk"><input type="checkbox" data-multi="'+esc(x)+'"'+(cur.indexOf(x)>-1?' checked':'')+'> '+esc(x)+'</label>'}).join('')+'</div>'+field([st.other,'Anything else we should know?','',0])+'</div>'+actions(cur.length||a.access_other?'Continue':'Skip')}
+  if(st.type==='notes')return head+'<div class="flds"><label class="fld" for="cb-notes"><span>'+(rt(a)==='talk'?'Message':'Notes')+' <i>optional</i></span><textarea id="cb-notes" data-f="notes">'+esc(a.notes||'')+'</textarea></label></div>'+actions(a.notes?'Continue':'Skip');
+  if(st.type==='when'){var durs=DUR[mode(a)]||DUR.remote,long=a.dur&&a.dur>120,cm=S.mon||(a.day?a.day.slice(0,7):months[0].mk);
+    return head+'<div class="lbl" id="cb-dl">Date</div><div class="months" role="tablist" aria-label="Month">'+months.map(function(m){return '<button type="button" class="mon" role="tab" aria-selected="'+(cm===m.mk)+'" data-mon="'+m.mk+'">'+esc(m.ml)+'</button>'}).join('')+'</div>'+
+      '<div class="days" role="radiogroup" aria-labelledby="cb-dl">'+days.filter(function(d){return d.mk===cm}).map(function(d){return '<button type="button" class="day" role="radio" aria-checked="'+(a.day===d.k)+'" data-day="'+d.k+'" aria-label="'+esc(d.full)+'"><small>'+d.w+'</small><b>'+d.n+'</b><small>'+d.m+'</small></button>'}).join('')+'</div>'+
+      '<div class="lbl" id="cb-tl">Start time</div><div class="chips" role="radiogroup" aria-labelledby="cb-tl">'+TIMES.map(function(t){return '<button type="button" class="chip" role="radio" aria-checked="'+(a.time===t)+'" data-time="'+t+'">'+t+'</button>'}).join('')+
+      '<label style="display:flex;align-items:center;gap:8px;margin:0"><span class="hint">Other</span><input id="cb-time" data-f="time" type="time" value="'+esc(TIMES.indexOf(a.time)>-1?'':a.time||'')+'" style="width:auto;min-height:44px;padding:6px 10px" aria-label="Other start time"></label></div>'+
+      '<div class="lbl" id="cb-ul">How long?</div><div class="chips" role="radiogroup" aria-labelledby="cb-ul">'+durs.map(function(d){return '<button type="button" class="chip" role="radio" aria-checked="'+(a.dur===d[0])+'" data-dur="'+d[0]+'">'+d[1]+'</button>'}).join('')+'</div>'+
+      (mode(a)==='onsite'?'<div class="note">'+ic('info')+'<span>In-person bookings have a 2-hour minimum, including travel to you.'+(long?' Sessions over 2 hours may need two interpreters working together. We\'ll arrange this for you.':'')+'</span></div>':long?'<div class="note">'+ic('info')+'<span>Calls over 2 hours may need two interpreters working together. We\'ll arrange this for you.</span></div>':'')+actions()}
+  if(st.type==='review'){var r=rt(a),rows=vis().filter(function(s){return HIDE.indexOf(s.id)<0&&answerOf(s)});
+    var pl=PLANS.filter(function(p){return p[0]===a.plan})[0],pk=PACKS.filter(function(p){return p[0]===a.pack})[0];
+    var pay=(r==='home'&&pl)||(r==='payg'&&pk);
+    return '<h2 id="cb-title" tabindex="-1">'+(booking(a)?'Check your booking':'Check and confirm')+'</h2><p class="qsub">'+(pay?'Next you\'ll pay securely by card.':booking(a)?'Nothing to pay now. We\'ll confirm the details with you.':'Nothing to pay. We\'ll be in touch the next working day.')+' Tap <b>Change</b> on anything you want to fix.</p>'+
+      '<dl class="rev">'+rows.map(function(s){return '<div><dt>'+esc(s.sum)+'</dt><dd>'+esc(answerOf(s))+'</dd><button type="button" data-jump="'+s.id+'" aria-label="Change '+esc(s.sum)+'">Change</button></div>'}).join('')+
+      (pl&&r==='home'?'<div class="tot"><dt>To pay today</dt><dd>'+gbp(pl[2])+', then '+gbp(pl[2])+' a month</dd><span></span></div>':'')+(pk&&r==='payg'?'<div class="tot"><dt>To pay today</dt><dd>'+gbp(pk[2])+'</dd><span></span></div>':'')+'</dl>'+
+      '<div class="flds" style="margin-top:22px"><label class="chk fld"><input type="checkbox" data-c="consent"'+(a.consent?' checked':'')+'><span>I agree that ClickBSL can store these details and contact me about '+(booking(a)?'this booking':'my account')+'. I have read the <a href="'+url(LINKS.privacy)+'">privacy policy</a>.</span></label>'+
+      (signup(a)?'<label class="chk fld"><input type="checkbox" data-c="marketing"'+(a.marketing?' checked':'')+'><span>Send me occasional news about ClickBSL. <i class="hint">Optional</i></span></label>':'')+'</div>'+
+      '<div class="err" role="alert">'+esc(S.err)+'</div><div class="act"><button type="button" class="go" data-submit'+(S.busy?' disabled':'')+'>'+(S.busy?'Sending…':pay?'Continue to payment':booking(a)?'Send booking request':'Send')+ic('arrow')+'</button></div>'}
+  if(st.type==='done'){var first=String(a.name||'').trim().split(/\s+/)[0];
+    if(booking(a))return '<div class="tick">'+ic('check')+'</div><h2 id="cb-title" tabindex="-1">Thanks'+(first?', '+esc(first):'')+'. Request sent.</h2><p class="qsub">Your booking reference is</p><span class="ref">'+esc(S.ref)+'</span>'+
+      '<ol class="tl"><li><span>1</span><div><b>We match your '+who_(a)+'</b><small>Our team checks availability and experience for your '+esc(String(a.why||'').toLowerCase())+' appointment.</small></div></li>'+
+      '<li><span>2</span><div><b>You get a confirmation</b><small>By '+esc(String(a.contact||'email').toLowerCase())+', with the '+who_(a)+'\'s name'+(mode(a)==='remote'?' and the call link':'')+(a.pay==='Pay myself'?', the price and a card payment link':'')+'.</small></div></li>'+
+      '<li><span>3</span><div><b>A reminder the day before</b><small>Need to change something? Reply to any message from us.</small></div></li></ol>'+
+      '<div class="act"><button type="button" class="ghost" data-restart>Make another booking</button></div>';
+    var r2=rt(a);
+    return '<div class="tick">'+ic('check')+'</div><h2 id="cb-title" tabindex="-1">Thank you'+(first?', '+esc(first):'')+'</h2><p class="qsub">Your reference is</p><span class="ref">'+esc(S.ref)+'</span>'+
+      '<ol class="tl">'+(r2==='work'?'<li><span>1</span><div><b>We check your Access to Work details</b><small>'+(a.atw==='no_budget'?'and help you apply.':'and your documents.')+'</small></div></li><li><span>2</span><div><b>We contact you the next working day</b><small>By '+esc(String(a.contact||'email').toLowerCase())+'.</small></div></li><li><span>3</span><div><b>We set up the app with you</b><small>And arrange anything else you need.</small></div></li>'
+        :'<li><span>1</span><div><b>We contact you the next working day</b><small>'+(r2==='talk'?'By '+esc(String(a.contact||'email').toLowerCase())+'.':'To finish setting you up.')+'</small></div></li><li><span>2</span><div><b>Get the ClickBSL app</b><small>Sign in with the email you gave us.</small></div></li>')+'</ol>'+
+      '<div class="act">'+appButtons()+'</div>'}
+  return ''}
+
+function render(focus){var st=step(S.cur),v=vis(),flow=v.filter(function(s){return HIDE.indexOf(s.id)<0});
+  var q=document.getElementById('cb-q');q.innerHTML=body(st);q.classList.remove('in');void q.offsetWidth;if(focus!==false)q.classList.add('in');
+  var i=flow.map(function(s){return s.id}).indexOf(S.cur),total=flow.length;
+  var pct=st.id==='done'||st.id==='connect'||st.id==='captions'?100:st.id==='review'?96:Math.round(Math.max(i,0)/Math.max(total,1)*92)+4;
+  document.getElementById('cb-bar').style.width=pct+'%';
+  document.getElementById('cb-stepn').textContent=st.id==='review'?'Last step':st.id==='done'?'Done':(HIDE.indexOf(st.id)>-1||i<1)?'':'Question '+(i+1)+' of '+total;
+  document.getElementById('cb-back').style.visibility=S.hist.length&&st.id!=='done'?'visible':'hidden';
+  var sum=flow.filter(function(s){return answerOf(s)});
+  document.getElementById('cb-sum').innerHTML=sum.length?sum.map(function(s){return '<li><button type="button" data-jump="'+s.id+'">'+ic(s.ic)+'<span><small>'+esc(s.sum)+'</small><b>'+esc(answerOf(s))+'</b></span></button></li>'}).join(''):'<li class="empty">Your answers will appear here as you go.</li>';
+  if(focus!==false){var t=document.getElementById('cb-title');t&&t.focus({preventScroll:true})}}
+
+function go(id,push){if(push!==false&&S.cur!==id)S.hist.push(S.cur);S.cur=id;S.err='';S.bsl=false;render();
+  var top=root.getBoundingClientRect().top;if(!root.classList.contains('fs')&&top<0)window.scrollTo({top:scrollY+top-10,behavior:'smooth'});if(root.classList.contains('fs'))root.scrollTop=0}
+
+function validate(st){var a=S.a;
+  if(st.opts&&!a[st.id])return 'Please choose an option.';
+  var rv=st.reveal&&st.reveal[a[st.id]],fl=(st.fields||rv||[]);
+  for(var i=0;i<fl.length;i++){var f=fl[i];if(f[3]===-1)continue;var v=String(a[f[0]]||'').trim();if(req(f)&&!v)return 'Please add: '+f[1].toLowerCase()+'.';
+    if(v&&f[5]==='email'&&!/^\S+@\S+\.\S+$/.test(v))return 'Please check the '+f[1].toLowerCase()+'.';
+    if(v&&f[5]==='tel'&&v.replace(/\D/g,'').length<10)return 'Please check the '+f[1].toLowerCase()+'.';
+    if(v&&(f[0]==='pc')&&!PC.test(v))return 'Please check the postcode.'}
+  if(st.type==='when'){if(!a.day)return 'Please pick a date.';if(!a.time)return 'Please pick a start time.';if(!a.dur)return 'Please choose how long.'}
+  if(st.type==='files')for(var j=0;j<st.files.length;j++){var ff=st.files[j],c=S.files[ff[0]];if(ff[2]&&ff[2](a)&&!c)return 'Please add your '+ff[1].toLowerCase()+'.';if(c&&c.size>10*1024*1024)return ff[1]+' is larger than 10MB.'}
+  return ''}
+
+function next(){var st=step(S.cur),e=validate(st);if(e){S.err=e;render(false);return}
+  if(S.ret&&S.cur!=='review'&&vis().some(function(s){return s.id==='review'})){
+    var gap=vis().filter(function(s){return HIDE.indexOf(s.id)<0&&['notes','access'].indexOf(s.id)<0&&s.id!==S.cur&&validate(s)})[0];
+    if(gap)return go(gap.id);S.ret=false;return go('review')}
+  var v=vis(),i=v.map(function(s){return s.id}).indexOf(S.cur),n=v[i+1];if(n)go(n.id)}
+
+function splitName(n){var p=String(n||'').trim().split(/\s+/);return [p[0]||'',p.slice(1).join(' ')]}
+function submit(){var a=S.a;if(S.busy)return;
+  if(!a.consent){S.err='Please tick the box to agree, so we can contact you.';render(false);return}
+  var hp=document.getElementById('cb-hp');if(hp&&hp.value)return;
+  S.busy=true;S.err='';render(false);
+  var fd=new FormData(),add=function(k,v){if(v!=null&&v!=='')fd.append(k,v)},nm=splitName(a.name);
+  var CP={'Email':'email','Text message':'sms','WhatsApp video':'whatsapp_video'};
+  add('first_name',nm[0]);add('last_name',nm[1]||'-');add('email',a.email);add('phone',a.mob);add('consent','yes');if(a.marketing)add('marketing','yes');
+  add('contact_pref',CP[a.contact]||'email');add('page',location.href.split('?')[0]);
+  var qp=new URLSearchParams(location.search);['utm_source','utm_medium','utm_campaign'].forEach(function(k){add(k,qp.get(k))});
+  if(booking(a)){
+    var K={why:{'Medical or health':'medical','Work':'work','Education':'education','Legal':'legal','Social care or housing':'social_care','Something else':'other'},
+      platform:{'ClickBSL video':'clickbsl_video','Zoom':'zoom','Microsoft Teams':'teams','Google Meet':'google_meet','Phone call':'phone'},
+      interp:{'Anyone available':'any','A specific interpreter':'specific','Female interpreter':'female','Male interpreter':'male'},
+      pay:{'Access to Work':'atw','Employer or organisation':'employer','NHS or public body':'public_body','ClickBSL minutes':'minutes','Pay myself':'self_pay'}};
+    add('route','book');add('service',mode(a));add('support_type',a.support||'interpreter');add('who',a.who);add('appointment_type',K.why[a.why]);
+    add('start_date',a.day);add('start_time',a.time);add('duration_minutes',a.dur);add('repeats',a.repeat||'once');
+    add('address',a.addr);add('town',a.town);add('postcode',a.pc);add('ask_for',a.ask);
+    add('platform',K.platform[a.platform]);add('meeting_link',a.link);add('call_number',a.callno);
+    add('interpreter_preference',K.interp[a.interp]);add('preferred_interpreter',a.iname);
+    add('funding_type',K.pay[a.pay]);add('atw_reference',a.atw);add('organisation',a.org);add('po_number',a.po);add('invoice_email',a.billto);
+    add('deaf_person_name',a.who==='me'?a.name:a.deaf);add('message',a.notes);
+  } else {
+    var r=rt(a);add('route',r);add('plan',a.plan);add('pack',a.pack);add('atw_status',a.atw);
+    add('addr1',a.addr1);add('addr2',a.addr2);add('address',a.address);add('town',a.town);add('postcode',a.pc);
+    add('device',a.device);add('install_help',a.install);
+    add('job_title',a.job_title);add('employer',a.employer);add('employer_email',a.employer_email);add('employer_address',a.employer_address);add('hours',a.hours);add('start_date',a.job_start);add('barriers',a.barriers);add('why',a.jwhy);
+    add('access',(a.access||[]).join('|'));add('access_other',a.access_other);add('message',a.notes);
+    if(r==='now'||mode(a)==='now')add('access_other',[a.access_other,'Wants to connect right now ('+(a.support||'interpreter')+')'].filter(Boolean).join('; '));
+    Object.keys(S.files).forEach(function(k){if(S.files[k])fd.append(k,S.files[k],S.files[k].name)});
+  }
+  fetch(ENDPOINT,{method:'POST',body:fd}).then(function(res){return res.json().then(function(j){return {ok:res.ok,j:j}})}).then(function(x){
+    if(!x.ok||!x.j.ok)throw new Error((x.j.errors||['Something went wrong']).join('; '));
+    S.ref=x.j.reference;S.busy=false;
+    try{if(window.dataLayer)dataLayer.push({event:'get_started_submit',route:booking(a)?'book':rt(a)})}catch(e){}
+    var r=rt(a),it=r==='home'?PLANS.filter(function(p){return p[0]===a.plan})[0]:r==='payg'?PACKS.filter(function(p){return p[0]===a.pack})[0]:null,co=it?(r==='home'?it[5]:it[3]):'';
+    if(co&&!/^\{\{/.test(co)){var u=new URL(url(co),location.href),nm2=splitName(a.name);
+      [['first_name',nm2[0]],['last_name',nm2[1]],['email',a.email],['phone',a.mob],['address',[a.addr1,a.addr2].filter(Boolean).join(', ')],['city',a.town],['postal_code',a.pc],['country','GB'],['ref',S.ref]].forEach(function(p){if(p[1])u.searchParams.set(p[0],p[1])});
+      (window.top||window).location.href=u.toString();return}
+    go('done')
+  }).catch(function(e){S.busy=false;S.err='That didn\'t send ('+e.message+'). Please try again, or contact us.';render(false)})}
+
+function reset(){S={a:{},cur:'how',hist:[],ret:false,err:'',bsl:false,ref:'',files:{},busy:false,mon:null};render()}
+
+root.addEventListener('click',function(e){var b=e.target.closest('button');if(!b||!root.contains(b))return;var st=step(S.cur);
+  if(b.id==='cb-back'){if(S.hist.length){S.cur=S.hist.pop();S.err='';S.bsl=false;S.ret=false;render()}return}
+  if(b.dataset.pick!==undefined){var prev=S.a[st.id];S.a[st.id]=b.dataset.pick;S.err='';
+    if(st.id==='how'&&prev!==b.dataset.pick){['soon','place','acct','plan','pack','atw','dur'].forEach(function(k){delete S.a[k]});if(S.a.pay==='ClickBSL minutes')delete S.a.pay}
+    if(st.id==='place'||st.id==='soon')delete S.a.dur;
+    render(false);
+    var hasReveal=st.reveal&&st.reveal[b.dataset.pick],hasNote=st.note&&st.note(S.a);
+    if(!hasReveal&&!hasNote)setTimeout(function(){if(S.cur===st.id&&S.a[st.id]===b.dataset.pick)next()},260);
+    else{var f=root.querySelector('.reveal input');f&&f.focus()}
+    return}
+  if(b.dataset.mon){S.mon=b.dataset.mon;render(false);return}
+  if(b.dataset.day){S.a.day=b.dataset.day;S.err='';render(false);return}
+  if(b.dataset.time){S.a.time=b.dataset.time;S.err='';render(false);return}
+  if(b.dataset.dur){S.a.dur=+b.dataset.dur;S.err='';render(false);return}
+  if(b.hasAttribute('data-bsl')){S.bsl=!S.bsl;render(false);return}
+  if(b.hasAttribute('data-next'))return next();
+  if(b.hasAttribute('data-submit'))return submit();
+  if(b.dataset.jump){S.ret=S.cur==='review'||S.hist.indexOf('review')>-1;go(b.dataset.jump);return}
+  if(b.dataset.switch){S.a.how=b.dataset.switch;['soon','place','acct'].forEach(function(k){delete S.a[k]});S.hist=['how'];go(S.a.support?'who':'support',false);return}
+  if(b.hasAttribute('data-restart'))reset()});
+root.addEventListener('input',function(e){var t=e.target,f=t.dataset&&t.dataset.f;
+  if(t.dataset&&t.dataset.c){S.a[t.dataset.c]=t.checked;if(t.checked&&S.err)S.err='';return}
+  if(t.dataset&&t.dataset.multi!==undefined){var l=S.a.access||[],v=t.dataset.multi;S.a.access=t.checked?l.concat(v):l.filter(function(x){return x!==v});return}
+  if(!f)return;S.a[f]=t.value;
+  if(f==='time')root.querySelectorAll('[data-time]').forEach(function(c){c.setAttribute('aria-checked','false')});
+  if(f==='notes'){var g=root.querySelector('[data-next]');if(g)g.firstChild.textContent=t.value?'Continue':'Skip'}});
+root.addEventListener('change',function(e){var t=e.target;
+  if(t.dataset&&t.dataset.file){S.files[t.dataset.file]=t.files&&t.files[0]||null;render(false)}
+  if(t.dataset&&t.dataset.c){S.a[t.dataset.c]=t.checked}
+  if(t.dataset&&t.dataset.multi!==undefined){var l=S.a.access||[],v=t.dataset.multi;S.a.access=t.checked?(l.indexOf(v)<0?l.concat(v):l):l.filter(function(x){return x!==v})}});
+document.addEventListener('keydown',function(e){
+  if(!root.isConnected||e.metaKey||e.ctrlKey||e.altKey)return;if(!root.contains(document.activeElement)&&document.activeElement!==document.body)return;
+  var tag=e.target.tagName,st=step(S.cur);
+  if(e.key==='Enter'&&tag!=='TEXTAREA'&&tag!=='BUTTON'&&tag!=='A'&&!(tag==='INPUT'&&/checkbox|file/.test(e.target.type))){
+    if(st.type==='review'){e.preventDefault();return submit()}
+    if(['connect','captions','done'].indexOf(st.type)<0){e.preventDefault();return next()}}
+  if(tag==='INPUT'||tag==='TEXTAREA'||!st.opts)return;
+  var k=e.key.toUpperCase().charCodeAt(0)-65,btns=root.querySelectorAll('.opts [data-pick]');
+  if(e.key.length===1&&k>=0&&k<btns.length){e.preventDefault();btns[k].click()}});
+
+/* deep links: ?route=home|payg|work|talk (old start-here links) or ?how=now|remote|onsite|captions */
+var qp=new URLSearchParams(location.search),pre=qp.get('how')||qp.get('route');
+if(pre==='org'||pre==='lsp'){location.href=url(LINKS[pre]);return}
+if(pre&&(step('how').opts.some(function(o){return o[0]===pre})||pre==='talk'||pre==='help')){
+  if(pre==='talk'){S.a.how='help';S.a.soon='talk'}else S.a.how=pre;
+  S.hist=['how'];var v=vis();S.cur=v[v.map(function(s){return s.id}).indexOf('how')+1+(pre==='talk'?1:0)].id}
+render(false);
+})();
+</script>
+
+</div>

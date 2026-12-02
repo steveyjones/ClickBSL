@@ -30,7 +30,7 @@ V = {
   'SIGNUP_ENDPOINT': 'https://wkfdcfxutaqmapbdqrpg.supabase.co/functions/v1/signup-intake',
   # The new booking form and portals live in the sub-account's "Booking Page Demo" website.
   # These paths work once that website is attached to the same domain as this site.
-  'BOOKING_FORM': '/external-booking-form',
+  'BOOKING_FORM': '/start-here',  # merged Get started flow (2 Dec); /external-booking-form shows the same flow full screen
   'ORG_PORTAL': '/organisation-portal',
   'LSP_PORTAL': '/interpreter',
   'CLIENT_PORTAL': '/client-portal',
@@ -144,11 +144,18 @@ for page in ['home', 'team', 'contact', 'organisations', 'interpreters']:
 print('built pages/lsp-apply.html')
 
 # sign-up flow: header + flow + footer, served live from GitHub
-start = fill(part('HEADER') + '\n' + (SRC / 'start.html').read_text() + '\n' + part('FOOTER'), 'start')
+flow = (SRC / 'start.html').read_text()
+start = fill(part('HEADER') + '\n' + flow.replace('{{FLOW_CLASS}}', '') + '\n' + part('FOOTER'), 'start')
 (ROOT / 'pages/start-here.html').write_text(bundle('start', start))
+# same flow, full screen, for the Booking Page Demo website (/external-booking-form). Carries the preview link map only.
+linkmap = re.search(r'<script>/\* Preview link map.*?</script>', part('HEADER'), re.S).group(0)
+book = fill(linkmap + '\n' + flow.replace('{{FLOW_CLASS}}', 'fs'), 'book')
+(ROOT / 'pages/book.html').write_text(bundle('book', book))
 LOADER = (ROOT / 'build.py').read_text().split("LOADER = '''", 1)[1].split("'''", 1)[0]
 loader = (LOADER
           .format(title='Start here (sign-up flow)', repo=REPO, slug='start-here')
           .replace('id="cbsl-mount"', 'id="cbsite-mount"').replace("getElementById('cbsl-mount')", "getElementById('cbsite-mount')"))
 (ROOT / 'ghl-snippets/start-here.html').write_text(loader)
+(ROOT / 'ghl-snippets/book.html').write_text(LOADER.format(title='Get started / booking (full screen)', repo=REPO, slug='book')
+          .replace('id="cbsl-mount"', 'id="cbsite-mount"').replace("getElementById('cbsl-mount')", "getElementById('cbsite-mount')"))
 print('built pages/start-here.html and ghl-snippets/start-here.html')

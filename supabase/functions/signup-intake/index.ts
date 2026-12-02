@@ -14,7 +14,14 @@ const PACKS: Record<string, { mins: number; price: number }> = { payg15: { mins:
 const ATW: Record<string, string> = {
   has_budget: "Has an AtW budget for ClickBSL", budget_other: "Has an AtW budget, not yet for ClickBSL", no_budget: "No AtW budget, needs help applying",
 };
-const ROUTES = ["home", "payg", "work", "talk", "org", "lsp"];
+const ROUTES = ["home", "payg", "work", "talk", "org", "lsp", "book"];
+// bookings from the Get started flow (same rules as the booking-intake function)
+const B = {
+  service: ["onsite", "remote"], appointment: ["medical", "work", "education", "legal", "social_care", "other"], repeats: ["once", "weekly", "fortnightly", "monthly"],
+  platform: ["clickbsl_video", "zoom", "teams", "google_meet", "phone"], pref: ["any", "specific", "female", "male"],
+  funding: ["atw", "employer", "public_body", "minutes", "subscription", "self_pay"], support: ["interpreter", "csw"],
+};
+const pick = (v: string, list: string[], fb: string | null = null) => (list.includes(v) ? v : fb);
 // GHL contact custom field ids (ClickBSL sub-account)
 const CF = { nrcpd: "Jqn5D29bKfUNQD0GKafi", basePostcode: "qVZLXfZfzTGKz2Prwib1", travelRadius: "8reFIsueuud0YxaL9OGR" };
 // Interpreter / CSW application fields (folders: LSP Application, Registration, Compliance, Documents, References & Declaration)
@@ -76,6 +83,13 @@ Deno.serve(async (req) => {
   if (route === "payg" && !pack) errors.push("Choose a minute pack");
   if (route === "work" && !ATW[d("atw_status")]) errors.push("Choose your Access to Work status");
   if (route === "org" && !d("organisation")) errors.push("Organisation is missing");
+  if (route === "book") {
+    if (!B.service.includes(d("service"))) errors.push("Choose online or in person");
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(d("start_date"))) errors.push("Date is missing");
+    if (!/^\d{2}:\d{2}$/.test(d("start_time"))) errors.push("Start time is missing");
+    if (!(Number(d("duration_minutes")) > 0)) errors.push("Length is missing");
+    if (d("service") === "onsite" && !d("postcode")) errors.push("Postcode is missing");
+  }
   const lspApp = route === "lsp" && !!d("app_type"); // full application (new site); older short form sends lsp_role only
   if (route === "lsp" && !lspApp && !d("lsp_role")) errors.push("Role is missing");
   if (lspApp) {
@@ -94,12 +108,12 @@ Deno.serve(async (req) => {
   }
   if (errors.length) return json({ ok: false, errors }, 422);
 
-  const reference = "CBSL-" + ({ home: "H", payg: "P", work: "W", talk: "C", org: "O", lsp: "L" } as Record<string, string>)[route] + "-" + Date.now().toString(36).toUpperCase().slice(-6);
+  const reference = "CBSL-" + ({ home: "H", payg: "P", work: "W", talk: "C", org: "O", lsp: "L", book: "B" } as Record<string, string>)[route] + "-" + Date.now().toString(36).toUpperCase().slice(-6);
   const pref = CONTACT_PREF.includes(d("contact_pref")) ? d("contact_pref") : "email";
   const phone = d("phone", 40);
 
   // 1. person (client routes only; organisation enquiries and interpreter applicants live in GHL until approved)
-  const clientRoute = ["home", "payg", "work", "talk"].includes(route);
+  const clientRoute = ["home", "payg", "work", "talk", "book"].includes(route);
   const { data: existing } = await db.from("people").select("id, ghl_contact_id").eq("email", email).maybeSingle();
   let personId = existing?.id as string | undefined;
   if (!personId && clientRoute) {
@@ -127,7 +141,7 @@ Deno.serve(async (req) => {
   }
 
   // 3. summary text (used for the funding notes and the GHL note)
-  const lines: string[] = [`Web sign-up ${reference} (${({ home: "Home subscription", payg: "Pay as you go", work: "Work mode / Access to Work", talk: "Talk to us first", org: "Organisation enquiry", lsp: "Interpreter / CSW application" } as Record<string, string>)[route]})`];
+  const lines: string[] = [`Web sign-up ${reference} (${({ home: "Home subscription", payg: "Pay as you go", work: "Work mode / Access to Work", talk: "Talk to us first", org: "Organisation enquiry", lsp: "Interpreter / CSW application", book: "Booking request" } as Record<string, string>)[route]})`];
   const add = (label: string, v?: string) => { if (v) lines.push(`${label}: ${v}`); };
   if (plan) add("Plan", `${plan.name}, £${plan.price}/month`);
   if (pack) add("Minute pack", `${pack.mins} minutes, £${pack.price}`);
@@ -140,6 +154,16 @@ Deno.serve(async (req) => {
   add("Job title", d("job_title")); add("Employer", d("employer")); add("Employer email", d("employer_email")); add("Workplace", d("employer_address"));
   add("Hours a week", d("hours")); add("Start date", d("start_date")); add("Barriers", d("barriers")); add("Why ClickBSL", d("why"));
   add("Organisation", d("organisation")); add("Sector", d("sector")); add("Interested in", d("needs").split("|").join(", ")); add("How often", d("frequency"));
+  if (route === "book") {
+    add("Service", d("service") === "onsite" ? "In person" : "Online"); add("Support", d("support_type") || "interpreter"); add("For", d("who"));
+    add("Appointment", d("appointment_type")); add("When", `${d("start_date")} ${d("start_time")}, ${d("duration_minutes")} min, repeats ${d("repeats") || "once"}`);
+    add("Where", [d("address"), d("town"), d("postcode").toUpperCase(), d("ask_for") && `ask for ${d("ask_for")}`].filter(Boolean).join(", "));
+    add("Platform", d("platform")); add("Meeting link", d("meeting_link")); add("Phone call to", d("call_number"));
+    add("Interpreter preference", [d("interpreter_preference"), d("preferred_interpreter")].filter(Boolean).join(": "));
+    add("Paid by", d("funding_type")); add("AtW reference", d("atw_reference")); add("PO", d("po_number")); add("Invoice email", d("invoice_email"));
+    add("Deaf person", d("deaf_person_name"));
+    if (d("funding_type") === "self_pay") add("ACTION", "Self-pay: send the price and a card payment link before confirming");
+  }
   if (lspApp) {
     const yn = (v: string) => v.split("|").join(", ");
     add("Application", d("app_type") === "interpreter" ? "Interpreter" : "CSW / Notetaker");
@@ -174,9 +198,28 @@ Deno.serve(async (req) => {
     if (error) console.error("funding insert", error.message);
   }
 
+  // 4b. booking (ghl-sync mirrors it into the GHL Bookings object)
+  if (route === "book") {
+    const dur = Number(d("duration_minutes"));
+    const { error } = await db.from("bookings").insert({
+      reference, status: "requested", source: "web_form", client_id: personId,
+      service: d("service"), support_type: pick(d("support_type"), B.support, "interpreter"), appointment_type: pick(d("appointment_type"), B.appointment, "other"),
+      start_date: d("start_date"), start_time: d("start_time"), duration_minutes: dur, repeats: pick(d("repeats"), B.repeats, "once"),
+      address: d("address"), town: d("town"), postcode: d("postcode").toUpperCase(), ask_for: d("ask_for"),
+      platform: d("service") === "remote" ? pick(d("platform"), B.platform, "clickbsl_video") : null, meeting_link: d("meeting_link"),
+      interpreter_preference: pick(d("interpreter_preference"), B.pref, "any"), preferred_interpreter: d("preferred_interpreter"),
+      funding_type: pick(d("funding_type"), B.funding), atw_reference: d("atw_reference"), organisation: d("organisation"), po_number: d("po_number"), invoice_email: d("invoice_email"),
+      client_name: `${d("first_name")} ${d("last_name")}`.replace(/ -$/, ""), client_email: email, client_phone: phone, deaf_person_name: d("deaf_person_name"),
+      contact_preference: pref, interpreters_needed: dur > 120 ? 2 : 1,
+      notes: [d("support_type") === "csw" ? "Support type: CSW" : "", d("who") ? `Booked for: ${d("who")}` : "", d("call_number") ? `Phone call to: ${d("call_number")}` : "", d("message", 5000)].filter(Boolean).join("\n"),
+    });
+    if (error) return json({ ok: false, errors: [error.message] }, 500);
+  }
+
   // 5. GHL contact, tags and note
   try {
-    const tags = ["web-signup", `signup-${route}`];
+    const tags = route === "book" ? ["web-booking", `booking-${d("service")}`] : ["web-signup", `signup-${route}`];
+    if (route === "book" && d("funding_type")) tags.push(`booking-funding-${d("funding_type").replace(/_/g, "-")}`);
     if (plan) tags.push(`plan-${d("plan")}`);
     if (pack) tags.push(`payg-${pack.mins}`);
     if (route === "work") tags.push(`atw-${d("atw_status").replace(/_/g, "-")}`);
@@ -214,7 +257,7 @@ Deno.serve(async (req) => {
     const addr = route === "home" ? { address1: [d("addr1"), d("addr2")].filter(Boolean).join(", "), city: d("town"), postalCode: d("postcode").toUpperCase() }
       : route === "work" ? { address1: d("address"), city: d("town"), postalCode: d("postcode").toUpperCase() }
       : route === "lsp" ? { address1: d("address") || undefined, city: d("town") || undefined, postalCode: d("postcode").toUpperCase(), dateOfBirth: d("dob") || undefined } : {};
-    const r = await ghl("POST", "/contacts/upsert", { locationId: LOCATION_ID, country: "GB", firstName: d("first_name"), lastName: d("last_name"), email, phone: phone || undefined, source: route === "org" ? "clickbsl.com organisation enquiry" : route === "lsp" ? "clickbsl.com interpreter application" : "clickbsl.com sign-up", tags, companyName: d("organisation") || undefined, customFields, ...addr });
+    const r = await ghl("POST", "/contacts/upsert", { locationId: LOCATION_ID, country: "GB", firstName: d("first_name"), lastName: d("last_name"), email, phone: phone || undefined, source: route === "org" ? "clickbsl.com organisation enquiry" : route === "lsp" ? "clickbsl.com interpreter application" : route === "book" ? "clickbsl.com booking" : "clickbsl.com sign-up", tags, companyName: d("organisation") || undefined, customFields, ...addr });
     const cid = r.contact?.id;
     if (cid) {
       if (personId && !existing?.ghl_contact_id) await db.from("people").update({ ghl_contact_id: cid }).eq("id", personId).is("ghl_contact_id", null);
