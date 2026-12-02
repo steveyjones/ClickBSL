@@ -3,15 +3,16 @@ async function LOAD() {
   const V = await subjectFor(['interpreter']);
   if (!V.subject) return { V, offers: [], jobs: [], avail: [], subj: null };
   const me = V.subject.id;
-  const [offers, jobs, avail, meRow, sheets, docs] = await Promise.all([
+  const [offers, jobs, avail, meRow, sheets, docs, stmts] = await Promise.all([
     q(sb.from('booking_offers').select('*, booking:bookings(*)').eq('interpreter_id', me).eq('status', 'sent')),
     q(sb.from('bookings').select('*').or(`interpreter_id.eq.${me},coworker_id.eq.${me}`).neq('status', 'cancelled').order('starts_at')),
     q(sb.from('availability').select('*').eq('interpreter_id', me).gte('ends_at', new Date().toISOString()).order('starts_at')),
     q(sb.from('people').select('*').eq('id', me).single()),
     q(sb.from('timesheets').select('id,booking_id,interpreter_id,start_time,end_time,break_minutes,worked_minutes,miles,travel_minutes,notes,status,client_confirmed_at,client_note,submitted_at,decided_at,decided_by,reject_reason,quote, expenses:timesheet_expenses(*), booking:bookings(reference,start_date,start_time,service,client_name,deaf_person_name)').eq('interpreter_id', me).order('submitted_at', { ascending: false }).limit(50)),
     q(sb.from('compliance_documents').select('id,kind,number,expiry,status,note,submitted_at,decided_at').eq('person_id', me).order('submitted_at', { ascending: false }).limit(10)),
+    q(sb.from('pay_statements').select('*').eq('interpreter_id', me).in('status', ['issued', 'paid']).order('issued_at', { ascending: false }).limit(24)),
   ]);
-  return { V, subj: meRow, offers: offers.filter(o => o.booking), jobs, avail, sheets, docs };
+  return { V, subj: meRow, offers: offers.filter(o => o.booking), jobs, avail, sheets, docs, stmts };
 }
 
 
@@ -50,6 +51,27 @@ function docUpload(D) {
     </div>
     <div class="row" style="margin-top:8px"><button data-act="doc-send">Send for checking</button><span class="muted small">The team checks it, then your date updates here.</span></div>
     ${list.length ? `<table style="margin-top:10px">${list.map(d => `<tr><td>${esc((DOC_KINDS.find(k => k[0] === d.kind) || [, d.kind])[1])}<div class="muted small">sent ${new Date(d.submitted_at).toLocaleDateString('en-GB')}</div></td><td class="small">expires ${fdatey(d.expiry)}</td><td>${DOC_ST[d.status] || ''}${d.status === 'rejected' && d.note ? `<div class="small muted">${esc(d.note)}</div>` : ''}</td></tr>`).join('')}</table>` : ''}`;
+}
+
+const money2 = v => '£' + Number(v || 0).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+function payCard(D) {
+  const me = D.subj, st = D.stmts || [];
+  return `<div class="card" style="margin-top:16px"><h2>Pay and self-billing</h2>
+    ${me.self_bill_agreed_at ? `<p class="small muted">You agreed to self-billing on ${fdatey(me.self_bill_agreed_at.slice(0, 10))}. ClickBSL issues your invoices for you each month, so you don't need to send us one.</p>`
+      : `<div style="padding:12px 14px;border-radius:12px;background:#fff7e6"><b>Self-billing agreement</b>
+        <p class="small" style="margin:6px 0">ClickBSL pays you through self-billing. We create a numbered invoice for your approved sessions each month (shown below), and you don't send us your own invoice. By accepting, you agree that:</p>
+        <ul class="small" style="margin:0 0 8px 18px;padding:0"><li>ClickBSL will raise self-billed invoices for the services you provide to us</li><li>you won't issue your own invoices for those sessions</li><li>you'll tell us straight away if you register for VAT, deregister, or your VAT number changes</li><li>you'll check each statement and tell us within 14 days if anything is wrong</li><li>this agreement lasts 12 months and renews unless either of us ends it</li></ul>
+        <button data-act="sb-accept">I agree to self-billing</button></div>`}
+    ${st.length ? `<table style="margin-top:10px"><tr><th>Statement</th><th>Sessions</th><th>Total</th><th>Status</th><th></th></tr>${st.map(s => `<tr><td><b>${esc(s.statement_no)}</b><div class="muted small">${fdatey((s.issued_at || '').slice(0, 10))}</div></td><td>${(s.lines || []).length}</td><td>${money2(s.total)}</td><td>${s.status === 'paid' ? '<span class="b g">Paid</span>' : '<span class="b bl">Being paid</span>'}</td><td style="text-align:right"><button class="sm ghost" data-act="st-view" data-id="${s.id}">View</button></td></tr>`).join('')}</table>` : '<div class="empty small">No statements yet. They appear here once a pay run is approved.</div>'}</div>`;
+}
+function statementDoc(D, s) {
+  const me = D.subj;
+  return `<h1>Self-billed invoice ${esc(s.statement_no)}</h1><div class="muted">Issued ${fdatey((s.issued_at || '').slice(0, 10))}</div>
+    <div class="box"><div><b>Supplier</b><br>${esc([me.first_name, me.last_name].filter(Boolean).join(' '))}<br>${esc(me.email || '')}${s.vat_number ? '<br>VAT no. ' + esc(s.vat_number) : ''}</div><div><b>Customer</b><br>ClickBSL<br>clickbsl.com</div></div>
+    <table><tr><th>Date</th><th>Reference</th><th>Service</th><th>Time</th><th>Billed</th><th>Miles</th><th class="r">Amount</th></tr>
+    ${(s.lines || []).map(l => `<tr><td>${fdatey(l.date)}</td><td>${esc(l.reference || '')}</td><td>${esc(svc(l.service))}</td><td>${l.start_time ? esc(l.start_time) + '–' + esc(l.end_time || '') : ''}</td><td>${hmin(l.minutes)}</td><td>${l.miles ? esc(l.miles) : ''}</td><td class="r">${money2(l.amount)}</td></tr>`).join('')}
+    <tr class="tot"><td colspan="6">Net</td><td class="r">${money2(s.subtotal)}</td></tr>${Number(s.vat) ? `<tr class="tot"><td colspan="6">VAT</td><td class="r">${money2(s.vat)}</td></tr>` : ''}<tr class="tot"><td colspan="6">Total</td><td class="r">${money2(s.total)}</td></tr></table>
+    <div class="note">Issued by ClickBSL on your behalf under our self-billing agreement. Please don't issue your own invoice for these sessions.${s.vat_number ? ' The VAT shown is your output tax due to HMRC.' : ''}</div>`;
 }
 
 function VIEW(D) {
@@ -97,7 +119,7 @@ function VIEW(D) {
     <div class="card"><h2>Time off</h2>
       <div class="row" style="margin-bottom:10px"><label class="small">From <input id="av-from" type="date"></label><label class="small">To <input id="av-to" type="date"></label><input id="av-note" placeholder="Note (optional)" style="flex:1;min-width:120px"><button data-act="add-off">Add</button></div>
       ${D.avail.length ? `<table>${D.avail.map(a => `<tr><td>${new Date(a.starts_at).toLocaleDateString('en-GB')} – ${new Date(new Date(a.ends_at) - 1).toLocaleDateString('en-GB')}</td><td>${a.kind === 'unavailable' ? '<span class="b r">Unavailable</span>' : '<span class="b g">Available</span>'}</td><td class="small muted">${esc(a.note || '')}</td><td><button class="sm sec" data-act="del-off" data-id="${a.id}">Remove</button></td></tr>`).join('')}</table>` : '<div class="empty">No time off booked.</div>'}</div>
-  </div>`;
+  </div>${payCard(D)}`;
 }
 
 async function ACT(act, t) {
@@ -154,6 +176,18 @@ async function ACT(act, t) {
       if (error) throw error;
       await load(); return flash('Sent. The team will check it and update your record.');
     } catch (e) { t.disabled = false; return flash(e.message || String(e), true); }
+  }
+  if (act === 'sb-accept') {
+    if (!confirm('Agree to self-billing? ClickBSL will issue your invoices for you and you won\'t send your own.')) return;
+    const { error } = await sb.rpc('accept_self_billing');
+    if (error) return flash(error.message, true);
+    await load(); return flash('Thank you. Self-billing is set up.');
+  }
+  if (act === 'st-view') {
+    const s = (S.data.stmts || []).find(x => x.id === t.dataset.id); if (!s) return;
+    const w = window.open('', '_blank'); if (!w) return flash('Allow pop-ups for this page to view the statement.', true);
+    w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(s.statement_no)}</title><style>body{font-family:Montserrat,Arial,sans-serif;color:#04193f;margin:32px;font-size:13px}h1{font-size:22px;margin:0 0 4px}table{width:100%;border-collapse:collapse;margin-top:8px}th,td{text-align:left;padding:6px 8px;border-bottom:1px solid #e2e8f2}th{font-size:11px;text-transform:uppercase;color:#5b6b85}.r{text-align:right}.muted{color:#5b6b85}.box{display:flex;justify-content:space-between;margin:14px 0}.tot td{font-weight:700}.note{margin-top:22px;padding:10px 12px;background:#f3f6fb;border-radius:8px}@media print{button{display:none}}</style></head><body><button onclick="print()" style="float:right;padding:8px 14px">Print / save as PDF</button><img src="${LOGO}" alt="ClickBSL" style="height:42px">${statementDoc(S.data, s)}</body></html>`);
+    w.document.close(); return;
   }
   if (act === 'del-off') { await q(sb.from('availability').delete().eq('id', t.dataset.id)); return load(); }
 }

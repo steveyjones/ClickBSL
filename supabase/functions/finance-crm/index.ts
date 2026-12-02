@@ -1,0 +1,144 @@
+// Finance <-> CRM invoices. Finance/admin only, except "refresh" (status read-back, also run hourly by cron).
+//   { action: "push",      invoice_id }  create the draft invoice in the CRM (Xero picks it up from there)
+//   { action: "send",      invoice_id }  email it from the CRM (needs app_settings.finance.crm_user_id)
+//   { action: "mark_paid", invoice_id, mode?, note? }  record a manual payment on the CRM invoice (syncs to Xero)
+//   { action: "void",      invoice_id }  void locally (charges go back to "ready to invoice") and in the CRM
+//   { action: "refresh",   invoice_id? } read status / amount paid back from the CRM
+import { createClient } from "npm:@supabase/supabase-js@2";
+
+const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type" };
+const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...cors, "Content-Type": "application/json" } });
+const LOC = "igY5C7yCUh8I0RGTFMWz";
+const API = "https://services.leadconnectorhq.com";
+const URL_ = Deno.env.get("SUPABASE_URL")!;
+const db = createClient(URL_, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+
+async function crm(method: string, path: string, body?: unknown) {
+  const res = await fetch(API + path, { method, headers: { Authorization: `Bearer ${Deno.env.get("GHL_TOKEN")}`, Version: "2021-07-28", Accept: "application/json", "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
+  const text = await res.text();
+  if (!res.ok) throw new Error(`CRM ${res.status}: ${text.slice(0, 300)}`);
+  return text ? JSON.parse(text) : {};
+}
+const SVC: Record<string, string> = { onsite: "In-person", remote: "Remote video", on_demand: "On-demand video" };
+const hm = (m: number) => !m ? "" : `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ""}`;
+const dt = (d: string) => new Date(d + "T12:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+const month = (d: string) => new Date(d + "T12:00:00Z").toLocaleDateString("en-GB", { month: "long", year: "numeric" });
+
+async function finance() { const { data } = await db.from("app_settings").select("value").eq("key", "finance").maybeSingle(); return data?.value ?? {}; }
+
+async function contactFor(inv: any): Promise<{ id: string; name: string; email: string; phone: string; company?: string }> {
+  let p: any = null;
+  if (inv.person_id) ({ data: p } = await db.from("people").select("*").eq("id", inv.person_id).maybeSingle());
+  const email = inv.payer_email || p?.email;
+  if (!email) throw new Error("No invoice email for this payer. Add one to their funding account or organisation.");
+  let id = p?.ghl_contact_id as string | undefined;
+  if (!id) {
+    const f = await crm("GET", `/contacts/search/duplicate?locationId=${LOC}&email=${encodeURIComponent(email)}`).catch(() => ({}));
+    id = f?.contact?.id;
+  }
+  if (!id) {
+    const r = await crm("POST", "/contacts/upsert", { locationId: LOC, country: "GB", email, firstName: p?.first_name || inv.payer_name, lastName: p?.last_name || undefined, companyName: inv.payer_kind === "organisation" || inv.payer_kind === "contract" ? inv.payer_name : undefined, source: "ClickBSL finance" });
+    id = r?.contact?.id;
+  }
+  if (!id) throw new Error("Couldn't find or create the CRM contact for " + email);
+  const name = inv.payer_kind === "organisation" || inv.payer_kind === "contract" ? inv.payer_name : (p ? `${p.first_name || ""} ${p.last_name || ""}`.trim() : inv.payer_name);
+  return { id, name: name || inv.payer_name || email, email, phone: p?.phone || "", company: inv.payer_kind === "organisation" || inv.payer_kind === "contract" ? inv.payer_name : undefined };
+}
+
+async function push(inv: any) {
+  if (inv.crm_invoice_id) return { already: true };
+  if (inv.status === "void") throw new Error("This invoice is void");
+  const cfg = await finance();
+  const settings = await crm("GET", `/invoices/settings?altId=${LOC}&altType=location`);
+  const c = await contactFor(inv);
+  const vat = Number(cfg.vat_rate || 0);
+  const taxes = vat > 0 ? [{ _id: "uk-vat-" + vat, name: "VAT", rate: vat, calculation: "exclusive", description: `VAT ${vat}%` }] : undefined;
+  const items = (inv.lines || []).map((l: any) => ({
+    name: `${SVC[l.service] || "BSL interpreting"} · ${dt(l.date)}`,
+    description: [l.reference, l.start_time, hm(l.minutes) && `${hm(l.minutes)} billed`, l.deaf_person && `for ${l.deaf_person}`, l.description && !/^Charge: \d+ min$/.test(l.description) ? l.description.replace(/^Charge: \d+ min,?\s*/, "incl. ") : ""].filter(Boolean).join(" · "),
+    amount: Number(l.amount), qty: 1, currency: "GBP", type: "one_time", ...(taxes ? { taxes } : {}),
+  }));
+  const notes = [cfg.invoice_note, inv.po_number && `PO number: ${inv.po_number}`, inv.atw_reference && `Access to Work reference: ${inv.atw_reference}`, `Sessions ${dt(inv.period_start)} – ${dt(inv.period_end)}.`].filter(Boolean).join("<br>");
+  const body = {
+    altId: LOC, altType: "location", name: `ClickBSL – ${inv.payer_name} – ${month(inv.period_end)}`, title: "INVOICE",
+    businessDetails: settings.businessDetails, currency: "GBP", items, discount: { type: "percentage", value: 0 },
+    termsNotes: `<p>${notes}</p>`,
+    contactDetails: { id: c.id, name: c.name, email: c.email, phoneNo: c.phone, ...(c.company ? { companyName: c.company } : {}) },
+    issueDate: inv.issue_date, dueDate: inv.due_date, sentTo: { email: [c.email] }, liveMode: true,
+  };
+  const r = await crm("POST", "/invoices/", body);
+  await db.from("invoices").update({ crm_invoice_id: r._id, invoice_number: r.invoiceNumber ? String(r.invoiceNumber) : null, crm_error: null, synced_at: new Date().toISOString() }).eq("id", inv.id);
+  return { crm_invoice_id: r._id, invoice_number: r.invoiceNumber, total: r.total };
+}
+
+async function refresh(inv: any) {
+  if (!inv.crm_invoice_id || inv.status === "void") return { skipped: true };
+  const r = await crm("GET", `/invoices/${inv.crm_invoice_id}?altId=${LOC}&altType=location`);
+  const { error } = await db.rpc("apply_invoice_status", { p_id: inv.id, p_status: r.status, p_paid: Number(r.amountPaid ?? 0), p_number: r.invoiceNumber ? String(r.invoiceNumber) : null });
+  if (error) throw error;
+  return { status: r.status, paid: r.amountPaid };
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  let b: any = {};
+  try { b = await req.json(); } catch (_) { /* empty */ }
+  try {
+    // refresh is safe for anyone (it only reads the CRM); everything else needs a finance/admin user
+    if (b.action !== "refresh") {
+      const jwt = (req.headers.get("Authorization") ?? "").replace("Bearer ", "");
+      const { data: u } = await db.auth.getUser(jwt);
+      if (!u?.user) return json({ error: "Please sign in again." }, 401);
+      const { data: me } = await db.from("people").select("roles").eq("auth_user_id", u.user.id).maybeSingle();
+      if (!(me?.roles ?? []).some((r: string) => ["finance", "admin"].includes(r))) return json({ error: "Finance only" }, 403);
+    }
+    const one = async () => {
+      const { data } = await db.from("invoices").select("*").eq("id", String(b.invoice_id)).maybeSingle();
+      if (!data) throw new Error("Invoice not found");
+      return data;
+    };
+    if (b.action === "push") {
+      const inv = await one();
+      try { return json(await push(inv)); }
+      catch (e) { await db.from("invoices").update({ crm_error: String((e as Error).message).slice(0, 500) }).eq("id", inv.id); throw e; }
+    }
+    if (b.action === "send") {
+      const inv = await one(); const cfg = await finance();
+      if (!inv.crm_invoice_id) await push(inv);
+      const fresh = await one();
+      if (!cfg.crm_user_id) return json({ error: "Sending from here needs a CRM user on the ClickBSL sub-account. Until then, open the invoice in the CRM (Payments → Invoices) and press Send." }, 409);
+      await crm("POST", `/invoices/${fresh.crm_invoice_id}/send`, { altId: LOC, altType: "location", userId: cfg.crm_user_id, action: "email", liveMode: true });
+      await refresh(fresh);
+      return json({ sent: true });
+    }
+    if (b.action === "mark_paid") {
+      const inv = await one();
+      if (!inv.crm_invoice_id) throw new Error("Put the invoice in the CRM first");
+      const mode = ["bank_transfer", "cash", "cheque", "card", "other"].includes(b.mode) ? b.mode : "bank_transfer";
+      const amount = Number(inv.total) - Number(inv.amount_paid || 0);
+      await crm("POST", `/invoices/${inv.crm_invoice_id}/record-payment`, { altId: LOC, altType: "location", mode, amount, notes: String(b.note || "Recorded in the ClickBSL finance panel").slice(0, 300), card: { brand: "", last4: "" }, cheque: { number: "" } });
+      return json(await refresh(inv));
+    }
+    if (b.action === "void") {
+      const inv = await one();
+      const userDb = createClient(URL_, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: req.headers.get("Authorization")! } } });
+      const { error } = await userDb.rpc("void_invoice", { p_id: inv.id });
+      if (error) throw error;
+      if (inv.crm_invoice_id) await crm("POST", `/invoices/${inv.crm_invoice_id}/void`, { altId: LOC, altType: "location" }).catch((e) => console.error("crm void", e.message));
+      return json({ void: true });
+    }
+    if (b.action === "refresh") {
+      let q = db.from("invoices").select("*").not("crm_invoice_id", "is", null).in("status", ["draft", "sent", "part_paid"]);
+      if (b.invoice_id) q = q.eq("id", String(b.invoice_id));
+      const { data } = await q;
+      let changed = 0, errors = 0;
+      for (const inv of data ?? []) {
+        try { const r: any = await refresh(inv); if (r.status && r.status !== inv.status) changed++; } catch (e) { errors++; console.error(inv.id, (e as Error).message); }
+      }
+      return json({ checked: (data ?? []).length, changed, errors });
+    }
+    return json({ error: "Unknown action" }, 400);
+  } catch (e) {
+    return json({ error: String((e as Error).message || e) }, 500);
+  }
+});

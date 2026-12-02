@@ -1,0 +1,9 @@
+-- Applied 2 Dec 2026: finance_core, finance_payout_person, finance_refresh_cron
+-- invoices / pay_runs / pay_statements tables (finance+admin read; interpreters read own issued statements)
+-- private.payer_for(booking, funding) -> who pays (organisation / atw / contract / client / prepaid)
+-- RPCs: finance_uninvoiced, create_invoices(to, keys), void_invoice, apply_invoice_status,
+--       create_pay_run(from,to), approve_pay_run (SB-00001 numbering), delete_pay_run, mark_pay_run_paid, accept_self_billing
+-- ledger_entries: invoice_id, pay_statement_id, person_id (payout owner; approve_timesheet now sets it)
+-- people: self_bill_agreed_at, vat_number (both locked from self-edit by people_guard)
+-- cron 'finance-invoice-refresh' hourly at :17 -> finance-crm {action:refresh}
+-- PENDING (needs approval): finance settings guard trigger + revoke truncate/trigger/references from anon, authenticated
