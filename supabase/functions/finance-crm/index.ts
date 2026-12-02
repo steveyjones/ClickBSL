@@ -5,6 +5,7 @@
 //   { action: "void",      invoice_id }  void locally (charges go back to "ready to invoice") and in the CRM
 //   { action: "refresh",   invoice_id? } read status / amount paid back from the CRM
 //   { action: "monthly_run" }            (cron, 1st of the month) put new drafts in the CRM and email finance a summary; at most once every 6 hours
+//   { action: "health_alert" }           (nightly health check) email the latest problems to finance, once per check; reads them from the database, never from the request
 //   { action: "sync_products" }          make each CRM product's price match the Finance → Prices tab (creates the price if missing)
 import { createClient } from "npm:@supabase/supabase-js@2";
 
@@ -132,6 +133,31 @@ async function monthlyRun() {
   return { pushed: ok, failed: fails.length, drafts: (all ?? []).length, notified: sent };
 }
 
+async function emailStaff(subject: string, html: string) {
+  const cfg = await finance(); const sent: string[] = [];
+  for (const email of (cfg.notify_emails ?? []) as string[]) {
+    try {
+      let id = (await crm("GET", `/contacts/search/duplicate?locationId=${LOC}&email=${encodeURIComponent(email)}`).catch(() => ({})))?.contact?.id;
+      if (!id) id = (await crm("POST", "/contacts/upsert", { locationId: LOC, email, source: "ClickBSL finance notifications" }))?.contact?.id;
+      if (!id) continue;
+      await crm("POST", "/conversations/messages", { type: "Email", contactId: id, subject, html });
+      sent.push(email);
+    } catch (e) { console.error("notify", email, (e as Error).message); }
+  }
+  return sent;
+}
+
+async function healthAlert() {
+  const { data: h } = await db.from("system_health").select("*").eq("ok", false).is("alerted_at", null)
+    .gte("checked_at", new Date(Date.now() - 2 * 3600e3).toISOString()).order("checked_at", { ascending: false }).limit(1).maybeSingle();
+  if (!h) return { skipped: "nothing to report" };
+  await db.from("system_health").update({ alerted_at: new Date().toISOString() }).eq("id", h.id);
+  const esc = (x: unknown) => String(x ?? "").replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]!));
+  const items = (h.problems as any[]).map((p) => `<li><b>${esc(p.area)}</b> (${esc(p.count)}): ${esc(p.detail)}</li>`).join("");
+  const html = `<p>Hi,</p><p>The overnight ClickBSL check found ${(h.problems as any[]).length} thing${(h.problems as any[]).length === 1 ? "" : "s"} to look at:</p><ul>${items}</ul><p>Details are on the Management page (System health). This email only comes when something needs attention.</p><p>— ClickBSL</p>`;
+  return { notified: await emailStaff("ClickBSL: overnight check found something to look at", html) };
+}
+
 async function refresh(inv: any) {
   if (!inv.crm_invoice_id || inv.status === "void") return { skipped: true };
   const r = await crm("GET", `/invoices/${inv.crm_invoice_id}?altId=${LOC}&altType=location`);
@@ -146,7 +172,7 @@ Deno.serve(async (req) => {
   try { b = await req.json(); } catch (_) { /* empty */ }
   try {
     // refresh (reads the CRM) and monthly_run (cron; rate-limited, only acts on existing drafts) don't need a user; everything else needs finance/admin
-    if (!["refresh", "monthly_run"].includes(b.action)) {
+    if (!["refresh", "monthly_run", "health_alert"].includes(b.action)) {
       const jwt = (req.headers.get("Authorization") ?? "").replace("Bearer ", "");
       const { data: u } = await db.auth.getUser(jwt);
       if (!u?.user) return json({ error: "Please sign in again." }, 401);
@@ -190,6 +216,7 @@ Deno.serve(async (req) => {
     }
     if (b.action === "sync_products") return json({ products: await syncProducts() });
     if (b.action === "monthly_run") return json(await monthlyRun());
+    if (b.action === "health_alert") return json(await healthAlert());
     if (b.action === "refresh") {
       let q = db.from("invoices").select("*").not("crm_invoice_id", "is", null).in("status", ["draft", "sent", "part_paid"]);
       if (b.invoice_id) q = q.eq("id", String(b.invoice_id));

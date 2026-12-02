@@ -289,7 +289,11 @@ async function LOAD() {
     q(sb.from('app_settings').select('*').eq('key', 'kpi_targets')),
     q(sb.from('weekly_scorecards').select('*').order('week_start', { ascending: false }).limit(26)),
   ]);
-  return { bookings, funding, ledger, interpreters, actions, notes, clients, timesheets, targets: settings[0]?.value || {}, cards };
+  const [invoices, health] = await Promise.all([
+    q(sb.from('invoices').select('id,status,total,amount_paid,due_date,issue_date,paid_at').in('status', ['sent', 'part_paid', 'paid'])),
+    q(sb.from('system_health').select('*').order('checked_at', { ascending: false }).limit(14)),
+  ]);
+  return { bookings, funding, ledger, interpreters, actions, notes, clients, timesheets, targets: settings[0]?.value || {}, cards, invoices, health };
 }
 
 function period() {
@@ -425,6 +429,7 @@ function overviewView(D) {
     ${tile('Funding alerts', alerts.length, gbp(fundLeft) + ' funding left across clients', alerts.length ? 'a' : 'g')}
     ${tile('Owed to ClickBSL', gbp(owed), 'charges not yet paid', owed ? 'a' : 'g')}
   </div>
+  ${financeCard(D, P)}
   <div class="grid g3">
     <div class="card"><h2>Revenue by service</h2>${Object.keys(bySvc).length ? Object.entries(bySvc).map(([k, v]) => `<div class="hbar"><div>${svc(k)}</div><div class="bar"><i style="width:${100 * v / maxSvc}%"></i></div><div><b>${gbp(v)}</b></div></div>`).join('') : '<div class="empty">No priced bookings in this period.</div>'}
       <p class="muted small">Revenue only counts bookings with a charge set.</p></div>
@@ -441,6 +446,37 @@ function overviewView(D) {
       <h2 style="margin-top:18px">Meeting notes</h2><textarea id="mn-body" placeholder="Notes from this week's meeting"></textarea><div style="margin-top:8px"><button class="sec" data-act="add-note">Save note</button></div>
       ${D.notes.map(n => `<div class="msg small"><b>${new Date(n.created_at).toLocaleDateString('en-GB')}${n.author ? ' · ' + esc(n.author) : ''}</b><br>${esc(n.body).replace(/\n/g, '<br>')}</div>`).join('')}
     </div>
+  </div>`;
+}
+
+// ---- finance summary + overnight system check ----
+function financeCard(D, P) {
+  const a = iso(P.from), z = iso(addDays(P.to, -1)), pa = iso(P.prevFrom), pz = iso(addDays(P.from, -1));
+  const fig = (x, y) => {
+    const inR = l => l.status !== 'void' && l.entry_date >= x && l.entry_date <= y;
+    const rev = D.ledger.filter(l => ['charge', 'adjustment'].includes(l.entry_type) && inR(l)).reduce((s, l) => s + (l.direction === 'credit' ? -1 : 1) * Number(l.amount || 0), 0);
+    const cost = D.ledger.filter(l => l.entry_type === 'interpreter_payout' && inR(l)).reduce((s, l) => s + (l.direction === 'debit' ? -1 : 1) * Number(l.amount || 0), 0);
+    return { rev, cost, margin: rev - cost, pct: rev ? Math.round(100 * (rev - cost) / rev) : null };
+  };
+  const f = fig(a, z), pf = fig(pa, pz);
+  const open = (D.invoices || []).filter(i => ['sent', 'part_paid'].includes(i.status));
+  const unpaid = open.reduce((s, i) => s + Math.max(0, Number(i.total) - Number(i.amount_paid || 0)), 0);
+  const overdue = open.filter(i => i.due_date && daysTo(i.due_date) < 0);
+  const payOwed = D.ledger.filter(l => l.entry_type === 'interpreter_payout' && ['pending', 'invoiced'].includes(l.status)).reduce((s, l) => s + (l.direction === 'debit' ? -1 : 1) * Number(l.amount || 0), 0);
+  const h = (D.health || [])[0], last7 = (D.health || []).slice(0, 7);
+  const ago = h ? Math.round((Date.now() - new Date(h.checked_at)) / 36e5) : null;
+  return `<div class="grid g2" style="margin-bottom:16px">
+    <div class="card"><h2>Finance</h2><div class="tiles" style="margin:0">
+      ${tile('Revenue (approved)', gbp(Math.round(f.rev)), delta(f.rev, pf.rev))}
+      ${tile('Margin', f.pct == null ? '–' : f.pct + '%', gbp(Math.round(f.margin)) + ' after interpreter pay', f.pct == null ? '' : f.pct >= 25 ? 'g' : f.pct >= 15 ? 'a' : 'r')}
+      ${tile('Unpaid invoices', gbp(Math.round(unpaid)), open.length + ' invoice' + (open.length === 1 ? '' : 's'), unpaid ? 'a' : 'g')}
+      ${tile('Overdue', overdue.length, overdue.length ? gbp(Math.round(overdue.reduce((s, i) => s + Number(i.total) - Number(i.amount_paid || 0), 0))) + ' late' : 'none late', overdue.length ? 'r' : 'g')}
+      ${tile('Interpreter pay owed', gbp(Math.round(payOwed)), 'approved, not yet paid')}
+    </div><p class="muted small">From approved timesheets and issued invoices. Details on the Finance page.</p></div>
+    <div class="card"><h2>System health</h2>${h ? `<div class="row" style="gap:10px;align-items:center"><span class="b ${h.ok ? 'g' : 'r'}">${h.ok ? 'All clear' : (h.problems || []).length + ' to look at'}</span><span class="muted small">checked ${ago < 1 ? 'within the hour' : ago < 48 ? ago + 'h ago' : fdatey(h.checked_at.slice(0, 10))}</span>
+      <span style="margin-left:auto">${last7.slice().reverse().map(x => `<span class="b ${x.ok ? 'g' : 'r'}" title="${new Date(x.checked_at).toLocaleDateString('en-GB')}">●</span>`).join(' ')}</span></div>
+      ${h.ok ? '<p class="muted small">CRM sync, background jobs, invoices and payments were all working at the last check.</p>' : `<table style="margin-top:8px">${h.problems.map(p => `<tr><td><b>${esc(p.area)}</b><div class="muted small">${esc(String(p.detail || '').slice(0, 220))}</div></td><td style="text-align:right"><span class="b r">${esc(p.count)}</span></td></tr>`).join('')}</table>`}` : '<div class="empty">The first overnight check runs at 5:41am.</div>'}
+      <p class="muted small">Checked every night. Finance gets an email only when something needs attention.</p></div>
   </div>`;
 }
 
