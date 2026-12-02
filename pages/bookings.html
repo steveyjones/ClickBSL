@@ -204,6 +204,7 @@ root.addEventListener('click', async e => {
 });
 root.addEventListener('change', e => {
   if (e.target.dataset.change === 'view-as') { S.ui.as = e.target.value; S.data = null; draw(); load(); }
+  else if (e.target.dataset.change && !READONLY()) Promise.resolve(ACT(e.target.dataset.change, e.target, e)).catch(err => flash(err.message || String(err), true));
 });
 root.addEventListener('keydown', e => {
   if (e.key !== 'Enter') return;
@@ -215,7 +216,7 @@ sb.auth.onAuthStateChange((ev) => { if (ev === 'SIGNED_IN' && !S.me) boot(); });
 // ---------- portal ----------
 // ===== Bookings & operations (Lucy / Sabrina) =====
 async function LOAD() {
-  const [bookings, funding, people, offers, avail, sheets, settings] = await Promise.all([
+  const [bookings, funding, people, offers, avail, sheets, settings, payments] = await Promise.all([
     q(sb.from('bookings').select('*').order('starts_at', { ascending: true, nullsFirst: false }).limit(2000)),
     q(sb.from('funding_accounts').select('*').order('end_date')),
     q(sb.from('people').select('*').contains('roles', ['interpreter'])),
@@ -223,12 +224,13 @@ async function LOAD() {
     q(sb.from('availability').select('*').gte('ends_at', new Date().toISOString())),
     q(sb.from('timesheets').select('*, expenses:timesheet_expenses(*)').in('status', ['submitted', 'confirmed', 'disputed']).order('submitted_at')),
     q(sb.from('app_settings').select('key, value')),
+    q(sb.from('payment_events').select('*').order('received_at', { ascending: false }).limit(10)),
   ]);
   const paths = sheets.flatMap(t => (t.expenses || []).map(e => e.receipt_path).filter(Boolean));
   let urls = {};
   if (paths.length) { const { data } = await sb.storage.from('receipts').createSignedUrls(paths, 3600); (data || []).forEach(u => { if (u.signedUrl) urls[u.path] = u.signedUrl; }); }
   const cfg = Object.fromEntries((settings || []).map(r => [r.key, r.value]));
-  return { bookings, funding, interpreters: people, offers, avail, sheets, receiptUrls: urls, cfg };
+  return { bookings, funding, interpreters: people, offers, avail, sheets, receiptUrls: urls, cfg, payments };
 }
 
 const OPEN = b => !b.interpreter_id && !['cancelled', 'completed', 'timesheet_in', 'invoiced', 'paid'].includes(b.status);
@@ -324,7 +326,8 @@ function VIEW(D) {
       </div>`; }).join('') + `<p class="muted small">Approving posts the client charge and interpreter pay to the ledger and takes the charge off the client's funding. Rates: ${esc(rc.version || 'rate card')}.</p>` : '<div class="empty">No timesheets waiting.</div>'}</div>
   </div>
   <div class="card" style="margin-top:16px"><h2>Confirmed, next 14 days</h2>${upcoming.length ? `<table><tr><th>When</th><th>Client</th><th>Interpreter</th><th>Type</th><th>Where</th><th>Status</th></tr>
-    ${upcoming.map(b => `<tr><td><b>${when(b)}</b><div class="muted small">${esc(b.reference)}</div></td><td>${esc(b.client_name || '')}</td><td>${esc(b.interpreter_name || '')}${b.coworker_name ? '<div class="muted small">+ ' + esc(b.coworker_name) + '</div>' : ''}</td><td>${svc(b.service)}</td><td>${where(b)}</td><td>${badge(b.status)}</td></tr>`).join('')}</table>` : '<div class="empty">Nothing confirmed in the next 14 days.</div>'}</div>  <div class="card" style="margin-top:16px"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Interpreters &amp; CSWs</h2><button class="sm" data-act="team-new">${S.ui.teamNew ? 'Close' : 'Add interpreter'}</button></div>
+    ${upcoming.map(b => `<tr><td><b>${when(b)}</b><div class="muted small">${esc(b.reference)}</div></td><td>${esc(b.client_name || '')}</td><td>${esc(b.interpreter_name || '')}${b.coworker_name ? '<div class="muted small">+ ' + esc(b.coworker_name) + '</div>' : ''}</td><td>${svc(b.service)}</td><td>${where(b)}</td><td>${badge(b.status)}</td></tr>`).join('')}</table>` : '<div class="empty">Nothing confirmed in the next 14 days.</div>'}</div>  ${paymentsCard(D)}
+  <div class="card" style="margin-top:16px"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Interpreters &amp; CSWs</h2><button class="sm" data-act="team-new">${S.ui.teamNew ? 'Close' : 'Add interpreter'}</button></div>
     ${S.ui.teamNew ? `<div class="grid g3" style="margin:14px 0">
       <input id="tn-first" placeholder="First name"><input id="tn-last" placeholder="Last name"><input id="tn-email" type="email" placeholder="Email (used to sign in)">
       <input id="tn-phone" placeholder="Mobile"><select id="tn-gender"><option value="">Gender (optional)</option><option value="female">Female</option><option value="male">Male</option></select><input id="tn-postcode" placeholder="Base postcode">
@@ -339,6 +342,17 @@ function VIEW(D) {
 }
 
 async function ACT(act, t) {
+  if (act === 'pay-pick') { const f = D0().funding.find(x => x.id === t.dataset.id); root.querySelector('#pay-holder').value = f.holder_id; const it = PRODUCT_FOR(f); if (it) { root.querySelector('#pay-item').value = it; root.querySelector('#pay-amount').value = D0().cfg.products[it].price; } return; }
+  if (act === 'pay-item') { const pr = D0().cfg.products[t.value]; if (pr) root.querySelector('#pay-amount').value = pr.price; return; }
+  if (act === 'pay-go') {
+    const holder = root.querySelector('#pay-holder').value, item = root.querySelector('#pay-item').value, amount = root.querySelector('#pay-amount').value, ref = root.querySelector('#pay-ref').value.trim();
+    if (!holder || !item) return flash('Choose who paid and what for.', 1);
+    if (!confirm(`Record £${amount} for ${D0().cfg.products[item].label}? This adds minutes to their account.`)) return;
+    const { data, error } = await sb.rpc('record_payment', { p: { person_id: holder, item, amount: Number(amount), payment_id: ref ? 'manual-' + ref : null, source: 'manual' } });
+    if (error) return flash(error.message, 1);
+    await sb.from('payment_events').insert({ source: 'manual', payment_id: ref || null, item, amount: Number(amount), outcome: data.duplicate ? 'duplicate' : 'ok', detail: data }).then(() => {}, () => {});
+    await load(); return flash(data.duplicate ? 'Already recorded.' : `Recorded. ${data.funding_reference} is ${data.status}${data.minutes_remaining != null ? ', ' + data.minutes_remaining + ' min left' : ''}.`);
+  }
   if (act === 'team-new') { S.ui.teamNew = !S.ui.teamNew; return draw(); }
   if (act === 'team-save') {
     const v = id => root.querySelector('#' + id)?.value.trim() || null;
@@ -396,6 +410,31 @@ async function ACT(act, t) {
     await load();
     return flash(`Offer sent to ${ids.length} interpreter${ids.length > 1 ? 's' : ''}.`);
   }
+}
+
+// ---- payments (minutes packs / Home plans) ----
+const D0 = () => S.data;
+const PRODUCT_FOR = f => { const P = D0().cfg.products || {}; return Object.keys(P).find(k => f.funding_type === 'prepaid_credit' ? P[k].kind === 'pack' && P[k].minutes === f.minutes_allowance : f.funding_type === 'subscription' && P[k].kind === 'plan' && (f.notes || '').includes(P[k].label)) || null; };
+function paymentsCard(D) {
+  const P = D.cfg.products || {};
+  const waiting = D.funding.filter(f => f.status === 'pending' && ['prepaid_credit', 'subscription'].includes(f.funding_type));
+  const holders = [...new Map(D.funding.filter(f => f.holder_id).map(f => [f.holder_id, f.holder_name || f.reference])).entries()].sort((a, b) => String(a[1]).localeCompare(b[1]));
+  const unset = Object.values(P).filter(x => x.kind === 'plan' && x.minutes == null).map(x => x.label);
+  return `<div class="card" style="margin-top:16px"><h2>Payments &amp; minutes</h2>
+  <div class="grid g2"><div>
+    <h3 class="small" style="margin:0 0 6px">Waiting for payment</h3>
+    ${waiting.length ? `<table>${waiting.map(f => `<tr><td><b>${esc(f.holder_name || '')}</b><div class="muted small">${esc(f.reference)} · ${f.funding_type === 'subscription' ? 'Home plan' : (f.minutes_allowance || '?') + ' min pack'} · signed up ${new Date(f.created_at).toLocaleDateString('en-GB')}</div></td><td><button class="sm sec" data-act="pay-pick" data-id="${f.id}">Record payment</button></td></tr>`).join('')}</table>` : '<div class="empty">No one waiting to pay.</div>'}
+    <h3 class="small" style="margin:14px 0 6px">Latest payments</h3>
+    ${D.payments.length ? `<table>${D.payments.map(e => `<tr><td class="small">${new Date(e.received_at).toLocaleDateString('en-GB')}</td><td class="small">${esc(e.email || (e.detail && e.detail.funding_reference) || '')}<div class="muted">${esc((P[e.item] || {}).label || e.item || '')} · ${esc(e.source)}</div></td><td class="small">${gbp(e.amount)}</td><td>${badge(e.outcome === 'ok' ? 'paid' : e.outcome === 'duplicate' ? 'sent' : 'cancelled').replace('Sent', 'Duplicate').replace('Cancelled', 'Error')}</td></tr>`).join('')}</table>` : '<div class="empty">No payments yet.</div>'}
+  </div><div>
+    <h3 class="small" style="margin:0 0 6px">Record a payment</h3>
+    <p class="muted small" style="margin-top:0">Card payments in GHL arrive automatically. Use this for bank transfers or anything the webhook missed.</p>
+    <select id="pay-holder" style="width:100%;margin-bottom:8px"><option value="">Who paid?</option>${holders.map(([id, n]) => `<option value="${id}">${esc(n)}</option>`).join('')}</select>
+    <div class="row"><select id="pay-item" data-change="pay-item" style="flex:1"><option value="">What for?</option>${Object.entries(P).map(([k, x]) => `<option value="${k}">${esc(x.label)}${x.kind === 'plan' ? ' plan' : ''} · £${x.price}</option>`).join('')}</select>
+    <input id="pay-amount" type="number" step="0.01" placeholder="£" style="width:90px"></div>
+    <div class="row" style="margin-top:8px"><input id="pay-ref" placeholder="Payment reference (stops double entry)" style="flex:1"><button data-act="pay-go">Record</button></div>
+    ${unset.length ? `<p class="small" style="margin-top:10px"><span class="b a">Note</span> Monthly minutes not set yet for ${esc(unset.join(', '))}. Payments still activate the plan; minutes are added once set.</p>` : ''}
+  </div></div></div>`;
 }
 
 

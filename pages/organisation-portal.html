@@ -204,6 +204,7 @@ root.addEventListener('click', async e => {
 });
 root.addEventListener('change', e => {
   if (e.target.dataset.change === 'view-as') { S.ui.as = e.target.value; S.data = null; draw(); load(); }
+  else if (e.target.dataset.change && !READONLY()) Promise.resolve(ACT(e.target.dataset.change, e.target, e)).catch(err => flash(err.message || String(err), true));
 });
 root.addEventListener('keydown', e => {
   if (e.key !== 'Enter') return;
