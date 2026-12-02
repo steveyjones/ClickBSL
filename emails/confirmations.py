@@ -126,6 +126,18 @@ EMAILS = {
         button=("Reply to us", REPLY), small="Questions, or a document to add? Reply to this email and quote your reference.",
         signoff="We're looking forward to working with you.",
         footer="You're getting this because you applied to work with ClickBSL on clickbsl.com."),
+    "signup-talk": dict(
+        name="ClickBSL Website – Message received (talk to us)",
+        subject="Thanks for getting in touch",
+        preview="We've got your message. Here's what happens next.",
+        eyebrow="Message received", h1="Thanks for getting in touch",
+        intro=["Thanks for contacting ClickBSL. We've got your message and someone from our team will get back to you."],
+        steps=["We read your message and pass it to the right person.",
+               "We get in touch the way you asked us to: email, text or WhatsApp video.",
+               "We talk through what you need and the best way to get you started."],
+        button=("Book an interpreter", BOOK), small="Anything to add? Just reply to this email. It comes straight to our team.",
+        signoff="Speak soon.",
+        footer="You're getting this because you contacted ClickBSL on clickbsl.com."),
 }
 
 meta = {}

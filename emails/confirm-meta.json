@@ -22,5 +22,11 @@
   "subject": "Thanks for applying to work with ClickBSL",
   "preview": "We've got your application. Here's what happens next.",
   "file": "confirm-lsp-application-full.html"
+ },
+ "signup-talk": {
+  "name": "ClickBSL Website \u2013 Message received (talk to us)",
+  "subject": "Thanks for getting in touch",
+  "preview": "We've got your message. Here's what happens next.",
+  "file": "confirm-signup-talk.html"
  }
 }
