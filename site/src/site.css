@@ -12,6 +12,7 @@
 #cbsite a{color:var(--blue);text-underline-offset:3px}
 #cbsite a:hover{color:var(--blue-d)}
 #cbsite :focus-visible{outline:3px solid var(--pink);outline-offset:3px;border-radius:4px}
+#cbsite h1[tabindex="-1"]:focus{outline:none}
 #cbsite .wrap{max-width:var(--max);margin:0 auto;padding:0 var(--gut)}
 #cbsite .skip{position:absolute;left:-9999px;top:8px;background:var(--ink);color:#fff;padding:10px 16px;border-radius:var(--r-s);z-index:50}
 #cbsite .skip:focus{left:12px}
