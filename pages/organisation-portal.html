@@ -102,6 +102,49 @@ const SVC = { onsite: 'In person', remote: 'Remote video', on_demand: 'On demand
 const svc = s => SVC[s] || label(s);
 const STATUS_TONE = { requested: 'a', offered: 'bl', confirmed: 'g', in_progress: 'g', completed: 'g', timesheet_in: 'bl', invoiced: 'bl', paid: 'g', cancelled: 'r', unfilled: 'r', active: 'g', low: 'a', exhausted: 'r', expired: 'r', pending: 'a', sent: 'bl', accepted: 'g', declined: 'r' };
 const badge = s => `<span class="b ${STATUS_TONE[s] || ''}">${esc(label(s))}</span>`;
+const INV_TONE = { draft: '', sent: 'bl', part_paid: 'a', paid: 'g', void: 'r' };
+const invBadge = i => {
+  const overdue = ['sent', 'part_paid'].includes(i.status) && i.due_date && daysTo(i.due_date) < 0;
+  return overdue ? `<span class="b r">Overdue ${-daysTo(i.due_date)}d</span>` : `<span class="b ${INV_TONE[i.status] || ''}">${esc({ part_paid: 'Part paid' }[i.status] || label(i.status))}</span>`;
+};
+const owing = i => Math.max(0, Number(i.total) - Number(i.amount_paid || 0));
+function csv(name, rows) {
+  const s = rows.map(r => r.map(v => { v = v == null ? '' : String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(',')).join('\n');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([s], { type: 'text/csv' })); a.download = name; document.body.appendChild(a); a.click(); a.remove();
+}
+function printDoc(title, body) {
+  const w = window.open('', '_blank');
+  if (!w) return flash('Your browser blocked the new window. Allow pop-ups for this page and try again.', true);
+  w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(title)}</title><style>
+    body{font-family:Montserrat,Arial,sans-serif;color:#04193f;margin:32px;font-size:13px}h1{font-size:22px;margin:0 0 4px}h2{font-size:15px;margin:18px 0 6px}
+    table{width:100%;border-collapse:collapse;margin-top:8px}th,td{text-align:left;padding:6px 8px;border-bottom:1px solid #e2e8f2}th{font-size:11px;text-transform:uppercase;color:#5b6b85}
+    td.r,th.r{text-align:right}.muted{color:#5b6b85}.box{display:flex;justify-content:space-between;gap:24px;margin:14px 0}.tot td{font-weight:700}
+    .note{margin-top:22px;padding:10px 12px;background:#f3f6fb;border-radius:8px}img{height:42px}@media print{button{display:none}}</style></head>
+    <body><button onclick="print()" style="float:right;padding:8px 14px">Print / save as PDF</button>${body}</body></html>`);
+  w.document.close();
+}
+
+
+// ---- invoices shown in the client and organisation portals ----
+function invoiceDoc(i, info) {
+  const L = i.lines || [], vat = Number(i.vat || 0);
+  return `<img src="${LOGO}" alt="ClickBSL"><div class="box"><div><h1>Invoice ${esc(i.invoice_number || '')}</h1><div class="muted">Issued ${fdatey(i.issue_date)} · due ${fdatey(i.due_date)}</div></div>
+    <div style="text-align:right"><b>${esc(i.payer_name || '')}</b>${i.po_number ? '<div>PO ' + esc(i.po_number) + '</div>' : ''}${i.atw_reference ? '<div>Access to Work ' + esc(i.atw_reference) + '</div>' : ''}</div></div>
+    <table><tr><th>Date</th><th>Session</th><th class="r">Amount</th></tr>${L.map(l => `<tr><td>${fdatey(l.date)}</td><td>${esc(svc(l.service))}${l.reference ? ' · ' + esc(l.reference) : ''}${l.deaf_person ? ' · for ' + esc(l.deaf_person) : ''}${l.minutes ? ' · ' + hmin(l.minutes) : ''}</td><td class="r">£${Number(l.amount).toFixed(2)}</td></tr>`).join('')}
+    <tr><td></td><td class="r">Net</td><td class="r">£${Number(i.subtotal).toFixed(2)}</td></tr><tr><td></td><td class="r">VAT</td><td class="r">£${vat.toFixed(2)}</td></tr>
+    <tr class="tot"><td></td><td class="r">Total</td><td class="r">£${Number(i.total).toFixed(2)}</td></tr>${Number(i.amount_paid) ? `<tr><td></td><td class="r">Paid</td><td class="r">£${Number(i.amount_paid).toFixed(2)}</td></tr><tr class="tot"><td></td><td class="r">Still to pay</td><td class="r">£${owing(i).toFixed(2)}</td></tr>` : ''}</table>
+    ${info && info.bank_details && i.status !== 'paid' ? `<div class="note"><b>Pay by bank transfer</b><br>${esc(info.bank_details).replace(/\n/g, '<br>')}<br>Reference: ${esc(i.invoice_number || '')}</div>` : ''}
+    <p class="muted" style="margin-top:18px">This is a copy for your records. The official invoice is the one we emailed you.</p>`;
+}
+const payLink = (i, info) => info && info.pay_link_template && i.crm_invoice_id && ['sent', 'part_paid'].includes(i.status) ? info.pay_link_template.replace('{id}', encodeURIComponent(i.crm_invoice_id)) : null;
+function invoicesCard(list, info, title = 'Invoices') {
+  const due = list.filter(i => ['sent', 'part_paid'].includes(i.status)), owed = due.reduce((s, i) => s + owing(i), 0);
+  return `<div class="card" style="margin-top:16px"><div class="row" style="justify-content:space-between"><h2 style="margin:0">${title}</h2>${due.length ? `<span><b>${gbp(owed.toFixed(2))}</b> <span class="muted small">to pay${due.some(i => i.due_date && daysTo(i.due_date) < 0) ? ' · <span style="color:#9b1f1f">some overdue</span>' : ''}</span></span>` : ''}</div>
+    ${list.length ? `<table style="margin-top:8px"><tr><th>Invoice</th><th>Period</th><th>Total</th><th>Status</th><th></th></tr>${list.map(i => { const u = payLink(i, info); return `<tr><td><b>${esc(i.invoice_number || '–')}</b><div class="muted small">issued ${fdatey(i.issue_date)}${i.po_number ? ' · PO ' + esc(i.po_number) : ''}</div></td><td class="small">${fdate(i.period_start)} – ${fdatey(i.period_end)}</td><td>${gbp(Number(i.total).toFixed(2))}${Number(i.amount_paid) && i.status !== 'paid' ? `<div class="muted small">${gbp(owing(i).toFixed(2))} left</div>` : ''}</td><td>${invBadge(i)}${['sent', 'part_paid'].includes(i.status) && i.due_date && daysTo(i.due_date) >= 0 ? `<div class="muted small">due ${fdate(i.due_date)}</div>` : ''}</td>
+      <td style="text-align:right;white-space:nowrap"><button class="sm sec" data-act="inv-view" data-id="${i.id}">View</button>${u ? ` <a class="btn sm" href="${esc(u)}" target="_blank" rel="noopener">Pay</a>` : ''}</td></tr>`; }).join('')}</table>
+      ${due.length && !due.some(i => payLink(i, info)) ? '<p class="muted small">To pay by card, use the link in the invoice email we sent you.' + (info && info.bank_details ? ' Bank transfer details are on each invoice.' : '') + '</p>' : ''}` : '<div class="empty">No invoices yet.</div>'}</div>`;
+}
+
 const tile = (l, v, s = '', rag = '') => `<div class="tile ${rag ? 'rag-' + rag : ''}"><div class="l">${esc(l)}</div><div class="v">${v}</div><div class="s">${s}</div></div>`;
 const who = b => b.support_type === 'csw' ? 'CSW' : 'Interpreter';
 const when = b => `${fdate(b.start_date)} · ${esc(b.start_time || '')}`;
@@ -247,7 +290,11 @@ async function LOAD() {
     q(sb.from('people').select('id,first_name,last_name,email,phone,roles,org_admin').eq('organisation_id', orgId).order('first_name')),
     q(sb.from('funding_accounts').select('*').eq('organisation_id', orgId).order('end_date', { ascending: false })),
   ]);
-  return { V: { viewAs: staff }, staff, orgs, org: orgRows[0], bookings, team, funding };
+  const [invoices, info] = await Promise.all([
+    q(sb.from('invoices').select('*').eq('organisation_id', orgId).in('status', ['sent', 'part_paid', 'paid']).order('issue_date', { ascending: false }).limit(60)),
+    sb.rpc('invoice_pay_info').then(r => r.data || {}),
+  ]);
+  return { V: { viewAs: staff }, staff, orgs, org: orgRows[0], bookings, team, funding, invoices, info };
 }
 
 const ORG_TABS = [['bookings', 'Bookings'], ['book', 'Book support'], ['team', 'Team'], ['spend', 'Spend & invoices']];
@@ -357,12 +404,19 @@ function spendView(D) {
     <div class="card"><h2>Spend by person</h2>${Object.keys(people).length ? Object.entries(people).sort((a, b) => b[1] - a[1]).map(([n, v]) => `<div class="hbar"><span>${esc(n)}</span><div class="bar"><i style="width:${Math.round(100 * v / maxP)}%"></i></div><b>${gbp(v)}</b></div>`).join('') : '<div class="empty">No charges yet.</div>'}</div>
     <div class="card"><h2>Spend by month</h2>${Object.keys(months).length ? `<table><tr><th>Month</th><th style="text-align:right">Spend</th></tr>${Object.entries(months).map(([m, v]) => `<tr><td>${m}</td><td style="text-align:right">${gbp(v)}</td></tr>`).join('')}</table>` : '<div class="empty">No charges yet.</div>'}</div>
   </div>
-  <div class="card" style="margin-top:16px"><h2>Completed work and invoices</h2>${inv.length ? `<table><tr><th>Date</th><th>Reference</th><th>For</th><th>PO</th><th>Amount</th><th>Status</th></tr>
+  ${invoicesCard(D.invoices || [], D.info)}
+  <div class="card" style="margin-top:16px"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Completed work</h2>${inv.length ? '<button class="sm sec" data-act="spend-csv">Download CSV</button>' : ''}</div>${inv.length ? `<table style="margin-top:8px"><tr><th>Date</th><th>Reference</th><th>For</th><th>PO</th><th>Amount</th><th>Status</th></tr>
     ${inv.map(b => `<tr><td>${fdatey(b.start_date)}</td><td>${esc(b.reference)}</td><td>${esc(b.deaf_person_name || b.client_name || '–')}</td><td>${esc(b.po_number || '–')}</td><td>${gbp(b.charge_total)}</td><td>${badge(b.status === 'completed' || b.status === 'timesheet_in' ? 'pending' : b.status)}</td></tr>`).join('')}</table>
-    <p class="muted small" style="margin-top:10px">Invoice PDFs will appear here once invoicing is connected to Xero.</p>` : '<div class="empty">No completed work yet.</div>'}</div>`;
+    <p class="muted small" style="margin-top:10px">Amounts are before VAT. Completed sessions are invoiced monthly.</p>` : '<div class="empty">No completed work yet.</div>'}</div>`;
 }
 
 async function ACT(act, t) {
+  if (act === 'inv-view') { const i = S.data.invoices.find(x => x.id === t.dataset.id); if (i) printDoc('Invoice ' + (i.invoice_number || ''), invoiceDoc(i, S.data.info)); return; }
+  if (act === 'spend-csv') {
+    const rows = [['Date', 'Reference', 'For', 'Booked by', 'Service', 'PO', 'Minutes', 'Amount (ex VAT)', 'Status']];
+    S.data.bookings.filter(b => b.charge_total).forEach(b => rows.push([b.start_date, b.reference, b.deaf_person_name || b.client_name || '', (b.booker_id && S.data.team.find(p => p.id === b.booker_id) ? fullName(S.data.team.find(p => p.id === b.booker_id)) : ''), svc(b.service), b.po_number || '', b.actual_minutes || b.duration_minutes || '', Number(b.charge_total).toFixed(2), b.status]));
+    return csv(`clickbsl-${(S.data.org.name || 'spend').toLowerCase().replace(/[^a-z0-9]+/g, '-')}-spend.csv`, rows);
+  }
   if (act === 'tab') { S.ui.tab = t.dataset.tab; S.ui.cancel = null; return draw(); }
   if (act === 'svc') { S.ui.form.service = t.dataset.svc; return draw(); }
   if (act === 'book-for') { S.ui.tab = 'book'; draw(); const s = root.querySelector('#f-client'); if (s) s.value = t.dataset.id; return; }

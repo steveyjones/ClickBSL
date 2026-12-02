@@ -14,7 +14,11 @@ async function LOAD() {
     q(sb.from('people').select('id,first_name,last_name,email,phone,roles,org_admin').eq('organisation_id', orgId).order('first_name')),
     q(sb.from('funding_accounts').select('*').eq('organisation_id', orgId).order('end_date', { ascending: false })),
   ]);
-  return { V: { viewAs: staff }, staff, orgs, org: orgRows[0], bookings, team, funding };
+  const [invoices, info] = await Promise.all([
+    q(sb.from('invoices').select('*').eq('organisation_id', orgId).in('status', ['sent', 'part_paid', 'paid']).order('issue_date', { ascending: false }).limit(60)),
+    sb.rpc('invoice_pay_info').then(r => r.data || {}),
+  ]);
+  return { V: { viewAs: staff }, staff, orgs, org: orgRows[0], bookings, team, funding, invoices, info };
 }
 
 const ORG_TABS = [['bookings', 'Bookings'], ['book', 'Book support'], ['team', 'Team'], ['spend', 'Spend & invoices']];
@@ -124,12 +128,19 @@ function spendView(D) {
     <div class="card"><h2>Spend by person</h2>${Object.keys(people).length ? Object.entries(people).sort((a, b) => b[1] - a[1]).map(([n, v]) => `<div class="hbar"><span>${esc(n)}</span><div class="bar"><i style="width:${Math.round(100 * v / maxP)}%"></i></div><b>${gbp(v)}</b></div>`).join('') : '<div class="empty">No charges yet.</div>'}</div>
     <div class="card"><h2>Spend by month</h2>${Object.keys(months).length ? `<table><tr><th>Month</th><th style="text-align:right">Spend</th></tr>${Object.entries(months).map(([m, v]) => `<tr><td>${m}</td><td style="text-align:right">${gbp(v)}</td></tr>`).join('')}</table>` : '<div class="empty">No charges yet.</div>'}</div>
   </div>
-  <div class="card" style="margin-top:16px"><h2>Completed work and invoices</h2>${inv.length ? `<table><tr><th>Date</th><th>Reference</th><th>For</th><th>PO</th><th>Amount</th><th>Status</th></tr>
+  ${invoicesCard(D.invoices || [], D.info)}
+  <div class="card" style="margin-top:16px"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Completed work</h2>${inv.length ? '<button class="sm sec" data-act="spend-csv">Download CSV</button>' : ''}</div>${inv.length ? `<table style="margin-top:8px"><tr><th>Date</th><th>Reference</th><th>For</th><th>PO</th><th>Amount</th><th>Status</th></tr>
     ${inv.map(b => `<tr><td>${fdatey(b.start_date)}</td><td>${esc(b.reference)}</td><td>${esc(b.deaf_person_name || b.client_name || '–')}</td><td>${esc(b.po_number || '–')}</td><td>${gbp(b.charge_total)}</td><td>${badge(b.status === 'completed' || b.status === 'timesheet_in' ? 'pending' : b.status)}</td></tr>`).join('')}</table>
-    <p class="muted small" style="margin-top:10px">Invoice PDFs will appear here once invoicing is connected to Xero.</p>` : '<div class="empty">No completed work yet.</div>'}</div>`;
+    <p class="muted small" style="margin-top:10px">Amounts are before VAT. Completed sessions are invoiced monthly.</p>` : '<div class="empty">No completed work yet.</div>'}</div>`;
 }
 
 async function ACT(act, t) {
+  if (act === 'inv-view') { const i = S.data.invoices.find(x => x.id === t.dataset.id); if (i) printDoc('Invoice ' + (i.invoice_number || ''), invoiceDoc(i, S.data.info)); return; }
+  if (act === 'spend-csv') {
+    const rows = [['Date', 'Reference', 'For', 'Booked by', 'Service', 'PO', 'Minutes', 'Amount (ex VAT)', 'Status']];
+    S.data.bookings.filter(b => b.charge_total).forEach(b => rows.push([b.start_date, b.reference, b.deaf_person_name || b.client_name || '', (b.booker_id && S.data.team.find(p => p.id === b.booker_id) ? fullName(S.data.team.find(p => p.id === b.booker_id)) : ''), svc(b.service), b.po_number || '', b.actual_minutes || b.duration_minutes || '', Number(b.charge_total).toFixed(2), b.status]));
+    return csv(`clickbsl-${(S.data.org.name || 'spend').toLowerCase().replace(/[^a-z0-9]+/g, '-')}-spend.csv`, rows);
+  }
   if (act === 'tab') { S.ui.tab = t.dataset.tab; S.ui.cancel = null; return draw(); }
   if (act === 'svc') { S.ui.form.service = t.dataset.svc; return draw(); }
   if (act === 'book-for') { S.ui.tab = 'book'; draw(); const s = root.querySelector('#f-client'); if (s) s.value = t.dataset.id; return; }

@@ -102,6 +102,49 @@ const SVC = { onsite: 'In person', remote: 'Remote video', on_demand: 'On demand
 const svc = s => SVC[s] || label(s);
 const STATUS_TONE = { requested: 'a', offered: 'bl', confirmed: 'g', in_progress: 'g', completed: 'g', timesheet_in: 'bl', invoiced: 'bl', paid: 'g', cancelled: 'r', unfilled: 'r', active: 'g', low: 'a', exhausted: 'r', expired: 'r', pending: 'a', sent: 'bl', accepted: 'g', declined: 'r' };
 const badge = s => `<span class="b ${STATUS_TONE[s] || ''}">${esc(label(s))}</span>`;
+const INV_TONE = { draft: '', sent: 'bl', part_paid: 'a', paid: 'g', void: 'r' };
+const invBadge = i => {
+  const overdue = ['sent', 'part_paid'].includes(i.status) && i.due_date && daysTo(i.due_date) < 0;
+  return overdue ? `<span class="b r">Overdue ${-daysTo(i.due_date)}d</span>` : `<span class="b ${INV_TONE[i.status] || ''}">${esc({ part_paid: 'Part paid' }[i.status] || label(i.status))}</span>`;
+};
+const owing = i => Math.max(0, Number(i.total) - Number(i.amount_paid || 0));
+function csv(name, rows) {
+  const s = rows.map(r => r.map(v => { v = v == null ? '' : String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(',')).join('\n');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([s], { type: 'text/csv' })); a.download = name; document.body.appendChild(a); a.click(); a.remove();
+}
+function printDoc(title, body) {
+  const w = window.open('', '_blank');
+  if (!w) return flash('Your browser blocked the new window. Allow pop-ups for this page and try again.', true);
+  w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(title)}</title><style>
+    body{font-family:Montserrat,Arial,sans-serif;color:#04193f;margin:32px;font-size:13px}h1{font-size:22px;margin:0 0 4px}h2{font-size:15px;margin:18px 0 6px}
+    table{width:100%;border-collapse:collapse;margin-top:8px}th,td{text-align:left;padding:6px 8px;border-bottom:1px solid #e2e8f2}th{font-size:11px;text-transform:uppercase;color:#5b6b85}
+    td.r,th.r{text-align:right}.muted{color:#5b6b85}.box{display:flex;justify-content:space-between;gap:24px;margin:14px 0}.tot td{font-weight:700}
+    .note{margin-top:22px;padding:10px 12px;background:#f3f6fb;border-radius:8px}img{height:42px}@media print{button{display:none}}</style></head>
+    <body><button onclick="print()" style="float:right;padding:8px 14px">Print / save as PDF</button>${body}</body></html>`);
+  w.document.close();
+}
+
+
+// ---- invoices shown in the client and organisation portals ----
+function invoiceDoc(i, info) {
+  const L = i.lines || [], vat = Number(i.vat || 0);
+  return `<img src="${LOGO}" alt="ClickBSL"><div class="box"><div><h1>Invoice ${esc(i.invoice_number || '')}</h1><div class="muted">Issued ${fdatey(i.issue_date)} · due ${fdatey(i.due_date)}</div></div>
+    <div style="text-align:right"><b>${esc(i.payer_name || '')}</b>${i.po_number ? '<div>PO ' + esc(i.po_number) + '</div>' : ''}${i.atw_reference ? '<div>Access to Work ' + esc(i.atw_reference) + '</div>' : ''}</div></div>
+    <table><tr><th>Date</th><th>Session</th><th class="r">Amount</th></tr>${L.map(l => `<tr><td>${fdatey(l.date)}</td><td>${esc(svc(l.service))}${l.reference ? ' · ' + esc(l.reference) : ''}${l.deaf_person ? ' · for ' + esc(l.deaf_person) : ''}${l.minutes ? ' · ' + hmin(l.minutes) : ''}</td><td class="r">£${Number(l.amount).toFixed(2)}</td></tr>`).join('')}
+    <tr><td></td><td class="r">Net</td><td class="r">£${Number(i.subtotal).toFixed(2)}</td></tr><tr><td></td><td class="r">VAT</td><td class="r">£${vat.toFixed(2)}</td></tr>
+    <tr class="tot"><td></td><td class="r">Total</td><td class="r">£${Number(i.total).toFixed(2)}</td></tr>${Number(i.amount_paid) ? `<tr><td></td><td class="r">Paid</td><td class="r">£${Number(i.amount_paid).toFixed(2)}</td></tr><tr class="tot"><td></td><td class="r">Still to pay</td><td class="r">£${owing(i).toFixed(2)}</td></tr>` : ''}</table>
+    ${info && info.bank_details && i.status !== 'paid' ? `<div class="note"><b>Pay by bank transfer</b><br>${esc(info.bank_details).replace(/\n/g, '<br>')}<br>Reference: ${esc(i.invoice_number || '')}</div>` : ''}
+    <p class="muted" style="margin-top:18px">This is a copy for your records. The official invoice is the one we emailed you.</p>`;
+}
+const payLink = (i, info) => info && info.pay_link_template && i.crm_invoice_id && ['sent', 'part_paid'].includes(i.status) ? info.pay_link_template.replace('{id}', encodeURIComponent(i.crm_invoice_id)) : null;
+function invoicesCard(list, info, title = 'Invoices') {
+  const due = list.filter(i => ['sent', 'part_paid'].includes(i.status)), owed = due.reduce((s, i) => s + owing(i), 0);
+  return `<div class="card" style="margin-top:16px"><div class="row" style="justify-content:space-between"><h2 style="margin:0">${title}</h2>${due.length ? `<span><b>${gbp(owed.toFixed(2))}</b> <span class="muted small">to pay${due.some(i => i.due_date && daysTo(i.due_date) < 0) ? ' · <span style="color:#9b1f1f">some overdue</span>' : ''}</span></span>` : ''}</div>
+    ${list.length ? `<table style="margin-top:8px"><tr><th>Invoice</th><th>Period</th><th>Total</th><th>Status</th><th></th></tr>${list.map(i => { const u = payLink(i, info); return `<tr><td><b>${esc(i.invoice_number || '–')}</b><div class="muted small">issued ${fdatey(i.issue_date)}${i.po_number ? ' · PO ' + esc(i.po_number) : ''}</div></td><td class="small">${fdate(i.period_start)} – ${fdatey(i.period_end)}</td><td>${gbp(Number(i.total).toFixed(2))}${Number(i.amount_paid) && i.status !== 'paid' ? `<div class="muted small">${gbp(owing(i).toFixed(2))} left</div>` : ''}</td><td>${invBadge(i)}${['sent', 'part_paid'].includes(i.status) && i.due_date && daysTo(i.due_date) >= 0 ? `<div class="muted small">due ${fdate(i.due_date)}</div>` : ''}</td>
+      <td style="text-align:right;white-space:nowrap"><button class="sm sec" data-act="inv-view" data-id="${i.id}">View</button>${u ? ` <a class="btn sm" href="${esc(u)}" target="_blank" rel="noopener">Pay</a>` : ''}</td></tr>`; }).join('')}</table>
+      ${due.length && !due.some(i => payLink(i, info)) ? '<p class="muted small">To pay by card, use the link in the invoice email we sent you.' + (info && info.bank_details ? ' Bank transfer details are on each invoice.' : '') + '</p>' : ''}` : '<div class="empty">No invoices yet.</div>'}</div>`;
+}
+
 const tile = (l, v, s = '', rag = '') => `<div class="tile ${rag ? 'rag-' + rag : ''}"><div class="l">${esc(l)}</div><div class="v">${v}</div><div class="s">${s}</div></div>`;
 const who = b => b.support_type === 'csw' ? 'CSW' : 'Interpreter';
 const when = b => `${fdate(b.start_date)} · ${esc(b.start_time || '')}`;
@@ -260,28 +303,6 @@ const thisMonth = () => ymd(new Date()).slice(0, 7);
 const lastMonth = () => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - 1); return ymd(d).slice(0, 7); };
 const monthName = m => new Date(m + '-15').toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
 const KIND = { organisation: 'Organisation', atw: 'Access to Work', contract: 'Contract', client: 'Client', prepaid: 'Prepaid' };
-const INV_TONE = { draft: '', sent: 'bl', part_paid: 'a', paid: 'g', void: 'r' };
-const invBadge = i => {
-  const overdue = ['sent', 'part_paid'].includes(i.status) && i.due_date && daysTo(i.due_date) < 0;
-  return overdue ? `<span class="b r">Overdue ${-daysTo(i.due_date)}d</span>` : `<span class="b ${INV_TONE[i.status] || ''}">${esc({ part_paid: 'Part paid' }[i.status] || label(i.status))}</span>`;
-};
-const owing = i => Math.max(0, Number(i.total) - Number(i.amount_paid || 0));
-function csv(name, rows) {
-  const s = rows.map(r => r.map(v => { v = v == null ? '' : String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(',')).join('\n');
-  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([s], { type: 'text/csv' })); a.download = name; document.body.appendChild(a); a.click(); a.remove();
-}
-function printDoc(title, body) {
-  const w = window.open('', '_blank');
-  if (!w) return flash('Your browser blocked the new window. Allow pop-ups for this page and try again.', true);
-  w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(title)}</title><style>
-    body{font-family:Montserrat,Arial,sans-serif;color:#04193f;margin:32px;font-size:13px}h1{font-size:22px;margin:0 0 4px}h2{font-size:15px;margin:18px 0 6px}
-    table{width:100%;border-collapse:collapse;margin-top:8px}th,td{text-align:left;padding:6px 8px;border-bottom:1px solid #e2e8f2}th{font-size:11px;text-transform:uppercase;color:#5b6b85}
-    td.r,th.r{text-align:right}.muted{color:#5b6b85}.box{display:flex;justify-content:space-between;gap:24px;margin:14px 0}.tot td{font-weight:700}
-    .note{margin-top:22px;padding:10px 12px;background:#f3f6fb;border-radius:8px}img{height:42px}@media print{button{display:none}}</style></head>
-    <body><button onclick="print()" style="float:right;padding:8px 14px">Print / save as PDF</button>${body}</body></html>`);
-  w.document.close();
-}
-
 function VIEW(D) {
   const tab = S.ui.ftab || 'overview';
   const tabs = [['overview', 'Overview'], ['ready', `Ready to invoice${D.ready.filter(r => r.payer.kind !== 'prepaid').length ? ' (' + new Set(D.ready.filter(r => r.payer.kind !== 'prepaid').map(r => r.payer.key)).size + ')' : ''}`],
@@ -590,7 +611,9 @@ function settingsView(D) {
     <label class="small">CRM user ID for sending invoices <span class="muted">(Settings → My staff in the CRM)</span><br><input id="fs-user" value="${esc(f.crm_user_id || '')}" placeholder="Leave blank to send from the CRM by hand"></label>
     <label class="small" style="grid-column:1/-1">Note printed on every invoice<br><input id="fs-note" style="width:100%" value="${esc(f.invoice_note || '')}"></label>
     <label class="small"><input type="checkbox" id="fs-auto" ${f.auto_invoices ? 'checked' : ''}> Create last month's draft invoices automatically on the 1st (7am)</label>
-    <label class="small">Email the summary to <span class="muted">(comma-separated)</span><br><input id="fs-notify" style="width:100%" value="${esc((f.notify_emails || []).join(', '))}"></label></div>
+    <label class="small">Email the summary to <span class="muted">(comma-separated)</span><br><input id="fs-notify" style="width:100%" value="${esc((f.notify_emails || []).join(', '))}"></label>
+    <label class="small" style="grid-column:1/-1">Bank details shown to clients <span class="muted">(leave blank to hide)</span><br><textarea id="fs-bank" rows="3" style="width:100%" placeholder="ClickBSL Ltd · sort code 00-00-00 · account 00000000">${esc(f.bank_details || '')}</textarea></label>
+    <label class="small" style="grid-column:1/-1">Online payment link <span class="muted">(open any sent invoice in the CRM, copy its link, and replace the invoice id with {id}. Leave blank to hide the Pay button.)</span><br><input id="fs-paylink" style="width:100%" value="${esc(f.pay_link_template || '')}" placeholder="https://…/invoice/{id}"></label></div>
     <div style="margin-top:12px"><button data-act="fs-save">Save settings</button></div>
     <p class="muted small">Check the VAT rate with your accountant. It's applied to new invoices only. Interpreters' VAT numbers are set on the Bookings page (Edit interpreter).</p></div>`;
 }
@@ -797,7 +820,9 @@ async function ACT(act, t) {
   if (act === 'fs-save') {
     const v = id => root.querySelector('#' + id).value.trim();
     const value = { ...FIN(), vat_rate: Number(v('fs-vat') || 0), payment_terms_days: Number(v('fs-terms') || 30), self_bill_vat_rate: Number(v('fs-sbvat') || 0), crm_user_id: v('fs-user') || null, invoice_note: v('fs-note'), auto_invoices: root.querySelector('#fs-auto').checked,
-      notify_emails: v('fs-notify').split(/[,;\s]+/).map(x => x.trim()).filter(x => /^\S+@\S+\.\S+$/.test(x)) };
+      notify_emails: v('fs-notify').split(/[,;\s]+/).map(x => x.trim()).filter(x => /^\S+@\S+\.\S+$/.test(x)),
+      bank_details: v('fs-bank') || null, pay_link_template: v('fs-paylink') || null };
+    if (value.pay_link_template && !/^https:\/\/\S+\{id\}/.test(value.pay_link_template)) return flash('The payment link must start with https:// and contain {id}.', true);
     const { error } = await sb.from('app_settings').update({ value }).eq('key', 'finance');
     if (error) return flash(error.message, true);
     await load(); return flash('Finance settings saved.');

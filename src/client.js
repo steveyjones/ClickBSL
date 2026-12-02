@@ -9,7 +9,11 @@ async function LOAD() {
   ]);
   const ids = bookings.map(b => b.id);
   const sheets = ids.length ? await q(sb.from('timesheets').select('id, booking_id, start_time, end_time, worked_minutes, status, submitted_at').in('booking_id', ids).in('status', ['submitted'])) : [];
-  return { V, subj: V.subject, bookings, funding, sheets };
+  const [invoices, info] = await Promise.all([
+    q(sb.from('invoices').select('*').eq('person_id', me).in('status', ['sent', 'part_paid', 'paid']).order('issue_date', { ascending: false }).limit(24)),
+    sb.rpc('invoice_pay_info').then(r => r.data || {}),
+  ]);
+  return { V, subj: V.subject, bookings, funding, sheets, invoices, info };
 }
 
 function VIEW(D) {
@@ -48,7 +52,7 @@ function VIEW(D) {
       <div class="small muted">${f.award_amount ? `${gbp(f.amount_used)} used of ${gbp(f.award_amount)} · <b>${gbp(f.amount_remaining)} left</b>` : f.minutes_allowance ? `${num(f.minutes_used)} of ${num(f.minutes_allowance)} minutes used` : ''} · ends ${fdatey(f.end_date)}</div>
       ${a === 'ending' ? '<div class="msg small">Your award ends soon. Start your renewal with Access to Work now so support isn\'t interrupted.</div>' : a === 'low' ? '<div class="msg small">Your funding is running low. Talk to us or Access to Work about topping it up.</div>' : ''}</div>`; }).join('') : '<div class="empty">No funding on file.</div>'}</div>
     <div class="card"><h2>Past and cancelled</h2>${past.length ? `<table><tr><th>When</th><th>Support</th><th>Interpreter</th><th>Status</th><th></th></tr>${past.map(b => row(b, false)).join('')}</table>` : '<div class="empty">Nothing yet.</div>'}</div>
-  </div>`;
+  </div>${(D.invoices || []).length ? invoicesCard(D.invoices, D.info) : ''}`;
 }
 
 async function ACT(act, t) {
@@ -58,6 +62,7 @@ async function ACT(act, t) {
     if (error) return flash(error.message, true);
     S.ui.query = null; await load(); return flash(ok ? 'Thanks, session confirmed.' : "Thanks, we'll look into it and get back to you.");
   }
+  if (act === 'inv-view') { const i = S.data.invoices.find(x => x.id === t.dataset.id); if (i) printDoc('Invoice ' + (i.invoice_number || ''), invoiceDoc(i, S.data.info)); return; }
   if (act === 'ts-query') { S.ui.query = t.dataset.id; return draw(); }
   if (act === 'cancel') { S.ui.cancel = t.dataset.id; return draw(); }
   if (act === 'keep') { S.ui.cancel = null; return draw(); }

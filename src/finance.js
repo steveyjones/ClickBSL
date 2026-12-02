@@ -27,28 +27,6 @@ const thisMonth = () => ymd(new Date()).slice(0, 7);
 const lastMonth = () => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - 1); return ymd(d).slice(0, 7); };
 const monthName = m => new Date(m + '-15').toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
 const KIND = { organisation: 'Organisation', atw: 'Access to Work', contract: 'Contract', client: 'Client', prepaid: 'Prepaid' };
-const INV_TONE = { draft: '', sent: 'bl', part_paid: 'a', paid: 'g', void: 'r' };
-const invBadge = i => {
-  const overdue = ['sent', 'part_paid'].includes(i.status) && i.due_date && daysTo(i.due_date) < 0;
-  return overdue ? `<span class="b r">Overdue ${-daysTo(i.due_date)}d</span>` : `<span class="b ${INV_TONE[i.status] || ''}">${esc({ part_paid: 'Part paid' }[i.status] || label(i.status))}</span>`;
-};
-const owing = i => Math.max(0, Number(i.total) - Number(i.amount_paid || 0));
-function csv(name, rows) {
-  const s = rows.map(r => r.map(v => { v = v == null ? '' : String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(',')).join('\n');
-  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([s], { type: 'text/csv' })); a.download = name; document.body.appendChild(a); a.click(); a.remove();
-}
-function printDoc(title, body) {
-  const w = window.open('', '_blank');
-  if (!w) return flash('Your browser blocked the new window. Allow pop-ups for this page and try again.', true);
-  w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(title)}</title><style>
-    body{font-family:Montserrat,Arial,sans-serif;color:#04193f;margin:32px;font-size:13px}h1{font-size:22px;margin:0 0 4px}h2{font-size:15px;margin:18px 0 6px}
-    table{width:100%;border-collapse:collapse;margin-top:8px}th,td{text-align:left;padding:6px 8px;border-bottom:1px solid #e2e8f2}th{font-size:11px;text-transform:uppercase;color:#5b6b85}
-    td.r,th.r{text-align:right}.muted{color:#5b6b85}.box{display:flex;justify-content:space-between;gap:24px;margin:14px 0}.tot td{font-weight:700}
-    .note{margin-top:22px;padding:10px 12px;background:#f3f6fb;border-radius:8px}img{height:42px}@media print{button{display:none}}</style></head>
-    <body><button onclick="print()" style="float:right;padding:8px 14px">Print / save as PDF</button>${body}</body></html>`);
-  w.document.close();
-}
-
 function VIEW(D) {
   const tab = S.ui.ftab || 'overview';
   const tabs = [['overview', 'Overview'], ['ready', `Ready to invoice${D.ready.filter(r => r.payer.kind !== 'prepaid').length ? ' (' + new Set(D.ready.filter(r => r.payer.kind !== 'prepaid').map(r => r.payer.key)).size + ')' : ''}`],
@@ -357,7 +335,9 @@ function settingsView(D) {
     <label class="small">CRM user ID for sending invoices <span class="muted">(Settings → My staff in the CRM)</span><br><input id="fs-user" value="${esc(f.crm_user_id || '')}" placeholder="Leave blank to send from the CRM by hand"></label>
     <label class="small" style="grid-column:1/-1">Note printed on every invoice<br><input id="fs-note" style="width:100%" value="${esc(f.invoice_note || '')}"></label>
     <label class="small"><input type="checkbox" id="fs-auto" ${f.auto_invoices ? 'checked' : ''}> Create last month's draft invoices automatically on the 1st (7am)</label>
-    <label class="small">Email the summary to <span class="muted">(comma-separated)</span><br><input id="fs-notify" style="width:100%" value="${esc((f.notify_emails || []).join(', '))}"></label></div>
+    <label class="small">Email the summary to <span class="muted">(comma-separated)</span><br><input id="fs-notify" style="width:100%" value="${esc((f.notify_emails || []).join(', '))}"></label>
+    <label class="small" style="grid-column:1/-1">Bank details shown to clients <span class="muted">(leave blank to hide)</span><br><textarea id="fs-bank" rows="3" style="width:100%" placeholder="ClickBSL Ltd · sort code 00-00-00 · account 00000000">${esc(f.bank_details || '')}</textarea></label>
+    <label class="small" style="grid-column:1/-1">Online payment link <span class="muted">(open any sent invoice in the CRM, copy its link, and replace the invoice id with {id}. Leave blank to hide the Pay button.)</span><br><input id="fs-paylink" style="width:100%" value="${esc(f.pay_link_template || '')}" placeholder="https://…/invoice/{id}"></label></div>
     <div style="margin-top:12px"><button data-act="fs-save">Save settings</button></div>
     <p class="muted small">Check the VAT rate with your accountant. It's applied to new invoices only. Interpreters' VAT numbers are set on the Bookings page (Edit interpreter).</p></div>`;
 }
@@ -564,7 +544,9 @@ async function ACT(act, t) {
   if (act === 'fs-save') {
     const v = id => root.querySelector('#' + id).value.trim();
     const value = { ...FIN(), vat_rate: Number(v('fs-vat') || 0), payment_terms_days: Number(v('fs-terms') || 30), self_bill_vat_rate: Number(v('fs-sbvat') || 0), crm_user_id: v('fs-user') || null, invoice_note: v('fs-note'), auto_invoices: root.querySelector('#fs-auto').checked,
-      notify_emails: v('fs-notify').split(/[,;\s]+/).map(x => x.trim()).filter(x => /^\S+@\S+\.\S+$/.test(x)) };
+      notify_emails: v('fs-notify').split(/[,;\s]+/).map(x => x.trim()).filter(x => /^\S+@\S+\.\S+$/.test(x)),
+      bank_details: v('fs-bank') || null, pay_link_template: v('fs-paylink') || null };
+    if (value.pay_link_template && !/^https:\/\/\S+\{id\}/.test(value.pay_link_template)) return flash('The payment link must start with https:// and contain {id}.', true);
     const { error } = await sb.from('app_settings').update({ value }).eq('key', 'finance');
     if (error) return flash(error.message, true);
     await load(); return flash('Finance settings saved.');
