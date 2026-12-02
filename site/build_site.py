@@ -37,8 +37,10 @@ V = {
 }
 FONTS = ('<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>'
          '<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800&display=swap" rel="stylesheet">')
-GHL_RESET = ('/* undo GHL wrapper spacing around this element */'
-             '.c-custom-code:has(#cbsite),.c-custom-code:has(#cbsite-mount){padding:0!important;margin:0!important}')
+GHL_RESET = ('/* undo GHL section/row/column spacing and width limits around this element */'
+             ':is(section,.c-section,.c-row,.c-column,.c-wrapper,.c-custom-code,.inner,.vertical,.horizontal,.container,.fullSection,.c-element):has(#cbsite,#cbsite-mount)'
+             '{padding:0!important;margin:0!important;max-width:none!important;width:100%!important;overflow:visible!important}'
+             'body:has(#cbsite,#cbsite-mount){margin:0;overflow-x:clip}')
 
 css = (SRC / 'site.css').read_text()
 partials = (SRC / 'partials.html').read_text()
