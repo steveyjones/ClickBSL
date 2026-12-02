@@ -68,7 +68,7 @@
 #cbsite .hero .note{margin-top:22px;font-size:14px;color:var(--muted)}
 #cbsite .hero-art{position:relative;min-height:520px}
 #cbsite .hero-photo{position:absolute;right:-4%;bottom:0;width:78%;max-width:470px;aspect-ratio:3/4;border-radius:var(--r-l);background:var(--pink-soft);overflow:hidden}
-#cbsite .hero-photo img{width:100%;height:100%;object-fit:cover;object-position:50% 12%}
+#cbsite .hero-photo img{width:100%;height:100%;object-fit:cover;object-position:79% 40%;mix-blend-mode:multiply}
 #cbsite .app{position:absolute;left:0;top:36px;width:min(300px,62%);background:#fff;border-radius:34px;padding:22px 18px 18px;border:1px solid var(--line);box-shadow:0 30px 60px -28px rgba(4,25,63,.45)}
 #cbsite .app-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
 #cbsite .app-top img{height:20px;width:auto}

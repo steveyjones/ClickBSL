@@ -19,7 +19,7 @@ V = {
   'LOGO_WHITE': f'{CDN}/clickbsl-logo-white-800.png',
   'IC_CALL_W': f'{CDN}/icons/call-white.svg', 'IC_MEET_W': f'{CDN}/icons/meet-white.svg',
   'IC_RW_W': f'{CDN}/icons/read-write-white.svg', 'IC_TECH_W': f'{CDN}/icons/tech-white.svg',
-  'IMG_HERO': MEDIA.format(w=900, f='2f7d9018-b23e-41aa-b715-4290434149e1.png'),
+  'IMG_HERO': MEDIA.format(w=1600, f='697c999266e7ca809123d284.png'),
   'IMG_WORK': MEDIA.format(w=900, f='69b83a953e6072001442bd63.png'),
   'IMG_APRIL': MEDIA.format(w=400, f='693806f5578cc77e03add119.jpg'),
   'IMG_LUCY': MEDIA.format(w=400, f='69c2b08ff383741d60f41d7d.png'),
