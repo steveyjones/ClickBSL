@@ -1,0 +1,38 @@
+{
+ "T1": {
+  "name": "ClickBSL Transition 1 \u2013 Announcement",
+  "subject": "An exciting new chapter for our interpreting services",
+  "preview": "Positive Signs interpreting and ClickBSL are coming together as one service.",
+  "file": "transition/T1.html"
+ },
+ "T2": {
+  "name": "ClickBSL Transition 2 \u2013 Agreement ready to sign",
+  "subject": "Please sign your ClickBSL agreement",
+  "preview": "Your agreement is ready. It takes about two minutes to sign online.",
+  "file": "transition/T2.html"
+ },
+ "T3": {
+  "name": "ClickBSL Transition 3 \u2013 Agreement reminder",
+  "subject": "Reminder: your ClickBSL agreement is waiting",
+  "preview": "Signing keeps your interpreting bookings running smoothly.",
+  "file": "transition/T3.html"
+ },
+ "T4": {
+  "name": "ClickBSL Transition 4 \u2013 Welcome to ClickBSL",
+  "subject": "Welcome to ClickBSL",
+  "preview": "Your service has moved to ClickBSL. Here's everything you need.",
+  "file": "transition/T4.html"
+ },
+ "T5": {
+  "name": "ClickBSL Transition 5 \u2013 Access to Work supplier update",
+  "subject": "Action needed: tell Access to Work about ClickBSL",
+  "preview": "One extra step so your Access to Work claims keep being paid smoothly.",
+  "file": "transition/T5.html"
+ },
+ "T6": {
+  "name": "ClickBSL Transition 6 \u2013 Expanded services (existing ClickBSL clients)",
+  "subject": "More from ClickBSL: all your interpreting support in one place",
+  "preview": "Pre-booked, in-person, CSWs and live captions, now from ClickBSL too.",
+  "file": "transition/T6.html"
+ }
+}
