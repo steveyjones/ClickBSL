@@ -19,4 +19,4 @@ export const F = {
 };
 
 export const LOGO_URL = 'https://assets.cdn.filesafe.space/jWVYkhK8m7JctGKdVpG4/media/6900bb48e1e55396464c7c63.png';
-export const LOGO_RATIO = 2500 / 475;
+export const LOGO_RATIO = 800 / 152;

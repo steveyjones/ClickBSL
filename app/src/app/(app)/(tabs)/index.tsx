@@ -1,6 +1,6 @@
 import { Redirect, useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Card, H2, Logo, P, Pill, Row, Screen } from '@/components/ui';
 import { MODE_LABEL, SERVICE_LABEL, mins, when } from '@/lib/format';
 import { useSession } from '@/lib/session';
@@ -8,10 +8,10 @@ import { niceError, supabase } from '@/lib/supabase';
 import { C, F } from '@/lib/theme';
 
 const SERVICES = [
-  { mode: 'call', title: 'Call', blurb: 'Phone a hearing person through an interpreter', glyph: '☎' },
-  { mode: 'meet', title: 'Meet', blurb: 'Interpreter for someone in the room with you', glyph: '◐' },
-  { mode: 'read_write', title: 'Read / Write', blurb: 'Help with a letter, form or email', glyph: '✎' },
-  { mode: 'tech', title: 'Tech', blurb: 'Help with a device or app', glyph: '⚙' },
+  { mode: 'call', title: 'Call', blurb: 'Phone a hearing person through an interpreter', icon: require('../../../../assets/icons/call.png') },
+  { mode: 'meet', title: 'Meet', blurb: 'Interpreter for someone in the room with you', icon: require('../../../../assets/icons/meet.png') },
+  { mode: 'read_write', title: 'Read & write', blurb: 'Help with a letter, form or email', icon: require('../../../../assets/icons/read-write.png') },
+  { mode: 'tech', title: 'Tech', blurb: 'Help with a device or app', icon: require('../../../../assets/icons/tech.png') },
 ] as const;
 
 type Funding = { id: string; funding_type: string; minutes_remaining: number | null; amount_remaining: number | null; status: string; services_allowed: string[] | null };
@@ -73,7 +73,7 @@ export default function Home() {
             disabled={!!busy}
             style={({ pressed }) => [st.tile, pressed && { transform: [{ scale: 0.98 }] }, busy === s.mode && { opacity: 0.6 }]}
           >
-            <Text style={st.tileGlyph}>{s.glyph}</Text>
+            <Image source={s.icon} style={st.tileIcon} resizeMode="contain" />
             <Text style={st.tileTitle}>{busy === s.mode ? 'Connecting…' : s.title}</Text>
             <Text style={st.tileBlurb}>{s.blurb}</Text>
           </Pressable>
@@ -115,7 +115,7 @@ const st = StyleSheet.create({
     width: '47.5%', backgroundColor: '#fff', borderRadius: 18, padding: 16, minHeight: 150,
     borderWidth: 1, borderColor: C.line, borderTopWidth: 5, borderTopColor: C.pink,
   },
-  tileGlyph: { fontSize: 28, color: C.blue },
+  tileIcon: { width: 44, height: 44 },
   tileTitle: { fontFamily: F.heavy, fontSize: 19, color: C.deep, marginTop: 8 },
   tileBlurb: { fontSize: 14, color: C.muted, marginTop: 4, lineHeight: 19 },
   link: { fontFamily: F.bold, color: C.blue, fontSize: 16, marginTop: 10 },

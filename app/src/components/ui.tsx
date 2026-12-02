@@ -27,7 +27,7 @@ export function Screen({ children, refreshing, onRefresh, scroll = true }: {
 export function Logo({ height = 34 }: { height?: number }) {
   return (
     <Image
-      source={{ uri: LOGO_URL }}
+      source={require('../../assets/logo.png')}
       style={{ height, width: height * LOGO_RATIO }}
       resizeMode="contain"
       accessibilityLabel="ClickBSL"
