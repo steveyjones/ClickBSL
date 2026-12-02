@@ -22,6 +22,13 @@ def chip(label, value):
             f'<td style="padding:10px 16px 10px 0;{F}font-size:15px;font-weight:700;color:#04193f;">{value}</td></tr></table></td></tr>')
 
 
+def summary(rows):
+    tr = "".join(f'<tr><td style="padding:9px 16px;{F}font-size:14px;color:#4A5878;border-top:{"0" if i == 0 else "1px solid #e3e9f4"};">{k}</td>'
+                 f'<td align="right" style="padding:9px 16px;{F}font-size:15px;font-weight:700;color:#04193f;border-top:{"0" if i == 0 else "1px solid #e3e9f4"};">{v}</td></tr>' for i, (k, v) in enumerate(rows))
+    return (f'<tr><td class="pad" style="padding:4px 40px 0 40px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" '
+            f'style="border:1px solid #d6e0f0;border-radius:12px;">{tr}</table></td></tr>')
+
+
 def build(e):
     paras = "".join(f'<p style="margin:0 0 14px 0;">{p}</p>' for p in e["intro"])
     steps = "".join(step(i + 1, t) for i, t in enumerate(e["steps"]))
@@ -51,13 +58,13 @@ a{{color:#004899;}}
 <div style="{F}font-size:12px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:#E6007E;">{e["eyebrow"]}</div>
 <h1 class="h1" style="margin:8px 0 0 0;{F}font-size:28px;line-height:35px;font-weight:800;color:#04193f;">{e["h1"]}</h1></td></tr>
 <tr><td class="pad" style="padding:18px 40px 0 40px;{F}font-size:16px;line-height:25px;color:#1d2340;">
-<p style="margin:0 0 14px 0;">Hi {{{{default contact.first_name "there"}}}},</p>
+<p style="margin:0 0 14px 0;">Hi {e.get("greet", '{{default contact.first_name "there"}}')},</p>
 {paras}</td></tr>
-{chip(*e["chip"]) if e.get("chip") else ""}
+{chip(*e["chip"]) if e.get("chip") else ""}{summary(e["summary"]) if e.get("summary") else ""}
 <tr><td class="pad" style="padding:14px 40px 0 40px;">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#eef3fb;border-radius:12px;">
 <tr><td style="padding:20px 20px 6px 20px;">
-<div style="{F}font-size:13px;font-weight:700;color:#004899;margin:0 0 12px 0;">What happens next</div>
+<div style="{F}font-size:13px;font-weight:700;color:#004899;margin:0 0 12px 0;">{e.get("steps_title", "What happens next")}</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">{steps}</table>
 </td></tr></table></td></tr>
 <tr><td class="pad btn" align="left" style="padding:26px 40px 6px 40px;">
@@ -138,6 +145,21 @@ EMAILS = {
         button=("Book an interpreter", BOOK), small="Anything to add? Just reply to this email. It comes straight to our team.",
         signoff="Speak soon.",
         footer="You're getting this because you contacted ClickBSL on clickbsl.com."),
+    "receipt": dict(
+        name="ClickBSL – Payment receipt",
+        subject="Your ClickBSL receipt {{receipt.number}}",
+        preview="Thank you for your payment. Your receipt is attached.",
+        greet='{{default receipt.customer.first_name "there"}}',
+        eyebrow="Payment received", h1="Thank you for your payment",
+        intro=["We've received your payment. Your receipt is attached to this email as a PDF, so you can keep it for your records."],
+        summary=[("Receipt number", "{{receipt.number}}"), ("Date paid", "{{receipt.date_paid}}"), ("Amount paid", "{{receipt.currency_symbol}}{{receipt.total_amount}}")],
+        steps_title="Your minutes",
+        steps=["Minutes you've bought are added to your ClickBSL account straight away.",
+               "Open the ClickBSL app or your client portal to see your balance.",
+               "Tap Call, Meet, Read &amp; write or Tech whenever you need an interpreter."],
+        button=("Open my portal", PORTAL), small="Questions about this payment? Just reply to this email. It comes straight to our team.",
+        signoff="Thank you for choosing ClickBSL.",
+        footer="You're getting this because you made a payment to ClickBSL."),
 }
 
 meta = {}

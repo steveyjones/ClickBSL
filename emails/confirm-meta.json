@@ -28,5 +28,11 @@
   "subject": "Thanks for getting in touch",
   "preview": "We've got your message. Here's what happens next.",
   "file": "confirm-signup-talk.html"
+ },
+ "receipt": {
+  "name": "ClickBSL \u2013 Payment receipt",
+  "subject": "Your ClickBSL receipt {{receipt.number}}",
+  "preview": "Thank you for your payment. Your receipt is attached.",
+  "file": "confirm-receipt.html"
  }
 }
