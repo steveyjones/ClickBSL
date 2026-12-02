@@ -20,7 +20,9 @@ async function LOAD() {
   return { bookings, funding, interpreters: people, offers, avail, sheets, receiptUrls: urls, cfg, payments, docs, docUrls };
 }
 
-const OPEN = b => !b.interpreter_id && !['cancelled', 'completed', 'timesheet_in', 'invoiced', 'paid'].includes(b.status);
+// still needs someone: no lead interpreter, or a co-worked job with no co-worker yet
+const NEED = b => (b.interpreter_id ? 0 : 1) + ((b.interpreters_needed || 1) > 1 && !b.coworker_id ? 1 : 0);
+const OPEN = b => NEED(b) > 0 && !['cancelled', 'completed', 'timesheet_in', 'invoiced', 'paid'].includes(b.status);
 
 function rank(b, D) {
   const s = startOf(b), e = endOf(b), out = [];
@@ -32,8 +34,14 @@ function rank(b, D) {
     if (b.interpreter_preference === 'female' && p.gender !== 'female') blocked = 'Client asked for a female interpreter';
     if (b.interpreter_preference === 'male' && p.gender !== 'male') blocked = 'Client asked for a male interpreter';
     if (b.preferred_interpreter && name.toLowerCase().includes(b.preferred_interpreter.toLowerCase().split(' ')[0])) { score += 50; reasons.push('Requested by client'); }
-    const nr = daysTo(p.nrcpd_expiry);
-    if (nr == null || (s && pd(p.nrcpd_expiry) < s)) { score -= 30; reasons.push('NRCPD not valid on the day'); } else score += 10;
+    // mandatory documents: expired on the day blocks; a missing date is flagged for a manual check
+    const day = s ? d0(s) : today();
+    for (const [k, lbl] of [['nrcpd_expiry', 'NRCPD'], ['dbs_expiry', 'DBS'], ['insurance_expiry', 'Insurance']]) {
+      if (!p[k]) { score -= 15; reasons.push(lbl + ' date not on file: check before offering'); }
+      else if (pd(p[k]) < day) blocked = blocked || lbl + ' expires before this session';
+    }
+    if (p.nrcpd_expiry && pd(p.nrcpd_expiry) >= day) score += 10;
+    if (p.id === b.interpreter_id) blocked = 'Already the lead interpreter on this job';
     if (s && e) {
       const clash = D.bookings.find(x => x.id !== b.id && (x.interpreter_id === p.id || x.coworker_id === p.id) && x.status !== 'cancelled' && startOf(x) && overlaps(s, e, startOf(x), endOf(x)));
       if (clash) blocked = 'Already booked (' + clash.reference + ')';
@@ -94,7 +102,7 @@ function VIEW(D) {
   </div>
   <div class="grid" style="grid-template-columns:minmax(320px,1fr) 2fr">
     <div class="card"><h2>Unfilled queue</h2>${unfilled.length ? `<table><tr><th>When</th><th>Client</th><th>Type</th></tr>
-      ${unfilled.map(b => `<tr class="click ${b.id === S.ui.sel ? 'sel' : ''}" data-act="sel" data-id="${b.id}"><td><b>${when(b)}</b><div class="muted small">${esc(b.reference)}</div></td><td>${esc(b.client_name || '–')}<div class="muted small">${esc(b.organisation || '')}</div></td><td>${svc(b.service)}<div>${badge(b.status)}</div></td></tr>`).join('')}</table>` : '<div class="empty">Nothing unfilled. 🎉</div>'}</div>
+      ${unfilled.map(b => `<tr class="click ${b.id === S.ui.sel ? 'sel' : ''}" data-act="sel" data-id="${b.id}"><td><b>${when(b)}</b><div class="muted small">${esc(b.reference)}</div></td><td>${esc(b.client_name || '–')}<div class="muted small">${esc(b.organisation || '')}</div></td><td>${svc(b.service)}<div>${b.interpreter_id ? '<span class="b a">Needs co-worker</span>' : badge(b.status)}</div></td></tr>`).join('')}</table>` : '<div class="empty">Nothing unfilled. 🎉</div>'}</div>
     ${matches || '<div class="card"><div class="empty">Pick a booking from the queue to see matches.</div></div>'}
   </div>
   <div class="grid g2" style="margin-top:16px">

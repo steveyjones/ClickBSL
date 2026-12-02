@@ -88,7 +88,7 @@ async function syncProducts() {
     if (!cur) {
       const r = await crm("POST", `/products/${p.crm_product_id}/price`, body);
       p.crm_price_id = r._id; changed = true; out[k] = "price created";
-    } else if (Number(cur.amount) !== Number(p.price) || cur.name !== body.name) {
+    } else if (Number(cur.amount) !== Number(p.price) || cur.name !== body.name || (cur.description || "") !== (body.description || "")) {
       await crm("PUT", `/products/${p.crm_product_id}/price/${cur._id}`, body);
       if (p.crm_price_id !== cur._id) { p.crm_price_id = cur._id; changed = true; }
       out[k] = "price updated";

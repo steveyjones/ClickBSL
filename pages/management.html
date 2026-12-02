@@ -28,6 +28,8 @@ body{overflow-x:hidden}
 #cbsl .tile.rag-g{border-left:5px solid #1a9e5c}#cbsl .tile.rag-a{border-left:5px solid #e8a317}#cbsl .tile.rag-r{border-left:5px solid #d43b3b}
 #cbsl .card{background:#fff;border-radius:14px;padding:18px 20px;border:1px solid #e2e8f2}
 #cbsl table{width:100%;border-collapse:collapse}
+#cbsl .tscroll{overflow-x:auto;-webkit-overflow-scrolling:touch;max-width:100%}
+#cbsl .tscroll.wide>table{min-width:600px}
 #cbsl th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:#5a6b86;padding:8px 10px;border-bottom:1px solid #e2e8f2;white-space:nowrap}
 #cbsl td{padding:9px 10px;border-bottom:1px solid #eef2f8;vertical-align:top}
 #cbsl tr.sel td{background:#eaf1fb}
@@ -184,6 +186,8 @@ function draw() {
   if (!S.data) { root.innerHTML = frame('<p class="muted">Loading…</p>'); return; }
   const y = root.scrollTop;
   root.innerHTML = frame(VIEW(S.data));
+  // wide tables scroll sideways on phones instead of squashing the page
+  root.querySelectorAll('table').forEach(t => { if (!t.parentElement.classList.contains('tscroll')) { const w = document.createElement('div'); w.className = 'tscroll' + ((t.rows[0]?.cells.length || 0) >= 4 ? ' wide' : ''); t.replaceWith(w); w.appendChild(t); } });
   root.scrollTop = y;
 }
 

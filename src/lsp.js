@@ -12,7 +12,9 @@ async function LOAD() {
     q(sb.from('compliance_documents').select('id,kind,number,expiry,status,note,submitted_at,decided_at').eq('person_id', me).order('submitted_at', { ascending: false }).limit(10)),
     q(sb.from('pay_statements').select('*').eq('interpreter_id', me).in('status', ['issued', 'paid']).order('issued_at', { ascending: false }).limit(24)),
   ]);
-  return { V, subj: meRow, offers: offers.filter(o => o.booking), jobs, avail, sheets, docs, stmts };
+  const { data: pay } = await sb.rpc('my_offer_pay');
+  const offerPay = Object.fromEntries((pay || []).map(r => [r.offer_id, r]));
+  return { V, subj: meRow, offers: offers.filter(o => o.booking), offerPay, jobs, avail, sheets, docs, stmts };
 }
 
 
@@ -95,10 +97,11 @@ function VIEW(D) {
     ${tile('Timesheets due', toSheet.length, 'jobs to sign off', toSheet.length ? 'a' : 'g')}
     ${tile('Documents', docBad ? docBad + ' to update' : 'All valid', '', docBad ? 'r' : 'g')}
   </div>
-  <div class="card"><h2>Job offers</h2>${D.offers.length ? `<table><tr><th>When</th><th>Job</th><th>Where</th><th></th></tr>
-    ${D.offers.map(o => { const b = o.booking; return `<tr><td><b>${when(b)}</b><div class="muted small">${hrs(b.duration_minutes)}</div></td><td>${svc(b.service)} · ${esc(label(b.appointment_type))}<div class="muted small">${who(b)}${b.interpreters_needed > 1 ? ' · co-worked' : ''} · ${esc(b.reference)}</div></td><td>${where(b)}</td>
-      <td style="white-space:nowrap;text-align:right"><button class="sm" data-act="offer" data-id="${o.id}" data-yes="1">Accept</button> <button class="sm sec" data-act="offer" data-id="${o.id}" data-yes="0">Decline</button></td></tr>`; }).join('')}</table>
-    <p class="muted small">First to accept gets the job.</p>` : '<div class="empty">No offers right now.</div>'}</div>
+  <div class="card"><h2>Job offers</h2>${D.offers.length ? `<div class="tscroll wide"><table><tr><th>When</th><th>Job</th><th>Where</th><th>Pay</th><th></th></tr>
+    ${D.offers.map(o => { const b = o.booking, P = (D.offerPay || {})[o.id]; return `<tr><td><b>${when(b)}</b><div class="muted small">${hrs(b.duration_minutes)}</div></td><td>${svc(b.service)} · ${esc(label(b.appointment_type))}<div class="muted small">${who(b)}${b.interpreters_needed > 1 ? ' · co-worked' : ''} · ${esc(b.reference)}</div></td><td>${where(b)}</td>
+      <td>${P ? `<b>${gbp(P.pay)}</b><div class="muted small">${hmin(P.billable_minutes)} at ${gbp(P.pay_rate)}/hr${b.service === 'onsite' && Number(P.mileage_rate) ? ` + ${Math.round(P.mileage_rate * 100)}p a mile` : ''}</div>` : '–'}</td>
+      <td style="white-space:nowrap;text-align:right">${P && P.blocked ? `<span class="b r">${esc(P.blocked)}</span><div class="muted small">Upload your renewed document below to accept.</div>` : `<button class="sm" data-act="offer" data-id="${o.id}" data-yes="1">Accept</button>`} <button class="sm sec" data-act="offer" data-id="${o.id}" data-yes="0">Decline</button></td></tr>`; }).join('')}</table></div>
+    <p class="muted small">First to accept gets the job. Pay is for the booked time (minimums and rounding included); mileage, travel and expenses go on your timesheet.</p>` : '<div class="empty">No offers right now.</div>'}</div>
   <div class="grid g2" style="margin-top:16px">
     <div class="card"><h2>My schedule</h2>${upcoming.length ? `<table><tr><th>When</th><th>Client</th><th>Where</th><th></th></tr>
       ${upcoming.map(b => `<tr><td><b>${when(b)}</b><div class="muted small">${hrs(b.duration_minutes)}</div></td><td>${esc(b.deaf_person_name || b.client_name || '')}<div class="muted small">${esc(b.organisation || '')}</div></td>
@@ -127,7 +130,7 @@ async function ACT(act, t) {
   if (act === 'offer') {
     const yes = t.dataset.yes === '1';
     const { data, error } = await sb.rpc('respond_offer', { p_offer: t.dataset.id, p_accept: yes });
-    if (error) { await load(); return flash(/filled|no longer/i.test(error.message) ? 'Sorry, that job has already been taken.' : error.message, true); }
+    if (error) { await load(); return flash(/filled|no longer/i.test(error.message) && !/expires/i.test(error.message) ? 'Sorry, that job has already been taken.' : error.message, true); }
     await load(); return flash(yes ? 'Job accepted. It\'s in your schedule.' : 'Offer declined.');
   }
   if (act === 'ts-addexp') { S.ui.exp = S.ui.exp || {}; S.ui.exp[t.dataset.id] = (S.ui.exp[t.dataset.id] || 0) + 1; return draw(); }

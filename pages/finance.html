@@ -28,6 +28,8 @@ body{overflow-x:hidden}
 #cbsl .tile.rag-g{border-left:5px solid #1a9e5c}#cbsl .tile.rag-a{border-left:5px solid #e8a317}#cbsl .tile.rag-r{border-left:5px solid #d43b3b}
 #cbsl .card{background:#fff;border-radius:14px;padding:18px 20px;border:1px solid #e2e8f2}
 #cbsl table{width:100%;border-collapse:collapse}
+#cbsl .tscroll{overflow-x:auto;-webkit-overflow-scrolling:touch;max-width:100%}
+#cbsl .tscroll.wide>table{min-width:600px}
 #cbsl th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:#5a6b86;padding:8px 10px;border-bottom:1px solid #e2e8f2;white-space:nowrap}
 #cbsl td{padding:9px 10px;border-bottom:1px solid #eef2f8;vertical-align:top}
 #cbsl tr.sel td{background:#eaf1fb}
@@ -184,6 +186,8 @@ function draw() {
   if (!S.data) { root.innerHTML = frame('<p class="muted">Loading…</p>'); return; }
   const y = root.scrollTop;
   root.innerHTML = frame(VIEW(S.data));
+  // wide tables scroll sideways on phones instead of squashing the page
+  root.querySelectorAll('table').forEach(t => { if (!t.parentElement.classList.contains('tscroll')) { const w = document.createElement('div'); w.className = 'tscroll' + ((t.rows[0]?.cells.length || 0) >= 4 ? ' wide' : ''); t.replaceWith(w); w.appendChild(t); } });
   root.scrollTop = y;
 }
 
@@ -284,6 +288,7 @@ function VIEW(D) {
     ['invoices', 'Invoices'], ['pay', 'Interpreter pay'], ['atw', 'Access to Work'], ['plans', 'Minutes & plans'], ['adjust', 'Adjustments'], ['prices', 'Prices'], ['exports', 'Exports'], ['settings', 'Settings']];
   const bar = `<div class="seg" style="margin-bottom:14px;flex-wrap:wrap">${tabs.map(([k, l]) => `<button data-act="ftab" data-t="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
   const body = { overview: overviewView, ready: readyView, invoices: invoicesView, pay: payView, atw: atwView, plans: plansView, adjust: adjustView, prices: pricesView, exports: exportsView, settings: settingsView }[tab](D);
+  if (tab === 'prices') setTimeout(() => pcCalc(), 0);
   return bar + body;
 }
 
@@ -483,6 +488,24 @@ function adjustView(D) {
 }
 
 // ---------- 8. Prices ----------
+// live calculator (no redraw, so typing isn't interrupted)
+function pcCalc(svcChanged) {
+  const g = id => root.querySelector('#' + id), v = id => Number(g(id)?.value || 0);
+  if (!g('pc-out')) return;
+  const rc = S.data.cfg.rate_card || {}, k = g('pc-svc').value;
+  if (svcChanged) g('pc-pay').value = (rc.interpreter_hourly || {})[k] ?? '';
+  const n = Math.max(1, v('pc-n')), mins = Math.max(v('pc-h') * 60, Number((rc.minimum_minutes || {})[k] || 0));
+  const rnd = Math.max(1, Number(rc.rounding_minutes || 1)), billH = Math.ceil(mins / rnd) * rnd / 60;
+  const cost = n * (v('pc-pay') * billH + v('pc-mi') * Number(rc.mileage_rate_pay || 0)) + v('pc-oth');
+  const m = Math.min(95, Math.max(0, v('pc-m'))) / 100, price = cost / (1 - m), vat = Number(S.data.cfg.finance?.vat_rate || 0);
+  const card = n * (Number((rc.client_hourly || {})[k] || 0) * billH + v('pc-mi') * Number(rc.mileage_rate_client || 0)) + (rc.expenses_recharged !== false ? v('pc-oth') : 0);
+  const cm = card ? Math.round(100 * (card - cost) / card) : null;
+  if (!billH) { g('pc-out').innerHTML = ''; return; }
+  g('pc-out').innerHTML = `<div class="tiles" style="margin:0">
+    ${tile('Cost', gbp(cost.toFixed(2)), n + ' × ' + hmin(billH * 60) + ' billed')}
+    ${tile('Price at ' + Math.round(m * 100) + '% margin', gbp(price.toFixed(2)), gbp((price / billH / n).toFixed(2)) + '/hr per interpreter · ' + gbp((price * (1 + vat / 100)).toFixed(2)) + ' inc VAT', 'g')}
+    ${tile('Rate card price', gbp(card.toFixed(2)), cm == null ? '' : cm + '% margin', cm == null ? '' : cm < 15 ? 'r' : cm < 25 ? 'a' : '')}</div>`;
+}
 function pricesView(D) {
   const rc = D.cfg.rate_card || {}, P = D.cfg.products || {}, S3 = ['onsite', 'remote', 'on_demand'];
   const n = (id, v, step = 'any') => `<input id="${id}" type="number" step="${step}" min="0" value="${esc(v ?? '')}" style="width:100px">`;
@@ -507,6 +530,19 @@ function pricesView(D) {
     <table><tr><th>Product</th><th>Type</th><th>Price (£)</th><th>Minutes</th><th>Unused minutes roll over</th></tr>
     ${Object.entries(P).map(([k, p]) => `<tr><td><b>${esc(p.label)}</b><div class="muted small">${esc(k)}</div></td><td class="small">${p.kind === 'plan' ? 'Monthly plan' : 'One-off pack'}</td><td>${n('pr-price-' + k, p.price, '0.01')}</td><td>${n('pr-min-' + k, p.minutes, '1')}${p.kind === 'plan' && p.minutes == null ? '<div class="small" style="color:#9b1f1f">Not set yet</div>' : ''}</td><td>${p.kind === 'plan' ? `<input type="checkbox" id="pr-roll-${k}" ${p.rollover ? 'checked' : ''}>` : '–'}</td></tr>`).join('')}</table>
     <div style="margin-top:12px"><button data-act="pr-save">Save products</button> <button class="sec" data-act="pr-sync">Sync to CRM</button> <span class="muted small">Saving updates the website straight away and the CRM product prices (used by the payment links). If you change a Home plan price, check existing subscriptions in the CRM (Payments → Subscriptions): they may stay on the old price.</span></div></div>
+  <div class="card" style="margin-top:16px"><h2>Pricing calculator</h2>
+    <p class="muted small" style="margin-top:0">Work out a quote or test a new rate. Price = cost ÷ (1 − margin). Nothing here is saved.</p>
+    <div class="grid g3">
+      <label class="small">Service<br><select id="pc-svc">${S3.map(k => `<option value="${k}">${svc(k)}</option>`).join('')}</select></label>
+      <label class="small">Hours<br><input id="pc-h" type="number" min="0" step="0.25" value="2"></label>
+      <label class="small">Interpreters<br><input id="pc-n" type="number" min="1" step="1" value="1"></label>
+      <label class="small">Interpreter pay (£/hour)<br><input id="pc-pay" type="number" min="0" step="0.01" value="${esc((rc.interpreter_hourly || {}).onsite ?? '')}"></label>
+      <label class="small">Miles (each interpreter)<br><input id="pc-mi" type="number" min="0" step="1" value="0"></label>
+      <label class="small">Other costs (£)<br><input id="pc-oth" type="number" min="0" step="0.01" value="0"></label>
+      <label class="small">Target margin (%)<br><input id="pc-m" type="number" min="0" max="95" step="1" value="30"></label></div>
+    <div id="pc-out" style="margin-top:12px"></div>
+    <h3 style="margin:16px 0 6px;font-size:14px">Margins on the current rate card</h3>
+    <table><tr><th>Service</th><th>Client £/hr</th><th>Pay £/hr</th><th>Margin</th></tr>${S3.map(k => { const c = Number((rc.client_hourly || {})[k] || 0), pp = Number((rc.interpreter_hourly || {})[k] || 0); const m = c ? Math.round(100 * (c - pp) / c) : null; return `<tr><td>${svc(k)}</td><td>${gbp(c)}</td><td>${gbp(pp)}</td><td><span class="b ${m == null ? '' : m < 15 ? 'r' : m < 25 ? 'a' : 'g'}">${m == null ? '–' : m + '%'}</span></td></tr>`; }).join('')}</table></div>
   <div class="card" style="margin-top:16px"><h2>Change history</h2>${D.history.length ? `<table>${D.history.map(h => `<tr><td class="small">${new Date(h.changed_at).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}</td><td class="small"><b>${esc({ rate_card: 'Rate card', products: 'Products', finance: 'Finance settings', kpi_targets: 'KPI targets' }[h.key] || h.key)}</b></td><td class="small">${esc(h.changed_by ? pname(D, h.changed_by) : 'System')}</td><td class="small muted">${esc(diffText(h.old_value, h.new_value))}</td></tr>`).join('')}</table>` : '<div class="empty">No changes recorded yet.</div>'}</div>`;
 }
 function diffText(a, b, pre = '') {
@@ -767,6 +803,9 @@ async function ACT(act, t) {
     await load(); return flash('Finance settings saved.');
   }
 }
+
+// pricing calculator recalculates as you type
+root.addEventListener('input', e => { if ((e.target.id || '').startsWith('pc-')) pcCalc(e.target.id === 'pc-svc'); });
 
 
 boot();
