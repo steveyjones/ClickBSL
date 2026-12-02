@@ -241,6 +241,20 @@
 #cbsite .page-hero .btn-row{margin-top:28px}
 #cbsite .form-wrap{display:grid;grid-template-columns:.8fr 1.2fr;gap:clamp(32px,5vw,72px);align-items:start}
 @media (max-width:900px){#cbsite .form-wrap{grid-template-columns:1fr}}
+
+/* two ways: instant video vs booked ahead (home) */
+#cbsite .btn-outline-light{background:transparent;color:#fff;border:2px solid #fff}
+#cbsite .btn-outline-light:hover{background:#fff;color:var(--ink)}
+#cbsite .ways{display:grid;grid-template-columns:1fr 1fr;gap:clamp(16px,2.5vw,28px)}
+#cbsite .way{display:flex;flex-direction:column;gap:12px;padding:30px 28px;border-radius:var(--r-m);border:2px solid var(--line);background:#fff}
+#cbsite .way.now{border-color:var(--blue)}
+#cbsite .way h3{font-size:24px}
+#cbsite .way p{color:var(--muted)}
+#cbsite .way .help-list{margin:4px 0 8px}
+#cbsite .way .btn{align-self:flex-start;margin-top:auto}
+#cbsite .way .tag{align-self:flex-start;font-size:13px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;padding:5px 10px;border-radius:999px;background:var(--mist);color:var(--blue)}
+#cbsite .way.ahead .tag{color:var(--pink-t)}
+@media (max-width:760px){#cbsite .ways{grid-template-columns:1fr}}
 </style>
 <div id="cbsite">
 <a class="skip" href="#main">Skip to content</a>

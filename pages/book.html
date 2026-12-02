@@ -241,6 +241,20 @@
 #cbsite .page-hero .btn-row{margin-top:28px}
 #cbsite .form-wrap{display:grid;grid-template-columns:.8fr 1.2fr;gap:clamp(32px,5vw,72px);align-items:start}
 @media (max-width:900px){#cbsite .form-wrap{grid-template-columns:1fr}}
+
+/* two ways: instant video vs booked ahead (home) */
+#cbsite .btn-outline-light{background:transparent;color:#fff;border:2px solid #fff}
+#cbsite .btn-outline-light:hover{background:#fff;color:var(--ink)}
+#cbsite .ways{display:grid;grid-template-columns:1fr 1fr;gap:clamp(16px,2.5vw,28px)}
+#cbsite .way{display:flex;flex-direction:column;gap:12px;padding:30px 28px;border-radius:var(--r-m);border:2px solid var(--line);background:#fff}
+#cbsite .way.now{border-color:var(--blue)}
+#cbsite .way h3{font-size:24px}
+#cbsite .way p{color:var(--muted)}
+#cbsite .way .help-list{margin:4px 0 8px}
+#cbsite .way .btn{align-self:flex-start;margin-top:auto}
+#cbsite .way .tag{align-self:flex-start;font-size:13px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;padding:5px 10px;border-radius:999px;background:var(--mist);color:var(--blue)}
+#cbsite .way.ahead .tag{color:var(--pink-t)}
+@media (max-width:760px){#cbsite .ways{grid-template-columns:1fr}}
 </style>
 <div id="cbsite">
 <script>/* Preview link map: only active on link.clickmovements.com/preview/ (no domain yet). Page IDs in site/build_site.py */(function(){var P={"/": "URFvKvHVKqoanfSvWbPj", "/home": "URFvKvHVKqoanfSvWbPj", "/team": "uL4reeaThiE1HUP1zCw1", "/contact": "3LDBdbUesFi35f50eqyO", "/organisations": "7e18LQAfSlok2AxBeUBr", "/interpreters": "AdBucRDMXRI96s5nxYiw", "/start-here": "Xj0mAfxsg9we9qZV7X2u", "/checkout-everyday": "WDTW56x2zvX1giu0cJjg", "/external-booking-form": "yLmjyzG2ycc0YbNzBGEa", "/organisation-portal": "ZwPoFQzPBDEMQypIdbqh", "/interpreter": "Uc1D7coytoPoHMfVHOMF", "/client-portal": "rBuS0uHEdkuNoycFWSIb"},L={"/privacy": "https://www.clickbsl.com/privacy", "/tech-support": "https://www.clickbsl.com/tech-support", "/inclusiondirectory": "https://www.clickbsl.com/inclusiondirectory"};window.cbUrl=function(h){if(!h||!/\/preview\//.test(location.pathname))return h;var m=String(h).match(/^(\/[^?#]*)([?#].*)?$/);if(!m)return h;var p=m[1].replace(/\/$/,"")||"/",r=m[2]||"";if(P[p])return "/preview/"+P[p]+r;if(L[p])return L[p]+r;return h};if(window.cbLinkMap)return;window.cbLinkMap=1;document.addEventListener("click",function(e){var a=e.target.closest&&e.target.closest("#cbsite a[href^=\"/\"]");if(!a)return;var h=a.getAttribute("href"),u=cbUrl(h);if(u===h)return;e.preventDefault();var here=location.pathname+location.search;if(u.split("#")[0]===here&&u.indexOf("#")>-1){var t=document.getElementById(u.split("#")[1]);if(t){t.scrollIntoView({behavior:"smooth"});return}}location.href=u},true)})();</script>

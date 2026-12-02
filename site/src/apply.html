@@ -21,9 +21,12 @@
 #cbsite .ap .file{border:2px dashed #B9C4D8;border-radius:var(--r-m);padding:16px 18px;background:#fff}
 #cbsite .ap .file input{font:500 15px Montserrat,sans-serif;width:100%;margin-top:6px}
 #cbsite .ap .hint{display:block;color:var(--muted);font-size:15px;margin:2px 0 6px}
+#cbsite .ap .hint.after{margin:6px 0 0;font-size:14px}
+#cbsite .ap .row2{row-gap:0}#cbsite .ap .row2>div{display:grid;grid-row:span 3;grid-template-rows:subgrid;align-content:start}#cbsite .ap .row2>div>label{align-self:end}
+@media (max-width:560px){#cbsite .ap .row2{row-gap:20px}#cbsite .ap .row2>div{display:block}}
 #cbsite .ap .callout{background:#fff;border-left:5px solid var(--blue);border-radius:var(--r-s);padding:16px 20px;margin:0 0 22px}
 #cbsite .ap .callout ul{list-style:disc;padding-left:20px;margin-top:8px}
-#cbsite .ap .nav-row{display:flex;justify-content:space-between;gap:12px;margin-top:30px;flex-wrap:wrap-reverse;align-items:center}
+#cbsite .ap .nav-row{max-width:640px;display:flex;justify-content:space-between;gap:12px;margin-top:30px;flex-wrap:wrap-reverse;align-items:center}
 #cbsite .ap .linkbtn{background:none;border:0;font:700 16px Montserrat,sans-serif;color:var(--blue);cursor:pointer;padding:14px 4px;text-decoration:underline;text-underline-offset:3px}
 #cbsite .ap .sig{border:2px solid #B9C4D8;border-radius:var(--r-s);background:#fff;width:100%;height:170px;touch-action:none;display:block;cursor:crosshair}
 #cbsite .ap [aria-invalid=true]{border-color:#B3261E!important}
@@ -56,7 +59,7 @@ var T=null; /* 'interpreter' | 'csw' */
 var I=0;
 function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function lab(id,l,req,hint){return '<label for="'+id+'">'+l+(req?' <span class="req" aria-hidden="true">*</span>':' <span class="muted">(optional)</span>')+'</label>'+(hint?'<span class="hint">'+hint+'</span>':'')}
-function inp(n,l,type,req,o){o=o||{};var id='ap-'+n;return '<div>'+lab(id,l,req,o.hint)+'<input id="'+id+'" name="'+n+'" type="'+(type||'text')+'"'+(req?' required':'')+(o.ac?' autocomplete="'+o.ac+'"':'')+(o.im?' inputmode="'+o.im+'"':'')+(o.min!=null?' min="'+o.min+'"':'')+(o.val?' value="'+esc(o.val)+'"':'')+'></div>'}
+function inp(n,l,type,req,o){o=o||{};var id='ap-'+n;return '<div>'+lab(id,l,req)+'<input id="'+id+'" name="'+n+'" type="'+(type||'text')+'"'+(o.hint?' aria-describedby="'+id+'-h"':'')+(o.ph?' placeholder="'+esc(o.ph)+'"':'')+(req?' required':'')+(o.ac?' autocomplete="'+o.ac+'"':'')+(o.im?' inputmode="'+o.im+'"':'')+(o.min!=null?' min="'+o.min+'"':'')+(o.val?' value="'+esc(o.val)+'"':'')+'>'+(o.hint?'<span class="hint after" id="'+id+'-h">'+o.hint+'</span>':'')+'</div>'}
 function area(n,l,req,hint){var id='ap-'+n;return '<div>'+lab(id,l,req,hint)+'<textarea id="'+id+'" name="'+n+'"'+(req?' required':'')+'></textarea></div>'}
 function boxes(n,l,items,req,hint){return '<fieldset data-group="'+n+'"'+(req?' data-req="1"':'')+'><legend>'+l+(req?' <span class="req" aria-hidden="true">*</span>':' <span class="muted">(optional)</span>')+'</legend>'+(hint?'<span class="hint">'+hint+'</span>':'')+'<div class="checks cols">'+items.map(function(t){return '<label class="check"><input type="checkbox" name="'+n+'" value="'+esc(t)+'"> '+esc(t)+'</label>'}).join('')+'</div></fieldset>'}
 function radios(n,l,items,req,hint){return '<fieldset data-group="'+n+'"'+(req?' data-req="1"':'')+'><legend>'+l+(req?' <span class="req" aria-hidden="true">*</span>':' <span class="muted">(optional)</span>')+'</legend>'+(hint?'<span class="hint">'+hint+'</span>':'')+'<div class="checks">'+items.map(function(t){return '<label class="check"><input type="radio" name="'+n+'" value="'+esc(t)+'"> '+esc(t)+'</label>'}).join('')+'</div></fieldset>'}
@@ -78,8 +81,8 @@ function steps(){var csw=T==='csw',ip=T==='interpreter';var s=[];
     '<div class="row2">'+inp('first_name','First name','text',1,{ac:'given-name'})+inp('last_name','Last name','text',1,{ac:'family-name'})+'</div>'+
     '<div class="row2">'+inp('email','Email','email',1,{ac:'email'})+inp('phone','Mobile number','tel',1,{ac:'tel'})+'</div>'+
     inp('address','Street address','text',1,{ac:'street-address'})+
-    '<div class="row2">'+inp('town','Town or city','text',1,{ac:'address-level2'})+inp('postcode','Postcode','text',1,{ac:'postal-code',hint:'Also used as your base for job offers.'})+'</div>'+
-    '<div class="row2">'+inp('dob','Date of birth','date',1,{ac:'bday'})+inp('ni_number','National Insurance number','text',1,{hint:'For example QQ 12 34 56 C'})+'</div></div>'});
+    '<div class="row2">'+inp('town','Town or city','text',1,{ac:'address-level2'})+inp('postcode','Postcode','text',1,{ac:'postal-code',hint:'We use this as your base for job offers.'})+'</div>'+
+    '<div class="row2">'+inp('dob','Date of birth','date',1,{ac:'bday'})+inp('ni_number','National Insurance number','text',1,{ph:'QQ 12 34 56 C'})+'</div></div>'});
   s.push({k:'work',n:'Your work',h:'<h3>Your work</h3><p class="sub">So we offer you the right jobs.</p><div class="form">'+
     boxes('lsp_type','What do you work as? Select all that apply',LSP_TYPES,1)+
     boxes('areas','Areas you are keen to work in',AREAS,1)+

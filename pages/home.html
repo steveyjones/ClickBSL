@@ -241,6 +241,20 @@
 #cbsite .page-hero .btn-row{margin-top:28px}
 #cbsite .form-wrap{display:grid;grid-template-columns:.8fr 1.2fr;gap:clamp(32px,5vw,72px);align-items:start}
 @media (max-width:900px){#cbsite .form-wrap{grid-template-columns:1fr}}
+
+/* two ways: instant video vs booked ahead (home) */
+#cbsite .btn-outline-light{background:transparent;color:#fff;border:2px solid #fff}
+#cbsite .btn-outline-light:hover{background:#fff;color:var(--ink)}
+#cbsite .ways{display:grid;grid-template-columns:1fr 1fr;gap:clamp(16px,2.5vw,28px)}
+#cbsite .way{display:flex;flex-direction:column;gap:12px;padding:30px 28px;border-radius:var(--r-m);border:2px solid var(--line);background:#fff}
+#cbsite .way.now{border-color:var(--blue)}
+#cbsite .way h3{font-size:24px}
+#cbsite .way p{color:var(--muted)}
+#cbsite .way .help-list{margin:4px 0 8px}
+#cbsite .way .btn{align-self:flex-start;margin-top:auto}
+#cbsite .way .tag{align-self:flex-start;font-size:13px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;padding:5px 10px;border-radius:999px;background:var(--mist);color:var(--blue)}
+#cbsite .way.ahead .tag{color:var(--pink-t)}
+@media (max-width:760px){#cbsite .ways{grid-template-columns:1fr}}
 </style>
 <div id="cbsite">
 <a class="skip" href="#main">Skip to content</a>
@@ -267,13 +281,13 @@
 <section class="hero" aria-labelledby="hero-h">
   <div class="wrap">
     <div>
-      <h1 id="hero-h">BSL interpreters on video, the moment you need them.</h1>
-      <p class="lead">ClickBSL gives Deaf people the freedom to choose how and where they connect: calls, conversations, paperwork and tech help, all in British Sign Language.</p>
+      <h1 id="hero-h">BSL interpreters instantly on video, or booked ahead.</h1>
+      <p class="lead">Tap the ClickBSL app for an interpreter right now: calls, conversations, paperwork and tech help, all in British Sign Language. Need someone for an appointment, meeting or event? Book an interpreter ahead, online or in person.</p>
       <div class="btn-row">
         <a class="btn btn-primary" href="/start-here">Get started</a>
-        <a class="btn btn-outline" href="#modes">See how it works</a>
+        <a class="btn btn-outline" href="/start-here">Book an interpreter</a>
       </div>
-      <p class="note">click. connect. communicate. Monday to Friday, 9am to 5pm.</p>
+      <p class="note">click. connect. communicate. Instant video Monday to Friday, 9am to 5pm.</p>
     </div>
     <div class="hero-art" aria-hidden="false">
       <div class="hero-photo"><img src="https://images.leadconnectorhq.com/image/f_webp/q_80/r_1600/u_https://assets.cdn.filesafe.space/jWVYkhK8m7JctGKdVpG4/media/697c999266e7ca809123d284.png" alt="A member of the ClickBSL team pointing to the ClickBSL app on a phone" width="470" height="627" fetchpriority="high"></div>
@@ -291,13 +305,35 @@
   </div>
 </section>
 
+<section class="sec" id="ways" aria-labelledby="ways-h">
+  <div class="wrap">
+    <div class="sec-head"><h2 id="ways-h">Two ways to get an interpreter</h2><p>Use whichever fits the moment. Many people use both.</p></div>
+    <div class="ways">
+      <div class="way now">
+        <span class="tag">Right now</span>
+        <h3>Instant video interpreting</h3>
+        <p>Open the app, choose Call, Meet, Read &amp; write or Tech, and a qualified interpreter joins you on video in seconds. No booking needed.</p>
+        <ul class="help-list"><li>Phone calls voiced for you</li><li>Face-to-face chats through your phone or tablet</li><li>Letters, forms and tech help</li></ul>
+        <a class="btn btn-primary" href="/start-here">Get the app</a>
+      </div>
+      <div class="way ahead">
+        <span class="tag">Booked ahead</span>
+        <h3>Book an interpreter, online or in person</h3>
+        <p>For appointments, meetings, interviews, training and events. Tell us the date, time and place and we'll match a registered interpreter or communication support worker.</p>
+        <ul class="help-list"><li><b>In person:</b> the interpreter comes to you</li><li><b>Online:</b> on ClickBSL video, Zoom, Teams or Google Meet</li><li>One-off or regular sessions</li></ul>
+        <a class="btn btn-outline" href="/start-here">Book an interpreter</a>
+      </div>
+    </div>
+  </div>
+</section>
+
 <section class="sec mist" aria-labelledby="doors-h">
   <div class="wrap">
     <div class="sec-head"><h2 id="doors-h">Who ClickBSL is for</h2><p>One service, connecting Deaf people, the organisations they deal with, and the interpreters who make it work.</p></div>
     <div class="doors">
-      <a class="door deaf" href="#modes"><h3>Deaf people</h3><p>Instant BSL support for calls, conversations, letters and tech, at home, at work or pay as you go.</p><span class="go">Choose how you use it</span></a>
-      <a class="door org" href="/organisations"><h3>Organisations</h3><p>Employers, NHS, schools, councils and charities: book interpreters, give Deaf staff and customers instant video access, and manage it all in one portal.</p><span class="go">BSL for your organisation</span></a>
-      <a class="door lsp" href="/interpreters"><h3>Interpreters and CSWs</h3><p>Registered BSL interpreters and communication support workers: take job offers and live video calls from the ClickBSL app.</p><span class="go">Work with ClickBSL</span></a>
+      <a class="door deaf" href="#modes"><h3>Deaf people</h3><p>Instant BSL on video for calls, conversations, letters and tech, plus interpreters booked ahead, online or in person.</p><span class="go">Choose how you use it</span></a>
+      <a class="door org" href="/organisations"><h3>Organisations</h3><p>Employers, NHS, schools, councils and charities: book interpreters in person or online, give Deaf staff and customers instant video access, and manage it all in one portal.</p><span class="go">BSL for your organisation</span></a>
+      <a class="door lsp" href="/interpreters"><h3>Interpreters and CSWs</h3><p>Registered BSL interpreters and communication support workers: take live video calls, plus booked online and in-person jobs, from the ClickBSL app.</p><span class="go">Work with ClickBSL</span></a>
     </div>
   </div>
 </section>
@@ -405,7 +441,7 @@
   <div class="wrap">
     <div class="sec-head"><h2 id="why-h">Why people choose ClickBSL</h2></div>
     <ul class="why">
-      <li><h3>Qualified interpreters, instantly</h3><p>Registered BSL interpreters and communication support workers, on video when you need them.</p></li>
+      <li><h3>Instant or booked ahead</h3><p>Registered BSL interpreters on video in seconds, or booked for a set time, online or in person.</p></li>
       <li><h3>Deaf tech support</h3><p>BSL-fluent help with the app, your device and the software you use.</p></li>
       <li><h3>Clear costs</h3><p>Know exactly what you're paying for, or what to ask Access to Work for. No hidden fees.</p></li>
       <li><h3>Your feedback counts</h3><p>Rate every call, so we keep improving the service.</p></li>
@@ -450,14 +486,14 @@
       <details><summary>Can I switch from Home mode to Work mode?</summary><div class="a"><p>Yes. If you get an Access to Work award, contact us and we'll set up Work mode. You can keep Home mode for personal use, or cancel it and let it run to the end of the paid month. Unused Home minutes can't be moved to Work.</p></div></details>
 
       <h3>Using ClickBSL</h3>
-      <details><summary>When is ClickBSL available?</summary><div class="a"><p>Monday to Friday, 9am to 5pm.</p></div></details>
+      <details><summary>When is ClickBSL available?</summary><div class="a"><p>Instant video interpreting is available Monday to Friday, 9am to 5pm. Booked interpreters, online or in person, are arranged for the date and time you need: send a booking request any time and our bookings team will confirm it.</p></div></details>
       <details><summary>What if I can't connect on my phone?</summary><div class="a"><p>Check your internet connection first. Switching between Wi-Fi and mobile data often helps. Make sure the app is up to date and has camera and microphone access, then close and reopen it.</p><p>Still stuck? Contact our Deaf Technology Expert through <a href="https://portal.clickbsl.com">portal.clickbsl.com</a>. Minutes lost to a connection failure on our side are credited back.</p></div></details>
       <details><summary>What if something goes wrong with the app or my device?</summary><div class="a"><p>We support the ClickBSL app and the devices we supply. <a href="/contact">Contact the support team</a> and we'll help.</p></div></details>
 
       <h3>Getting help</h3>
       <details><summary>Who do I contact for help?</summary><div class="a"><p><a href="/contact">Send us a message or connect on a video call</a>. We're here Monday to Friday, 9am to 5pm.</p></div></details>
       <details><summary>Can I book a call to find out more?</summary><div class="a"><p>Yes. <a href="/contact">Ask for a call</a> and the team will arrange a time.</p></div></details>
-      <details><summary>Can you book an interpreter for a meeting?</summary><div class="a"><p>Yes. <a href="/start-here">Fill in the booking form</a> and our bookings team will be in touch.</p></div></details>
+      <details><summary>Can you book an interpreter for a meeting or appointment?</summary><div class="a"><p>Yes, in person or online. <a href="/start-here">Fill in the booking form</a> with the date, time and place, and our bookings team will confirm your interpreter.</p></div></details>
       <details><summary>Can you help my business become accessible?</summary><div class="a"><p>Yes. See <a href="/organisations">BSL for organisations</a>, or tell us what you need and we'll arrange a call and a demonstration.</p></div></details>
       <details><summary>I'm an interpreter. Can I work with ClickBSL?</summary><div class="a"><p>Yes. We work with registered BSL/English interpreters and communication support workers. <a href="/interpreters#apply">Apply to join</a>.</p></div></details>
     </div>
@@ -468,9 +504,9 @@
   <div class="wrap">
     <div>
       <h2 id="band-h">Ready to connect?</h2>
-      <p>Choose Home, Work or Pay as you go. It takes a few minutes, and we'll be in touch the next working day to help you set up.</p>
+      <p>Get the app for instant video interpreting, or book an interpreter ahead, online or in person. It takes a few minutes, and we'll be in touch the next working day.</p>
     </div>
-    <a class="btn btn-light" href="/start-here">Get started</a>
+    <div class="btn-row"><a class="btn btn-light" href="/start-here">Get started</a><a class="btn btn-outline-light" href="/start-here">Book an interpreter</a></div>
   </div>
 </section>
 </main>
@@ -650,4 +686,4 @@ setRole(H.dataset.role||'client');if(H.dataset.tab){S.tab=H.dataset.tab;draw()}
 
 })();</script>
 </div>
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Can Access to Work pay for ClickBSL?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. ClickBSL is eligible for funding through the UK Government's Access to Work scheme, so you and your employer can use it to cover the full cost of Work mode. We can help with your application or renewal so your support carries on without a break."}}, {"@type": "Question", "name": "What if I already have a provider?", "acceptedAnswer": {"@type": "Answer", "text": "That's fine. You can switch to ClickBSL at any time. We'll help you move your Access to Work funding across with no gap in your interpreting support."}}, {"@type": "Question", "name": "What if I run out of minutes?", "acceptedAnswer": {"@type": "Answer", "text": "You can upgrade your plan or ask Access to Work for more support. Our team will guide you through the top-up or renewal."}}, {"@type": "Question", "name": "What is Home mode?", "acceptedAnswer": {"@type": "Answer", "text": "BSL support for everyday life, at home or out and about: appointments, shopping, talking to organisations, forms and everyday technology."}}, {"@type": "Question", "name": "What is Work mode?", "acceptedAnswer": {"@type": "Answer", "text": "BSL communication support for the workplace: calls, meetings, conversations, documents, emails and workplace technology. It's paid for through Access to Work."}}, {"@type": "Question", "name": "What is Pay as you go?", "acceptedAnswer": {"@type": "Answer", "text": "Use ClickBSL without a monthly subscription. Buy a pack of minutes and use them when you need to. It's useful for quick conversations, calls, paperwork, letters and short tech sessions."}}, {"@type": "Question", "name": "Can I have both Work mode and Home mode?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. Work mode is set up by our team once your Access to Work award is confirmed. Home mode is a personal subscription you buy online. They're separate accounts with their own minutes, so work and home minutes never get mixed up."}}, {"@type": "Question", "name": "What happens to Home minutes I don't use?", "acceptedAnswer": {"@type": "Answer", "text": "Home mode minutes refresh at the start of each billing month and don't carry over. If you often have minutes left, you can move to a smaller plan at renewal. If you run short, add a Pay as you go top-up at any time."}}, {"@type": "Question", "name": "Can I end my contract early?", "acceptedAnswer": {"@type": "Answer", "text": "Give us 30 days' notice for Home or Work mode. You keep access until the notice ends. There's no cancellation fee, but we don't refund part-used months. If your Access to Work award ends or you leave your job, tell us and we'll close Work mode in line with your funding. You won't be charged personally."}}, {"@type": "Question", "name": "Can I switch from Home mode to Work mode?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. If you get an Access to Work award, contact us and we'll set up Work mode. You can keep Home mode for personal use, or cancel it and let it run to the end of the paid month. Unused Home minutes can't be moved to Work."}}, {"@type": "Question", "name": "When is ClickBSL available?", "acceptedAnswer": {"@type": "Answer", "text": "Monday to Friday, 9am to 5pm."}}, {"@type": "Question", "name": "What if I can't connect on my phone?", "acceptedAnswer": {"@type": "Answer", "text": "Check your internet connection first. Switching between Wi-Fi and mobile data often helps. Make sure the app is up to date and has camera and microphone access, then close and reopen it.Still stuck? Contact our Deaf Technology Expert through portal.clickbsl.com. Minutes lost to a connection failure on our side are credited back."}}, {"@type": "Question", "name": "What if something goes wrong with the app or my device?", "acceptedAnswer": {"@type": "Answer", "text": "We support the ClickBSL app and the devices we supply. Contact the support team and we'll help."}}, {"@type": "Question", "name": "Who do I contact for help?", "acceptedAnswer": {"@type": "Answer", "text": "Send us a message or connect on a video call. We're here Monday to Friday, 9am to 5pm."}}, {"@type": "Question", "name": "Can I book a call to find out more?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. Ask for a call and the team will arrange a time."}}, {"@type": "Question", "name": "Can you book an interpreter for a meeting?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. Fill in the booking form and our bookings team will be in touch."}}, {"@type": "Question", "name": "Can you help my business become accessible?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. See BSL for organisations, or tell us what you need and we'll arrange a call and a demonstration."}}, {"@type": "Question", "name": "I'm an interpreter. Can I work with ClickBSL?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. We work with registered BSL/English interpreters and communication support workers. Apply to join."}}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Can Access to Work pay for ClickBSL?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. ClickBSL is eligible for funding through the UK Government's Access to Work scheme, so you and your employer can use it to cover the full cost of Work mode. We can help with your application or renewal so your support carries on without a break."}}, {"@type": "Question", "name": "What if I already have a provider?", "acceptedAnswer": {"@type": "Answer", "text": "That's fine. You can switch to ClickBSL at any time. We'll help you move your Access to Work funding across with no gap in your interpreting support."}}, {"@type": "Question", "name": "What if I run out of minutes?", "acceptedAnswer": {"@type": "Answer", "text": "You can upgrade your plan or ask Access to Work for more support. Our team will guide you through the top-up or renewal."}}, {"@type": "Question", "name": "What is Home mode?", "acceptedAnswer": {"@type": "Answer", "text": "BSL support for everyday life, at home or out and about: appointments, shopping, talking to organisations, forms and everyday technology."}}, {"@type": "Question", "name": "What is Work mode?", "acceptedAnswer": {"@type": "Answer", "text": "BSL communication support for the workplace: calls, meetings, conversations, documents, emails and workplace technology. It's paid for through Access to Work."}}, {"@type": "Question", "name": "What is Pay as you go?", "acceptedAnswer": {"@type": "Answer", "text": "Use ClickBSL without a monthly subscription. Buy a pack of minutes and use them when you need to. It's useful for quick conversations, calls, paperwork, letters and short tech sessions."}}, {"@type": "Question", "name": "Can I have both Work mode and Home mode?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. Work mode is set up by our team once your Access to Work award is confirmed. Home mode is a personal subscription you buy online. They're separate accounts with their own minutes, so work and home minutes never get mixed up."}}, {"@type": "Question", "name": "What happens to Home minutes I don't use?", "acceptedAnswer": {"@type": "Answer", "text": "Home mode minutes refresh at the start of each billing month and don't carry over. If you often have minutes left, you can move to a smaller plan at renewal. If you run short, add a Pay as you go top-up at any time."}}, {"@type": "Question", "name": "Can I end my contract early?", "acceptedAnswer": {"@type": "Answer", "text": "Give us 30 days' notice for Home or Work mode. You keep access until the notice ends. There's no cancellation fee, but we don't refund part-used months. If your Access to Work award ends or you leave your job, tell us and we'll close Work mode in line with your funding. You won't be charged personally."}}, {"@type": "Question", "name": "Can I switch from Home mode to Work mode?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. If you get an Access to Work award, contact us and we'll set up Work mode. You can keep Home mode for personal use, or cancel it and let it run to the end of the paid month. Unused Home minutes can't be moved to Work."}}, {"@type": "Question", "name": "When is ClickBSL available?", "acceptedAnswer": {"@type": "Answer", "text": "Instant video interpreting is available Monday to Friday, 9am to 5pm. Booked interpreters, online or in person, are arranged for the date and time you need: send a booking request any time and our bookings team will confirm it."}}, {"@type": "Question", "name": "What if I can't connect on my phone?", "acceptedAnswer": {"@type": "Answer", "text": "Check your internet connection first. Switching between Wi-Fi and mobile data often helps. Make sure the app is up to date and has camera and microphone access, then close and reopen it.Still stuck? Contact our Deaf Technology Expert through portal.clickbsl.com. Minutes lost to a connection failure on our side are credited back."}}, {"@type": "Question", "name": "What if something goes wrong with the app or my device?", "acceptedAnswer": {"@type": "Answer", "text": "We support the ClickBSL app and the devices we supply. Contact the support team and we'll help."}}, {"@type": "Question", "name": "Who do I contact for help?", "acceptedAnswer": {"@type": "Answer", "text": "Send us a message or connect on a video call. We're here Monday to Friday, 9am to 5pm."}}, {"@type": "Question", "name": "Can I book a call to find out more?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. Ask for a call and the team will arrange a time."}}, {"@type": "Question", "name": "Can you book an interpreter for a meeting or appointment?", "acceptedAnswer": {"@type": "Answer", "text": "Yes, in person or online. Fill in the booking form with the date, time and place, and our bookings team will confirm your interpreter."}}, {"@type": "Question", "name": "Can you help my business become accessible?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. See BSL for organisations, or tell us what you need and we'll arrange a call and a demonstration."}}, {"@type": "Question", "name": "I'm an interpreter. Can I work with ClickBSL?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. We work with registered BSL/English interpreters and communication support workers. Apply to join."}}]}</script>
