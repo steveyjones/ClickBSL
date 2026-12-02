@@ -17,6 +17,29 @@ const ATW: Record<string, string> = {
 const ROUTES = ["home", "payg", "work", "talk", "org", "lsp"];
 // GHL contact custom field ids (ClickBSL sub-account)
 const CF = { nrcpd: "Jqn5D29bKfUNQD0GKafi", basePostcode: "qVZLXfZfzTGKz2Prwib1", travelRadius: "8reFIsueuud0YxaL9OGR" };
+// Interpreter / CSW application fields (folders: LSP Application, Registration, Compliance, Documents, References & Declaration)
+const LSP = {
+  appType: "Zhq5XJJP7THvrwg2xOEN", appRef: "Vx4Hd7pyUqLJUzJURxWa", appDate: "KLW5ZkSPzyGcCLo2JNLi", ni: "P03n1svzwbJorOmvCDEW",
+  lspType: "zYBLh3MGVh7GR8fc6zbF", areas: "ElcQCMCpGlMyC5TYgaTJ", work: "pvXtABW2Ulsq9CbjP8fk", spec: "Rh6ZkgJRP5RfXx5GfNRz",
+  avail: "EDVmlr6MDNXmiF0nwDtZ", startDate: "O0dQOMiUi6E7aLuYugDg",
+  memberships: "N0egVdQ1eq7IwPC3nng9", membNo: "1MaUJGTaZfNimRs5S3wl", membExpiry: "AgSfyJsJmltjfT2ZouOT", membAdditional: "6tRiae0iVQMAAaaOQ4Za",
+  nrcpdExpiry: "tlW3qcmOo2zTYLhQiUO4", insExpiry: "AQEkqYp7ZjkwZWmokm3t", dbsExpiry: "ru7LzCf8FKjfKEf33nVv",
+  dbsLevel: "xSa881ZNDfymvIhcu8gq", dbsUpdate: "7ENrrMSx771SM1bM6KkJ", dbsNo: "qtnbdjv5kLz8heYqn1KD",
+  ref1Name: "rTPactTaZjPH1RDgHa1b", ref1Org: "TDs5vlu5wi5IchuhwdOR", ref1Email: "prOTcWKRushte9bxZ2Vu",
+  ref2Name: "eM2X0bl18VbgNyGeJLoG", ref2Org: "Nhd41tinBqEyzSnaPjxC", ref2Email: "jU3AGoVlJOHnC9zN2GA5",
+  signedBy: "CnSYEgTK0oresXZ1HxoL", signedDate: "nRbCLdhxjbNdz4zed1Xh",
+};
+// form file input -> GHL FILE_UPLOAD custom field
+const LSP_FILES: Record<string, { field: string; label: string }> = {
+  membership_card: { field: "KgHSg3XEiN7P7mULWIiV", label: "Membership card" },
+  pi_certificate: { field: "4J5PCXBy0eELpoP6IMxd", label: "PI insurance certificate" },
+  dbs_certificate: { field: "kEzfXpCiIukooawVXN9Q", label: "DBS certificate" },
+  passport: { field: "8AwvNEpfyX2vuz311vhV", label: "Passport" },
+  qualifications: { field: "BJpjcAOzC5lPtVeHXxz7", label: "Qualification certificate" },
+  cv: { field: "f28rSziCkwweWQ7RumYy", label: "CV" },
+  id_photo: { field: "24P2gQpxvcly2MRLLZ1f", label: "ID badge photo" },
+  signature: { field: "JBc2K3nVsD35eAU5xEHb", label: "Signature" },
+};
 const FILES = ["award_letter", "budget_breakdown", "portal_screenshot", "adviser_contact"];
 const CONTACT_PREF = ["email", "sms", "whatsapp_video"];
 
@@ -53,7 +76,22 @@ Deno.serve(async (req) => {
   if (route === "payg" && !pack) errors.push("Choose a minute pack");
   if (route === "work" && !ATW[d("atw_status")]) errors.push("Choose your Access to Work status");
   if (route === "org" && !d("organisation")) errors.push("Organisation is missing");
-  if (route === "lsp" && !d("lsp_role")) errors.push("Role is missing");
+  const lspApp = route === "lsp" && !!d("app_type"); // full application (new site); older short form sends lsp_role only
+  if (route === "lsp" && !lspApp && !d("lsp_role")) errors.push("Role is missing");
+  if (lspApp) {
+    const ip = d("app_type") === "interpreter", csw = d("app_type") === "csw";
+    if (!ip && !csw) errors.push("Choose interpreter or CSW / notetaker");
+    const need = (k: string, label: string) => { if (!d(k)) errors.push(`${label} is missing`); };
+    const needFile = (k: string, label: string) => { if (!f.getAll(k).some((x) => x instanceof File && x.size)) errors.push(`${label} is missing`); };
+    need("phone", "Mobile number"); need("address", "Street address"); need("town", "Town"); need("postcode", "Postcode");
+    need("dob", "Date of birth"); need("ni_number", "National Insurance number"); need("lsp_type", "Type of work"); need("areas", "Areas of work");
+    need("availability", "Availability"); need("insurance_expiry", "Insurance expiry"); need("dbs_update", "DBS Update Service");
+    need("signed_name", "Signature name"); if (d("declaration") !== "yes") errors.push("Declaration is missing");
+    needFile("pi_certificate", "Insurance certificate"); needFile("qualifications", "Qualification certificates"); needFile("cv", "CV"); needFile("id_photo", "ID badge photo");
+    if (ip) { need("memberships", "Registration"); need("membership_number", "Membership number"); need("membership_expiry", "Membership expiry");
+      need("dbs_number", "DBS certificate number"); need("dbs_expiry", "DBS expiry"); needFile("membership_card", "Membership card"); needFile("dbs_certificate", "DBS certificate"); }
+    if (csw) { need("dbs_level", "DBS level"); for (const n of [1, 2]) { need(`ref${n}_name`, `Reference ${n} name`); need(`ref${n}_org`, `Reference ${n} organisation`); need(`ref${n}_email`, `Reference ${n} email`); } }
+  }
   if (errors.length) return json({ ok: false, errors }, 422);
 
   const reference = "CBSL-" + ({ home: "H", payg: "P", work: "W", talk: "C", org: "O", lsp: "L" } as Record<string, string>)[route] + "-" + Date.now().toString(36).toUpperCase().slice(-6);
@@ -72,13 +110,20 @@ Deno.serve(async (req) => {
 
   // 2. documents
   const uploaded: string[] = [];
-  for (const k of FILES) {
-    const file = f.get(k);
-    if (!(file instanceof File) || !file.size) continue;
-    if (file.size > 10 * 1024 * 1024) return json({ ok: false, errors: [`${k} is larger than 10MB`] }, 413);
-    const path = `${reference}/${k}-${file.name.replace(/[^\w.\-]+/g, "_").slice(-80)}`;
-    const { error } = await db.storage.from("signup-uploads").upload(path, file, { contentType: file.type || "application/octet-stream" });
-    if (!error) uploaded.push(path);
+  const lspFiles: { key: string; file: File }[] = [];
+  const fileKeys = route === "lsp" ? Object.keys(LSP_FILES) : FILES;
+  let total = 0;
+  for (const k of fileKeys) {
+    for (const [i, file] of f.getAll(k).entries()) {
+      if (!(file instanceof File) || !file.size) continue;
+      if (file.size > 10 * 1024 * 1024) return json({ ok: false, errors: [`${file.name} is larger than 10MB`] }, 413);
+      total += file.size;
+      if (total > 50 * 1024 * 1024) return json({ ok: false, errors: ["Files add up to more than 50MB"] }, 413);
+      const path = `${reference}/${k}${i ? "-" + (i + 1) : ""}-${file.name.replace(/[^\w.\-]+/g, "_").slice(-80)}`;
+      const { error } = await db.storage.from("signup-uploads").upload(path, file, { contentType: file.type || "application/octet-stream" });
+      if (!error) uploaded.push(path); else console.error("upload", path, error.message);
+      if (route === "lsp") lspFiles.push({ key: k, file });
+    }
   }
 
   // 3. summary text (used for the funding notes and the GHL note)
@@ -95,6 +140,21 @@ Deno.serve(async (req) => {
   add("Job title", d("job_title")); add("Employer", d("employer")); add("Employer email", d("employer_email")); add("Workplace", d("employer_address"));
   add("Hours a week", d("hours")); add("Start date", d("start_date")); add("Barriers", d("barriers")); add("Why ClickBSL", d("why"));
   add("Organisation", d("organisation")); add("Sector", d("sector")); add("Interested in", d("needs").split("|").join(", ")); add("How often", d("frequency"));
+  if (lspApp) {
+    const yn = (v: string) => v.split("|").join(", ");
+    add("Application", d("app_type") === "interpreter" ? "Interpreter" : "CSW / Notetaker");
+    add("Address", [d("address"), d("town"), d("postcode").toUpperCase()].filter(Boolean).join(", "));
+    add("Date of birth", d("dob")); add("NI number", d("ni_number").toUpperCase());
+    add("Works as", yn(d("lsp_type"))); add("Areas keen to work in", yn(d("areas")));
+    add("Registrations / memberships", yn(d("memberships"))); add("Membership number", d("membership_number")); add("Membership expiry", d("membership_expiry"));
+    add("Other memberships", d("additional_memberships", 3000));
+    add("Availability", yn(d("availability"))); add("Can start", d("start_date"));
+    add("Insurance expiry", d("insurance_expiry"));
+    add("DBS level", d("dbs_level")); add("DBS Update Service", d("dbs_update")); add("DBS number", d("dbs_number")); add("DBS expiry", d("dbs_expiry"));
+    if (d("dbs_level") && d("dbs_level") !== "Enhanced") add("CHECK", "DBS is not Enhanced");
+    for (const n of [1, 2]) add(`Reference ${n}`, [d(`ref${n}_name`), d(`ref${n}_org`), d(`ref${n}_email`)].filter(Boolean).join(", "));
+    add("Declaration", d("declaration") === "yes" ? `Agreed, signed "${d("signed_name")}" on ${new Date().toISOString().slice(0, 10)}${f.get("signature") ? " (drawn signature attached)" : ""}` : "");
+  }
   add("Role", d("lsp_role")); add("NRCPD number", d("nrcpd_number")); add("Base postcode", route === "lsp" ? d("postcode").toUpperCase() : "");
   add("Travel radius (miles)", d("travel_radius")); add("Work wanted", d("work_types").split("|").join(", ")); add("Specialisms", d("specialisms").split("|").join(", ")); add("Checks held", d("checks_held").split("|").join(", "));
   add("Access needs", [d("access").split("|").join(", "), d("access_other")].filter(Boolean).join("; "));
@@ -122,25 +182,55 @@ Deno.serve(async (req) => {
     if (route === "work") tags.push(`atw-${d("atw_status").replace(/_/g, "-")}`);
     if (d("marketing") === "yes") tags.push("marketing-opt-in");
     if (route === "org") { tags.push("org-enquiry"); if (d("sector")) tags.push("sector-" + d("sector").toLowerCase().split(/[ ,]+/)[0]); }
-    if (route === "lsp") { tags.push("lsp-applicant"); if (/RSLI/.test(d("lsp_role"))) tags.push("lsp-rsli"); if (/TSLI/.test(d("lsp_role"))) tags.push("lsp-tsli"); if (/CSW/.test(d("lsp_role"))) tags.push("lsp-csw"); if (/Deaf/.test(d("lsp_role"))) tags.push("lsp-deaf-interpreter"); }
+    if (route === "lsp") {
+      tags.push("lsp-applicant");
+      const roles = d("lsp_role") + "|" + d("lsp_type") + "|" + d("memberships");
+      if (/RSLI|Registered Sign/.test(roles)) tags.push("lsp-rsli"); if (/TSLI|Trainee Sign/.test(roles)) tags.push("lsp-tsli");
+      if (/CSW|Communication Support/.test(roles)) tags.push("lsp-csw"); if (/Deaf/.test(roles)) tags.push("lsp-deaf-interpreter");
+      if (/Notetaker|Speech to Text/.test(roles)) tags.push("lsp-notetaker"); if (/Translator/.test(roles)) tags.push("lsp-translator");
+      if (lspApp) tags.push(d("app_type") === "interpreter" ? "lsp-app-interpreter" : "lsp-app-csw", "lsp-application-full");
+    }
+    const today = new Date().toISOString().slice(0, 10);
+    const list = (k: string) => d(k) ? d(k).split("|") : [];
+    const nrcpd = list("memberships").includes("NRCPD");
+    const cfv = (id: string, v: unknown) => (v === "" || v == null || (Array.isArray(v) && !v.length) ? null : { id, field_value: v });
     const customFields = route === "lsp" ? [
-      d("nrcpd_number") && { id: CF.nrcpd, field_value: d("nrcpd_number") },
-      d("postcode") && { id: CF.basePostcode, field_value: d("postcode").toUpperCase() },
-      d("travel_radius") && { id: CF.travelRadius, field_value: Number(d("travel_radius")) || 0 },
+      cfv(CF.nrcpd, d("nrcpd_number") || (nrcpd ? d("membership_number") : "")),
+      cfv(CF.basePostcode, d("postcode").toUpperCase()),
+      d("travel_radius") ? cfv(CF.travelRadius, Number(d("travel_radius")) || 0) : null,
+      ...(lspApp ? [
+        cfv(LSP.appType, d("app_type") === "interpreter" ? "Interpreter" : "CSW / Notetaker"), cfv(LSP.appRef, reference), cfv(LSP.appDate, today),
+        cfv(LSP.ni, d("ni_number").toUpperCase().replace(/\s+/g, "")), cfv(LSP.lspType, list("lsp_type")), cfv(LSP.areas, list("areas")),
+        cfv(LSP.work, list("work_types")), cfv(LSP.spec, list("specialisms")), cfv(LSP.avail, list("availability")), cfv(LSP.startDate, d("start_date")),
+        cfv(LSP.memberships, list("memberships")), cfv(LSP.membNo, d("membership_number")), cfv(LSP.membExpiry, d("membership_expiry")),
+        nrcpd ? cfv(LSP.nrcpdExpiry, d("membership_expiry")) : null, cfv(LSP.membAdditional, d("additional_memberships", 3000)),
+        cfv(LSP.insExpiry, d("insurance_expiry")), cfv(LSP.dbsLevel, d("dbs_level")), cfv(LSP.dbsUpdate, d("dbs_update")),
+        cfv(LSP.dbsNo, d("dbs_number")), cfv(LSP.dbsExpiry, d("dbs_expiry")),
+        cfv(LSP.ref1Name, d("ref1_name")), cfv(LSP.ref1Org, d("ref1_org")), cfv(LSP.ref1Email, d("ref1_email")),
+        cfv(LSP.ref2Name, d("ref2_name")), cfv(LSP.ref2Org, d("ref2_org")), cfv(LSP.ref2Email, d("ref2_email")),
+        cfv(LSP.signedBy, d("signed_name")), d("declaration") === "yes" ? cfv(LSP.signedDate, today) : null,
+      ] : []),
     ].filter(Boolean) : undefined;
     const addr = route === "home" ? { address1: [d("addr1"), d("addr2")].filter(Boolean).join(", "), city: d("town"), postalCode: d("postcode").toUpperCase() }
       : route === "work" ? { address1: d("address"), city: d("town"), postalCode: d("postcode").toUpperCase() }
-      : route === "lsp" ? { postalCode: d("postcode").toUpperCase() } : {};
+      : route === "lsp" ? { address1: d("address") || undefined, city: d("town") || undefined, postalCode: d("postcode").toUpperCase(), dateOfBirth: d("dob") || undefined } : {};
     const r = await ghl("POST", "/contacts/upsert", { locationId: LOCATION_ID, country: "GB", firstName: d("first_name"), lastName: d("last_name"), email, phone: phone || undefined, source: route === "org" ? "clickbsl.com organisation enquiry" : route === "lsp" ? "clickbsl.com interpreter application" : "clickbsl.com sign-up", tags, companyName: d("organisation") || undefined, customFields, ...addr });
     const cid = r.contact?.id;
     if (cid) {
       if (personId && !existing?.ghl_contact_id) await db.from("people").update({ ghl_contact_id: cid }).eq("id", personId).is("ghl_contact_id", null);
       let note = summary;
       if (uploaded.length) {
-        const { data: urls } = await db.storage.from("signup-uploads").createSignedUrls(uploaded, 60 * 60 * 24 * 30);
-        note += "\n\nDocument links (valid 30 days):\n" + (urls || []).map((u) => u.signedUrl).join("\n");
+        const { data: urls } = await db.storage.from("signup-uploads").createSignedUrls(uploaded, route === "lsp" ? 60 * 60 * 24 * 365 : 60 * 60 * 24 * 30);
+        note += `\n\nDocument links (valid ${route === "lsp" ? "1 year" : "30 days"}):\n` + (urls || []).map((u) => u.signedUrl).join("\n");
       }
       await ghl("POST", `/contacts/${cid}/notes`, { body: note });
+      if (lspFiles.length) {
+        // Attach documents to the contact's file fields (same call GHL forms use). Supabase keeps the master copy either way.
+        const up = new FormData();
+        for (const { key, file } of lspFiles) up.append(`${LSP_FILES[key].field}_${crypto.randomUUID()}`, file, file.name);
+        const res = await fetch(`${GHL}/forms/upload-custom-files?contactId=${cid}&locationId=${LOCATION_ID}`, { method: "POST", headers: { Authorization: `Bearer ${Deno.env.get("GHL_TOKEN")}`, Version: "2021-07-28", Accept: "application/json" }, body: up });
+        if (!res.ok) console.error("ghl file upload", res.status, (await res.text()).slice(0, 300));
+      }
     }
   } catch (e) { console.error(String(e)); }
 

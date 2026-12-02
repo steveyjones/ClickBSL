@@ -310,10 +310,10 @@
   <div class="wrap atw">
     <div>
       <h2 id="lsp-steps-h">How to join</h2>
-      <p class="lead" style="margin-top:18px">It takes a few minutes to apply. We'll be in touch by the next working day.</p>
+      <p class="lead" style="margin-top:18px">It takes about 10 minutes to apply. We'll be in touch by the next working day.</p>
     </div>
     <ol class="steps" aria-label="How to join">
-      <li><h3>Apply</h3><p>Tell us about your registration, where you're based and the work you do.</p></li>
+      <li><h3>Apply</h3><p>Tell us about your registration and the work you do, and upload your documents.</p></li>
       <li><h3>Checks</h3><p>We confirm your NRCPD registration, DBS check and insurance.</p></li>
       <li><h3>Set up</h3><p>You sign in to the app with your email. No password needed.</p></li>
       <li><h3>Start</h3><p>Accept job offers, go online for live calls and send timesheets.</p></li>
@@ -325,48 +325,23 @@
   <div class="wrap form-wrap">
     <div>
       <h2 id="apply-h">Apply to join</h2>
-      <p class="lead" style="margin-top:18px">Already working with us? <a href="/interpreter">Log in to the interpreter portal</a>.</p>
+      <p class="lead" style="margin-top:18px">One application for interpreters, and one for communication support workers and notetakers. Choose yours in the first step.</p>
+      <p style="margin-top:14px">Already working with us? <a href="/interpreter">Log in to the interpreter portal</a>.</p>
     </div>
-    <form class="form" data-cb-form="lsp" novalidate>
-      <div class="hp" aria-hidden="true"><label>Leave this empty<input name="website" tabindex="-1" autocomplete="off"></label></div>
-      <div class="row2">
-        <div><label for="l-fn">First name <span class="req" aria-hidden="true">*</span></label><input id="l-fn" name="first_name" type="text" autocomplete="given-name" required></div>
-        <div><label for="l-ln">Last name <span class="req" aria-hidden="true">*</span></label><input id="l-ln" name="last_name" type="text" autocomplete="family-name" required></div>
-      </div>
-      <div class="row2">
-        <div><label for="l-em">Email <span class="req" aria-hidden="true">*</span></label><input id="l-em" name="email" type="email" autocomplete="email" required></div>
-        <div><label for="l-ph">Mobile number <span class="req" aria-hidden="true">*</span></label><input id="l-ph" name="phone" type="tel" autocomplete="tel" required></div>
-      </div>
-      <div><label for="l-role">Your role <span class="req" aria-hidden="true">*</span></label>
-        <select id="l-role" name="lsp_role" required><option value="">Choose one</option><option>Registered Sign Language Interpreter (RSLI)</option><option>Trainee Sign Language Interpreter (TSLI)</option><option>Deaf interpreter</option><option>Communication Support Worker (CSW)</option><option>Other</option></select></div>
-      <div class="row2">
-        <div><label for="l-nr">NRCPD number <span class="muted">(if registered)</span></label><input id="l-nr" name="nrcpd_number" type="text"></div>
-        <div><label for="l-pc">Base postcode <span class="req" aria-hidden="true">*</span></label><input id="l-pc" name="postcode" type="text" autocomplete="postal-code" required></div>
-      </div>
-      <div><label for="l-rad">How far will you travel? <span class="muted">(miles, optional)</span></label><input id="l-rad" name="travel_radius" type="number" inputmode="numeric" min="0"></div>
-      <fieldset><legend>Work you'd like <span class="muted">(optional)</span></legend><div class="checks">
-        <label class="check"><input type="checkbox" name="work_types" value="In person"> In person</label>
-        <label class="check"><input type="checkbox" name="work_types" value="Remote"> Remote (Teams, Zoom)</label>
-        <label class="check"><input type="checkbox" name="work_types" value="Instant video calls"> Instant video calls in the app</label>
-      </div></fieldset>
-      <fieldset><legend>Specialisms <span class="muted">(optional)</span></legend><div class="checks">
-        <label class="check"><input type="checkbox" name="specialisms" value="Medical"> Medical</label>
-        <label class="check"><input type="checkbox" name="specialisms" value="Mental health"> Mental health</label>
-        <label class="check"><input type="checkbox" name="specialisms" value="Legal"> Legal</label>
-        <label class="check"><input type="checkbox" name="specialisms" value="Education"> Education</label>
-        <label class="check"><input type="checkbox" name="specialisms" value="Employment"> Employment</label>
-        <label class="check"><input type="checkbox" name="specialisms" value="Social care"> Social care</label>
-        <label class="check"><input type="checkbox" name="specialisms" value="Conference"> Conference and events</label>
-      </div></fieldset>
-      <fieldset><legend>Checks you already hold <span class="muted">(optional)</span></legend><div class="checks">
-        <label class="check"><input type="checkbox" name="checks_held" value="Enhanced DBS"> Enhanced DBS</label>
-        <label class="check"><input type="checkbox" name="checks_held" value="Professional indemnity insurance"> Professional indemnity insurance</label>
-      </div></fieldset>
-      <div><label for="l-msg">Anything else? <span class="muted">(optional)</span></label><textarea id="l-msg" name="message"></textarea></div>
-      <label class="check"><input type="checkbox" name="consent" value="yes" required><span>I agree that ClickBSL can contact me about my application, and I have read the <a href="/privacy">privacy policy</a>. <span class="req" aria-hidden="true">*</span></span></label>
-      <div class="err" role="alert"></div>
-      <div><button class="btn btn-primary" type="submit">Send application</button></div>
-    </form>
+    <div id="cb-apply-mount"><p class="muted">Loading the application form…</p></div>
+    <script>
+    (async function(){
+      var m=document.getElementById('cb-apply-mount');
+      try{
+        var r=await fetch('https://raw.githubusercontent.com/steveyjones/ClickBSL/main/pages/lsp-apply.html?v='+Date.now(),{cache:'no-store'});
+        if(!r.ok)throw new Error('HTTP '+r.status);
+        var tpl=document.createElement('template');tpl.innerHTML=await r.text();
+        var sc=[].slice.call(tpl.content.querySelectorAll('script'));sc.forEach(function(s){s.remove()});
+        m.innerHTML='';m.appendChild(tpl.content);
+        sc.forEach(function(s){var n=document.createElement('script');n.textContent=s.textContent;document.body.appendChild(n)});
+      }catch(e){m.innerHTML='<p class="err">Sorry, the form could not load. Please refresh the page or email us. ('+e.message+')</p>'}
+    })();
+    </script>
   </div>
 </section>
 </main>

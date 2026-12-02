@@ -1,0 +1,201 @@
+<!-- ClickBSL application flow for interpreters, CSWs and notetakers.
+     Built to pages/lsp-apply.html and loaded live into the Interpreters page (#apply).
+     Mirrors the Positive Signs onboarding surveys (Interpreter and CSW/Notetaker) and posts to signup-intake, route "lsp". -->
+<style>
+#cbsite .ap{max-width:760px}
+#cbsite .ap h3{font-size:clamp(24px,2.6vw,30px);margin-bottom:8px}
+#cbsite .ap .sub{color:var(--muted);font-size:17px;margin-bottom:26px}
+#cbsite .ap .prog{display:flex;gap:6px;margin:0 0 26px;padding:0;list-style:none;flex-wrap:wrap}
+#cbsite .ap .prog li{flex:1 1 60px;font-size:12.5px;font-weight:700;color:var(--muted);padding-top:9px;border-top:5px solid var(--line)}
+#cbsite .ap .prog li.done{border-color:var(--blue);color:var(--ink)}
+#cbsite .ap .prog li.now{border-color:var(--pink);color:var(--ink)}
+@media (max-width:640px){#cbsite .ap .prog li span{display:none}#cbsite .ap .prog li{flex:1 1 14px}}
+#cbsite .ap .choices{display:grid;gap:12px}
+#cbsite .ap .choice{display:grid;grid-template-columns:28px 1fr;gap:4px 16px;align-items:start;border:2px solid #B9C4D8;border-radius:var(--r-m);padding:20px 22px;cursor:pointer;background:#fff;margin:0;font-weight:500}
+#cbsite .ap .choice:hover{border-color:var(--blue)}
+#cbsite .ap .choice input{width:24px;height:24px;margin:2px 0 0;accent-color:var(--blue);grid-row:1/3}
+#cbsite .ap .choice b{font-size:19px;font-weight:700}
+#cbsite .ap .choice .d{grid-column:2;color:var(--muted);font-size:15.5px}
+#cbsite .ap .choice:has(input:checked){border-color:var(--blue);background:#F4F8FE;box-shadow:inset 0 0 0 1px var(--blue)}
+#cbsite .ap .checks.cols{grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}
+#cbsite .ap .file{border:2px dashed #B9C4D8;border-radius:var(--r-m);padding:16px 18px;background:#fff}
+#cbsite .ap .file input{font:500 15px Montserrat,sans-serif;width:100%;margin-top:6px}
+#cbsite .ap .hint{display:block;color:var(--muted);font-size:15px;margin:2px 0 6px}
+#cbsite .ap .callout{background:#fff;border-left:5px solid var(--blue);border-radius:var(--r-s);padding:16px 20px;margin:0 0 22px}
+#cbsite .ap .callout ul{list-style:disc;padding-left:20px;margin-top:8px}
+#cbsite .ap .nav-row{display:flex;justify-content:space-between;gap:12px;margin-top:30px;flex-wrap:wrap-reverse;align-items:center}
+#cbsite .ap .linkbtn{background:none;border:0;font:700 16px Montserrat,sans-serif;color:var(--blue);cursor:pointer;padding:14px 4px;text-decoration:underline;text-underline-offset:3px}
+#cbsite .ap .sig{border:2px solid #B9C4D8;border-radius:var(--r-s);background:#fff;width:100%;height:170px;touch-action:none;display:block;cursor:crosshair}
+#cbsite .ap [aria-invalid=true]{border-color:#B3261E!important}
+#cbsite .ap fieldset[aria-invalid=true]{outline:2px solid #B3261E;outline-offset:6px;border-radius:6px}
+#cbsite .ap .step[hidden]{display:none}
+#cbsite .ap .busy{opacity:.6;pointer-events:none}
+</style>
+<div class="ap" id="cb-apply">
+  <form novalidate id="cb-apply-form" aria-describedby="cb-apply-err">
+    <div class="hp" aria-hidden="true"><label>Leave this empty<input name="website" tabindex="-1" autocomplete="off"></label></div>
+    <ol class="prog" id="cb-apply-prog" aria-label="Progress"></ol>
+    <div id="cb-apply-steps"></div>
+    <div class="err" role="alert" id="cb-apply-err"></div>
+    <div class="nav-row" id="cb-apply-nav"></div>
+  </form>
+</div>
+<script>
+(function(){
+var ENDPOINT='https://wkfdcfxutaqmapbdqrpg.supabase.co/functions/v1/signup-intake', PRIVACY='/privacy', MAXMB=10, TOTALMB=45;
+var root=document.getElementById('cb-apply'); if(!root) return;
+var form=document.getElementById('cb-apply-form'), box=document.getElementById('cb-apply-steps'),
+    prog=document.getElementById('cb-apply-prog'), nav=document.getElementById('cb-apply-nav'), err=document.getElementById('cb-apply-err');
+var LSP_TYPES=['BSL Level 2','BSL Level 3','BSL Level 4','BSL Level 6','Communication Support Worker','Electronic Notetaker','Registered Sign Language Interpreter','Trainee Sign Language Interpreter','Deaf Interpreter','Specialist Support Professional','Speech to Text Reporter','Translator'];
+var AREAS=['Education - College','Education - University','Employment','Interpreting - Onsite','Interpreting - VRI','Interpreting - ODI'];
+var WORK=['In person','Remote','Instant video calls'];
+var SPEC=['Medical','Mental health','Legal','Education','Employment','Social care','Conference and events'];
+var MEMB=['NRCPD','NUBSLI','RBSLI','RSLI','TSLI'];
+var AVAIL=['Anytime','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday','Evenings','Half term/School holidays'];
+var T=null; /* 'interpreter' | 'csw' */
+var I=0;
+function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function lab(id,l,req,hint){return '<label for="'+id+'">'+l+(req?' <span class="req" aria-hidden="true">*</span>':' <span class="muted">(optional)</span>')+'</label>'+(hint?'<span class="hint">'+hint+'</span>':'')}
+function inp(n,l,type,req,o){o=o||{};var id='ap-'+n;return '<div>'+lab(id,l,req,o.hint)+'<input id="'+id+'" name="'+n+'" type="'+(type||'text')+'"'+(req?' required':'')+(o.ac?' autocomplete="'+o.ac+'"':'')+(o.im?' inputmode="'+o.im+'"':'')+(o.min!=null?' min="'+o.min+'"':'')+(o.val?' value="'+esc(o.val)+'"':'')+'></div>'}
+function area(n,l,req,hint){var id='ap-'+n;return '<div>'+lab(id,l,req,hint)+'<textarea id="'+id+'" name="'+n+'"'+(req?' required':'')+'></textarea></div>'}
+function boxes(n,l,items,req,hint){return '<fieldset data-group="'+n+'"'+(req?' data-req="1"':'')+'><legend>'+l+(req?' <span class="req" aria-hidden="true">*</span>':' <span class="muted">(optional)</span>')+'</legend>'+(hint?'<span class="hint">'+hint+'</span>':'')+'<div class="checks cols">'+items.map(function(t){return '<label class="check"><input type="checkbox" name="'+n+'" value="'+esc(t)+'"> '+esc(t)+'</label>'}).join('')+'</div></fieldset>'}
+function radios(n,l,items,req,hint){return '<fieldset data-group="'+n+'"'+(req?' data-req="1"':'')+'><legend>'+l+(req?' <span class="req" aria-hidden="true">*</span>':' <span class="muted">(optional)</span>')+'</legend>'+(hint?'<span class="hint">'+hint+'</span>':'')+'<div class="checks">'+items.map(function(t){return '<label class="check"><input type="radio" name="'+n+'" value="'+esc(t)+'"> '+esc(t)+'</label>'}).join('')+'</div></fieldset>'}
+function file(n,l,req,o){o=o||{};var id='ap-'+n;return '<div class="file">'+lab(id,l,req,o.hint)+'<input id="'+id+'" type="file" name="'+n+'"'+(o.multi?' multiple':'')+' accept="'+(o.img?'.jpg,.jpeg,.png,.heic':'.pdf,.doc,.docx,.jpg,.jpeg,.png,.heic')+'"'+(req?' required':'')+'></div>'}
+
+function steps(){var csw=T==='csw',ip=T==='interpreter';var s=[];
+  s.push({k:'type',n:'Start',h:'<h3>Apply to work with ClickBSL</h3><p class="sub">ClickBSL works with freelance Language Service Professionals: interpreters, communication support workers, electronic notetakers and translators.</p>'+
+    '<fieldset data-group="app_type" data-req="1"><legend>Which application is right for you? <span class="req" aria-hidden="true">*</span></legend><div class="choices">'+
+    '<label class="choice"><input type="radio" name="app_type" value="interpreter"'+(ip?' checked':'')+'><b>Interpreter</b><span class="d">Registered or trainee sign language interpreters (RSLI, TSLI) and Deaf interpreters.</span></label>'+
+    '<label class="choice"><input type="radio" name="app_type" value="csw"'+(csw?' checked':'')+'><b>Communication Support Worker or Notetaker</b><span class="d">CSWs, electronic notetakers, speech to text reporters, specialist support professionals and translators.</span></label>'+
+    '</div></fieldset>'+
+    '<div class="callout" style="margin-top:22px"><b>Before you start, have these ready to upload:</b><ul>'+
+    '<li>Professional membership or registration card and number'+(csw?' (if you have one)':'')+'</li><li>National Insurance number</li>'+
+    '<li>Professional indemnity insurance certificate (minimum £1 million cover)</li><li>DBS certificate'+(csw?' (Enhanced only)':'')+'</li>'+
+    '<li>Qualification certificates and your latest CV</li><li>A photo of you for your ID badge</li>'+(csw?'<li>A photo of your passport (right to work)</li><li>Contact details for 2 referees</li>':'')+
+    '</ul><p class="hint" style="margin-top:10px">It takes about 10 minutes in one sitting. Everything you share is kept securely and in confidence. Files up to '+MAXMB+'MB each.</p></div>'});
+  if(!T) return s;
+  s.push({k:'you',n:'Your details',h:'<h3>Your details</h3><p class="sub">To set you up on our systems and keep in touch.</p><div class="form">'+
+    '<div class="row2">'+inp('first_name','First name','text',1,{ac:'given-name'})+inp('last_name','Last name','text',1,{ac:'family-name'})+'</div>'+
+    '<div class="row2">'+inp('email','Email','email',1,{ac:'email'})+inp('phone','Mobile number','tel',1,{ac:'tel'})+'</div>'+
+    inp('address','Street address','text',1,{ac:'street-address'})+
+    '<div class="row2">'+inp('town','Town or city','text',1,{ac:'address-level2'})+inp('postcode','Postcode','text',1,{ac:'postal-code',hint:'Also used as your base for job offers.'})+'</div>'+
+    '<div class="row2">'+inp('dob','Date of birth','date',1,{ac:'bday'})+inp('ni_number','National Insurance number','text',1,{hint:'For example QQ 12 34 56 C'})+'</div></div>'});
+  s.push({k:'work',n:'Your work',h:'<h3>Your work</h3><p class="sub">So we offer you the right jobs.</p><div class="form">'+
+    boxes('lsp_type','What do you work as? Select all that apply',LSP_TYPES,1)+
+    boxes('areas','Areas you are keen to work in',AREAS,1)+
+    boxes('work_types','How you would like to work',WORK,0)+
+    boxes('specialisms','Specialisms',SPEC,0)+
+    inp('travel_radius','How far will you travel? (miles)','number',0,{im:'numeric',min:0})+'</div>'});
+  s.push({k:'reg',n:'Registration',h:'<h3>Professional registration and memberships</h3><p class="sub">'+(ip?'For example your NRCPD registration.':'If you have any, for example NRCPD.')+'</p><div class="form">'+
+    boxes('memberships','Registrations and memberships you hold',MEMB,ip)+
+    '<div class="row2">'+inp('membership_number','Membership or registration number','text',ip)+inp('membership_expiry','Expiry date','date',ip)+'</div>'+
+    file('membership_card','Membership card(s)',ip,{multi:1,hint:'You can choose more than one file.'})+
+    '<label class="check"><input type="checkbox" name="has_additional" value="yes" id="ap-has-additional"> I have more registrations or memberships</label>'+
+    '<div id="ap-additional" hidden>'+area('additional_memberships','Other membership numbers and expiry dates',0,'Upload their cards above too.')+'</div></div>'});
+  s.push({k:'avail',n:'Availability',h:'<h3>Your availability</h3><p class="sub">You can change this later in the app.</p><div class="form">'+
+    boxes('availability','When are you available?',AVAIL,1)+inp('start_date','When can you start?','date',0)+'</div>'});
+  s.push({k:'ins',n:'Insurance',h:'<h3>Professional indemnity insurance</h3><p class="sub">Minimum £1 million cover.</p><div class="form">'+
+    file('pi_certificate','Insurance certificate',1)+inp('insurance_expiry','Insurance expiry date','date',1)+'</div>'});
+  s.push({k:'dbs',n:'DBS',h:'<h3>Disclosure and Barring (DBS)</h3><p class="sub">'+(csw?'We need enhanced checks to meet safeguarding and contract requirements. Basic and standard certificates can’t be accepted.':'We need background checks to meet safeguarding and contract requirements.')+'</p><div class="form">'+
+    (csw?radios('dbs_level','Which DBS certificate do you hold?',['Basic','Standard','Enhanced','None of the above'],1):'')+
+    radios('dbs_update','Are you on the DBS Update Service?',['Yes','No'],1)+
+    file('dbs_certificate','DBS certificate'+(csw?' (Enhanced only)':''),ip)+
+    '<div class="row2">'+inp('dbs_number','DBS certificate number','text',ip)+inp('dbs_expiry','DBS expiry or renewal date','date',ip)+'</div></div>'});
+  s.push({k:'docs',n:'Documents',h:'<h3>Qualifications, CV and ID photo</h3><p class="sub">The photo is for your ClickBSL ID badge: head and shoulders, plain background.</p><div class="form">'+
+    file('qualifications','Qualification certificates',1,{multi:1,hint:'You can choose more than one file.'})+file('cv','Latest CV',1)+file('id_photo','Photo for ID badge',1,{img:1})+
+    (csw?file('passport','Photo of your passport',0,{img:1,hint:'Evidence of your right to work in the UK.'}):'')+'</div>'});
+  if(csw) s.push({k:'refs',n:'References',h:'<h3>References</h3><p class="sub">Two people who can speak about your work. We’ll ask before contacting them.</p><div class="form">'+
+    '<h4>Reference 1</h4><div class="row2">'+inp('ref1_name','Contact name','text',1)+inp('ref1_org','Company or organisation','text',1)+'</div>'+inp('ref1_email','Email','email',1)+
+    '<h4 style="margin-top:10px">Reference 2</h4><div class="row2">'+inp('ref2_name','Contact name','text',1)+inp('ref2_org','Company or organisation','text',1)+'</div>'+inp('ref2_email','Email','email',1)+'</div>'});
+  s.push({k:'sign',n:'Declaration',h:'<h3>Declaration</h3><div class="callout"><p>I confirm that the information I have given is true, complete and accurate to the best of my knowledge. I understand that false or misleading information may mean an offer of work is withdrawn or, if I already work with ClickBSL, that my freelance agreement may end. I will tell ClickBSL straight away if any of these details change.</p></div><div class="form">'+
+    '<label class="check"><input type="checkbox" name="declaration" value="yes" required><span>I agree with this declaration. <span class="req" aria-hidden="true">*</span></span></label>'+
+    inp('signed_name','Type your full name as your signature','text',1,{ac:'name'})+
+    '<div>'+lab('ap-sig','Or sign with your finger or mouse',0,'Today’s date is added automatically.')+'<canvas class="sig" id="ap-sig" aria-label="Signature pad"></canvas><button type="button" class="linkbtn" id="ap-sig-clear">Clear signature</button></div>'+
+    '<label class="check"><input type="checkbox" name="consent" value="yes" required><span>I agree that ClickBSL can store my details and documents to process my application, and I have read the <a href="'+PRIVACY+'">privacy policy</a>. <span class="req" aria-hidden="true">*</span></span></label></div>'});
+  return s}
+
+var S=[], sigDirty=false;
+function render(){
+  S=steps();
+  /* keep already-rendered step DOM (and chosen files) when possible */
+  var have={};[].forEach.call(box.children,function(c){have[c.dataset.k+'|'+c.dataset.t]=c});
+  var frag=document.createDocumentFragment();
+  S.forEach(function(st){var key=st.k+'|'+(st.k==='type'?'':T);var d=st.k==='type'?null:have[key];
+    if(!d){d=document.createElement('div');d.className='step';d.dataset.k=st.k;d.dataset.t=st.k==='type'?'':T;d.innerHTML=st.h}
+    frag.appendChild(d)});
+  box.innerHTML='';box.appendChild(frag);
+  wire();show(I);
+}
+function show(i){I=Math.max(0,Math.min(i,S.length-1));
+  [].forEach.call(box.children,function(c,j){c.hidden=j!==I});
+  prog.innerHTML=S.length>1?S.map(function(st,j){return '<li class="'+(j<I?'done':j===I?'now':'')+'"'+(j===I?' aria-current="step"':'')+'><span>'+st.n+'</span></li>'}).join(''):'';
+  var last=I===S.length-1&&S.length>1;
+  nav.innerHTML=(I>0?'<button type="button" class="linkbtn" id="ap-back">Back</button>':'<span></span>')+
+    '<button type="submit" class="btn btn-primary" id="ap-next">'+(last?'Send application':'Continue')+'</button>';
+  var b=document.getElementById('ap-back');if(b)b.onclick=function(){err.textContent='';show(I-1);focusTop()};
+  if(S[I].k==='sign')initSig();
+}
+function focusTop(){var h=box.children[I]&&box.children[I].querySelector('h3');if(h){h.setAttribute('tabindex','-1');h.focus({preventScroll:true});}root.scrollIntoView({behavior:'smooth',block:'start'})}
+function wire(){
+  var add=document.getElementById('ap-has-additional');if(add&&!add._w){add._w=1;add.onchange=function(){document.getElementById('ap-additional').hidden=!add.checked}}
+  var cl=document.getElementById('ap-sig-clear');if(cl&&!cl._w){cl._w=1;cl.onclick=function(){var c=document.getElementById('ap-sig');c.getContext('2d').clearRect(0,0,c.width,c.height);sigDirty=false}}
+}
+function initSig(){var c=document.getElementById('ap-sig');if(!c||c._w)return;c._w=1;
+  var r=c.getBoundingClientRect(),dpr=window.devicePixelRatio||1;c.width=r.width*dpr;c.height=r.height*dpr;
+  var x=c.getContext('2d');x.scale(dpr,dpr);x.lineWidth=2.4;x.lineCap='round';x.lineJoin='round';x.strokeStyle='#04193F';
+  var on=false;function p(e){var b=c.getBoundingClientRect();return[e.clientX-b.left,e.clientY-b.top]}
+  c.addEventListener('pointerdown',function(e){on=true;c.setPointerCapture(e.pointerId);var q=p(e);x.beginPath();x.moveTo(q[0],q[1])});
+  c.addEventListener('pointermove',function(e){if(!on)return;var q=p(e);x.lineTo(q[0],q[1]);x.stroke();sigDirty=true});
+  ['pointerup','pointercancel','pointerleave'].forEach(function(ev){c.addEventListener(ev,function(){on=false})});
+}
+function validate(stepEl){var bad=[];
+  [].forEach.call(stepEl.querySelectorAll('[aria-invalid]'),function(x){x.removeAttribute('aria-invalid')});
+  [].forEach.call(stepEl.querySelectorAll('input[required],textarea[required],select[required]'),function(x){
+    if(x.closest('[hidden]')&&x.closest('[hidden]')!==stepEl)return;
+    var v=(x.value||'').trim(),ok;
+    if(x.type==='checkbox')ok=x.checked;else if(x.type==='file')ok=x.files&&x.files.length>0;else ok=!!v;
+    if(ok&&x.type==='email')ok=/^\S+@\S+\.\S+$/.test(v);
+    if(ok&&x.type==='tel')ok=v.replace(/\D/g,'').length>=10;
+    if(ok&&x.name==='postcode')ok=/^[A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2}$/i.test(v);
+    if(ok&&x.name==='ni_number')ok=/^[A-CEGHJ-PR-TW-Z]{2}\s*\d{2}\s*\d{2}\s*\d{2}\s*[A-D]$/i.test(v);
+    if(!ok){x.setAttribute('aria-invalid','true');bad.push(x)}});
+  [].forEach.call(stepEl.querySelectorAll('fieldset[data-req]'),function(fs){
+    if(!fs.querySelector('input:checked')){fs.setAttribute('aria-invalid','true');bad.push(fs.querySelector('input'))}});
+  [].forEach.call(stepEl.querySelectorAll('input[type=file]'),function(x){
+    [].forEach.call(x.files||[],function(f){if(f.size>MAXMB*1048576){x.setAttribute('aria-invalid','true');bad.push(x);err.textContent=f.name+' is larger than '+MAXMB+'MB.'}})});
+  if(S[I].k==='dbs'&&T==='csw'){var lv=form.querySelector('input[name=dbs_level]:checked');if(lv&&lv.value!=='Enhanced'){/* allowed, flagged for the team */}}
+  return bad}
+form.addEventListener('change',function(e){
+  if(e.target.name==='app_type'){T=e.target.value;render();}
+});
+form.addEventListener('submit',function(e){e.preventDefault();err.textContent='';
+  var stepEl=box.children[I],bad=validate(stepEl);
+  if(bad.length){if(!err.textContent)err.textContent=S[I].k==='type'?'Choose which application is right for you.':'Please check the highlighted answers.';if(bad[0])bad[0].focus();return}
+  if(I<S.length-1){show(I+1);focusTop();return}
+  send();
+});
+function collect(){var fd=new FormData(),seen={},total=0;
+  [].forEach.call(form.elements,function(x){if(!x.name||x.name==='website'||seen[x.name])return;
+    if(x.closest('.step')&&x.closest('.step').dataset.t&&x.closest('.step').dataset.t!==T)return;
+    if(x.type==='file'){[].forEach.call(x.files||[],function(f){total+=f.size;fd.append(x.name,f,f.name)});return}
+    if(x.type==='checkbox'||x.type==='radio'){seen[x.name]=1;var vals=[].map.call(form.querySelectorAll('.step[data-t="'+T+'"] [name="'+x.name+'"]:checked, .step[data-k=type] [name="'+x.name+'"]:checked'),function(c){return c.value});if(vals.length)fd.append(x.name,vals.join('|'));return}
+    if(x.value)fd.append(x.name,x.value.trim())});
+  fd.append('route','lsp');fd.append('page',location.href.split('?')[0]);
+  var q=new URLSearchParams(location.search);['utm_source','utm_medium','utm_campaign'].forEach(function(k){if(q.get(k))fd.append(k,q.get(k))});
+  return {fd:fd,total:total}}
+function send(){var c=collect();
+  if(c.total>TOTALMB*1048576){err.textContent='Your files add up to more than '+TOTALMB+'MB. Please make some smaller (for example, photos instead of scans) and try again.';return}
+  var go=function(){var b=document.getElementById('ap-next');b.textContent='Sending… please keep this page open';b.disabled=true;form.classList.add('busy');
+    fetch(ENDPOINT,{method:'POST',body:c.fd}).then(function(r){return r.json()}).then(function(j){if(!j.ok)throw new Error((j.errors||[]).join('; '));
+      try{if(window.dataLayer)dataLayer.push({event:'lsp_application',lsp_type:T})}catch(e){}
+      root.innerHTML='<div class="form-ok" tabindex="-1"><h3 style="margin-bottom:8px">Thank you, we’ve got your application</h3><p>Your reference is <b>'+esc(j.reference)+'</b>. We’ll check your registration, DBS and insurance and be in touch by the next working day.</p></div>';
+      root.firstChild.focus();root.scrollIntoView({block:'start'})})
+    .catch(function(x){form.classList.remove('busy');b.disabled=false;b.textContent='Send application';err.textContent='That didn’t send ('+x.message+'). Please try again.'})};
+  var cv=document.getElementById('ap-sig');
+  if(cv&&sigDirty&&cv.toBlob){cv.toBlob(function(bl){if(bl)c.fd.append('signature',bl,'signature.png');go()},'image/png')}else go();
+}
+var hint=(location.hash||'')+' '+(location.search||'');
+if(/csw|notetaker/i.test(hint))T='csw';else if(/apply-interpreter|type=interpreter/i.test(hint))T='interpreter';
+render();
+})();
+</script>

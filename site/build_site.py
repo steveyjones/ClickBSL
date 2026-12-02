@@ -26,6 +26,7 @@ V = {
   'IMG_HELEN': MEDIA.format(w=400, f='69a57ad0b617a729f68184f5.png'),
   'IMG_JEEVI': MEDIA.format(w=400, f='69bbedaf9c400ecb3a956201.jpeg'),
   'START': '/start-here',
+  'REPO': REPO,
   'SIGNUP_ENDPOINT': 'https://wkfdcfxutaqmapbdqrpg.supabase.co/functions/v1/signup-intake',
   # The new booking form and portals live in the sub-account's "Booking Page Demo" website.
   # These paths work once that website is attached to the same domain as this site.
@@ -137,6 +138,10 @@ for page in ['home', 'team', 'contact', 'organisations', 'interpreters']:
         html += faq_schema(html)
     (out / f'{page}.html').write_text(html)
     print(f'built site/dist/{page}.html  {len(html)//1024} KB')
+
+# interpreter / CSW application flow, loaded live into the Interpreters page (#apply)
+(ROOT / 'pages/lsp-apply.html').write_text(fill((SRC / 'apply.html').read_text(), 'apply'))
+print('built pages/lsp-apply.html')
 
 # sign-up flow: header + flow + footer, served live from GitHub
 start = fill(part('HEADER') + '\n' + (SRC / 'start.html').read_text() + '\n' + part('FOOTER'), 'start')
