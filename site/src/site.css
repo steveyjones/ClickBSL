@@ -206,3 +206,4 @@
 #cbsite .check{display:flex;gap:12px;align-items:flex-start;font-weight:500;font-size:16px;margin:0;cursor:pointer}
 #cbsite .check input{width:22px;height:22px;margin:1px 0 0;accent-color:var(--blue);flex:none}
 #cbsite .form-ok{background:#E8F5EC;border-radius:var(--r-m);padding:22px;color:#0B4A23;font-weight:600}
+#cbsite .hp{position:absolute!important;left:-5000px!important;width:1px;height:1px;overflow:hidden}
