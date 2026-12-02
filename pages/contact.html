@@ -1,0 +1,375 @@
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800&display=swap" rel="stylesheet">
+<style>/* undo GHL section/row/column spacing and width limits around this element */:is(section,.c-section,.c-row,.c-column,.c-wrapper,.c-custom-code,.inner,.vertical,.horizontal,.container,.fullSection,.c-element):has(#cbsite,#cbsite-mount){padding:0!important;margin:0!important;max-width:none!important;width:100%!important;overflow:visible!important}body:has(#cbsite,#cbsite-mount){margin:0;overflow-x:clip}
+/* ClickBSL website design system. Everything is scoped to #cbsite so GHL's own styles can't leak in or out.
+   Colour roles (all text pairs pass WCAG AA):
+   ink #04193F (17:1 on white) · body-muted #4A5878 (7.1:1) · blue #004899 (8.8:1) · pink #E6007E (accents, large/bold only)
+   pink-text #C2006A (6:1, small pink text) · mist #F2F5FB (light surface) · navy band #04193F with #B8C4DA secondary text */
+#cbsite{--ink:#04193F;--muted:#4A5878;--blue:#004899;--blue-d:#003A7A;--pink:#E6007E;--pink-t:#C2006A;--pink-soft:#FDEAF3;--mist:#F2F5FB;--line:#DCE3EF;--white:#fff;--nav-2:#B8C4DA;
+  --r-s:8px;--r-m:14px;--r-l:28px;--max:1180px;--gut:clamp(18px,4vw,40px);
+  font-family:Montserrat,system-ui,-apple-system,Segoe UI,sans-serif;color:var(--ink);background:var(--white);font-size:17px;line-height:1.6;-webkit-font-smoothing:antialiased;text-align:left}
+#cbsite *,#cbsite *::before,#cbsite *::after{box-sizing:border-box}
+#cbsite h1,#cbsite h2,#cbsite h3,#cbsite h4,#cbsite p,#cbsite ul,#cbsite ol,#cbsite figure,#cbsite dl{margin:0;padding:0}
+#cbsite ul{list-style:none}
+#cbsite img{max-width:100%;display:block}
+#cbsite a{color:var(--blue);text-underline-offset:3px}
+#cbsite a:hover{color:var(--blue-d)}
+#cbsite :focus-visible{outline:3px solid var(--pink);outline-offset:3px;border-radius:4px}
+#cbsite h1[tabindex="-1"]:focus{outline:none}
+#cbsite .wrap{max-width:var(--max);margin:0 auto;padding:0 var(--gut)}
+#cbsite .skip{position:absolute;left:-9999px;top:8px;background:var(--ink);color:#fff;padding:10px 16px;border-radius:var(--r-s);z-index:50}
+#cbsite .skip:focus{left:12px}
+
+/* type scale (1.25 ratio) */
+#cbsite h1{font-size:clamp(36px,5.4vw,64px);line-height:1.04;font-weight:800;letter-spacing:-.025em}
+#cbsite h2{font-size:clamp(28px,3.4vw,42px);line-height:1.12;font-weight:800;letter-spacing:-.02em}
+#cbsite h3{font-size:22px;line-height:1.25;font-weight:700;letter-spacing:-.01em}
+#cbsite h4{font-size:17px;line-height:1.35;font-weight:700}
+#cbsite .lead{font-size:clamp(18px,1.6vw,21px);color:var(--muted);max-width:40ch}
+#cbsite .muted{color:var(--muted)}
+#cbsite .measure{max-width:62ch}
+#cbsite .sec{padding:clamp(64px,9vw,120px) 0}
+#cbsite .sec.mist{background:var(--mist)}
+#cbsite .sec-head{max-width:680px;margin-bottom:clamp(32px,4vw,52px)}
+#cbsite .sec-head p{margin-top:14px;color:var(--muted);font-size:18px}
+
+/* buttons: one primary style (blue), one secondary (outline), one on-dark (white) */
+#cbsite .btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;font:700 16px/1 Montserrat,system-ui,sans-serif;padding:17px 26px;border-radius:999px;text-decoration:none;border:2px solid transparent;cursor:pointer;transition:background .15s,color .15s,border-color .15s}
+#cbsite .btn-primary{background:var(--blue);color:#fff}
+#cbsite .btn-primary:hover{background:var(--blue-d);color:#fff}
+#cbsite .btn-outline{background:transparent;color:var(--blue);border-color:var(--blue)}
+#cbsite .btn-outline:hover{background:var(--blue);color:#fff}
+#cbsite .btn-light{background:#fff;color:var(--ink)}
+#cbsite .btn-light:hover{background:var(--pink-soft);color:var(--ink)}
+#cbsite .btn-row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+
+/* header */
+#cbsite .hdr{position:sticky;top:0;z-index:40;background:rgba(255,255,255,.96);backdrop-filter:saturate(1.4) blur(8px);border-bottom:1px solid var(--line)}
+#cbsite .hdr .wrap{display:flex;align-items:center;gap:28px;height:76px}
+#cbsite .logo img{height:34px;width:auto}
+#cbsite .nav{display:flex;gap:22px;margin-left:auto}
+#cbsite .nav a{color:var(--ink);text-decoration:none;font-weight:600;font-size:15px;white-space:nowrap}
+#cbsite .hdr-cta a{white-space:nowrap}
+#cbsite .nav a:hover,#cbsite .nav a[aria-current=page]{color:var(--blue);text-decoration:underline;text-decoration-thickness:2px}
+#cbsite .hdr-cta{display:flex;gap:10px;align-items:center}
+#cbsite .hdr-cta .login{font-weight:600;font-size:15px;color:var(--ink);text-decoration:none;padding:10px 6px}
+#cbsite .hdr .btn{padding:13px 20px;font-size:15px}
+#cbsite .menu-btn{display:none;margin-left:auto;background:none;border:2px solid var(--line);border-radius:999px;padding:10px 16px;font:700 15px Montserrat,sans-serif;color:var(--ink);cursor:pointer}
+@media (max-width:1080px){
+  #cbsite .menu-btn{display:block}
+  #cbsite .nav,#cbsite .hdr-cta{display:none}
+  #cbsite .hdr.open .nav,#cbsite .hdr.open .hdr-cta{display:flex}
+  #cbsite .hdr.open .wrap{flex-wrap:wrap;height:auto;padding-top:16px;padding-bottom:20px}
+  #cbsite .hdr.open .nav{order:3;flex-direction:column;width:100%;gap:4px;margin:8px 0 0}
+  #cbsite .hdr.open .nav a{padding:12px 0;font-size:18px;border-bottom:1px solid var(--line)}
+  #cbsite .hdr.open .hdr-cta{order:4;width:100%;justify-content:space-between;margin-top:8px}
+}
+
+/* hero: the product itself — the four buttons people press in the app */
+#cbsite .hero{padding:clamp(48px,7vw,96px) 0 clamp(56px,8vw,110px);overflow:hidden}
+#cbsite .hero .wrap{display:grid;grid-template-columns:1.05fr .95fr;gap:clamp(32px,5vw,72px);align-items:center}
+#cbsite .hero h1{max-width:15ch}
+#cbsite .hero .lead{margin:24px 0 34px}
+#cbsite .hero .note{margin-top:22px;font-size:14px;color:var(--muted)}
+#cbsite .hero-art{position:relative;min-height:520px}
+#cbsite .hero-photo{position:absolute;right:-4%;bottom:0;width:78%;max-width:470px;aspect-ratio:3/4;border-radius:var(--r-l);background:var(--pink-soft);overflow:hidden}
+#cbsite .hero-photo img{width:100%;height:100%;object-fit:cover;object-position:79% 40%;mix-blend-mode:multiply}
+#cbsite .app{position:absolute;left:0;bottom:28px;width:min(300px,62%);background:#fff;border-radius:34px;padding:22px 18px 18px;border:1px solid var(--line);box-shadow:0 30px 60px -28px rgba(4,25,63,.45)}
+#cbsite .app-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+#cbsite .app-top img{height:20px;width:auto}
+#cbsite .app-top span{font-size:12px;font-weight:700;color:var(--muted)}
+#cbsite .app p{font-size:13px;color:var(--muted);margin-bottom:12px}
+#cbsite .app-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#cbsite .app-btn{border-radius:18px;padding:16px 12px 14px;color:#fff;font-weight:700;font-size:14px;display:flex;flex-direction:column;gap:10px;min-height:104px}
+#cbsite .app-btn img{width:34px;height:34px}
+#cbsite .app-btn.b{background:var(--blue)}
+#cbsite .app-btn.p{background:var(--pink-t)}
+@media (max-width:900px){#cbsite .hero .wrap{grid-template-columns:1fr}#cbsite .hero-art{min-height:440px;max-width:520px}}
+@media (max-width:480px){#cbsite .hero-art{min-height:400px}#cbsite .app{width:72%}}
+
+/* what you can do */
+#cbsite .svc{display:grid;grid-template-columns:repeat(4,1fr);gap:clamp(20px,3vw,40px)}
+#cbsite .svc li{display:grid;gap:10px;align-content:start}
+#cbsite .svc .ic{width:56px;height:56px;border-radius:16px;display:grid;place-items:center;background:var(--blue)}
+#cbsite .svc li:nth-child(even) .ic{background:var(--pink-t)}
+#cbsite .svc .ic img{width:30px;height:30px}
+#cbsite .svc p{color:var(--muted);font-size:16px}
+@media (max-width:860px){#cbsite .svc{grid-template-columns:1fr 1fr}}
+@media (max-width:480px){#cbsite .svc{grid-template-columns:1fr}}
+
+/* mode switcher — the one bold moment */
+#cbsite .modes{background:var(--ink);color:#fff}
+#cbsite .modes .sec-head p{color:var(--nav-2)}
+#cbsite .tabs{display:inline-flex;gap:6px;padding:6px;border-radius:999px;background:rgba(255,255,255,.08);margin-bottom:clamp(32px,4vw,48px);flex-wrap:wrap}
+#cbsite .tab{font:700 clamp(17px,1.6vw,20px)/1 Montserrat,sans-serif;color:#fff;background:transparent;border:0;border-radius:999px;padding:16px 26px;cursor:pointer}
+#cbsite .tab[aria-selected=true]{background:#fff;color:var(--ink)}
+#cbsite .tab:not([aria-selected=true]):hover{background:rgba(255,255,255,.12)}
+#cbsite .panel{display:grid;grid-template-columns:1fr 1fr;gap:clamp(32px,5vw,72px);align-items:start}
+#cbsite .panel[hidden]{display:none}
+#cbsite .panel h3{font-size:clamp(30px,3.6vw,46px);line-height:1.08;font-weight:800;letter-spacing:-.02em}
+#cbsite .panel .intro{color:var(--nav-2);font-size:18px;margin:18px 0 22px;max-width:46ch}
+#cbsite .panel .fund{display:inline-block;background:var(--pink-t);color:#fff;font-weight:700;font-size:15px;padding:8px 14px;border-radius:999px;margin-bottom:26px}
+#cbsite .panel dl{display:grid;gap:2px;border-radius:var(--r-m);overflow:hidden}
+#cbsite .panel dl>div{background:rgba(255,255,255,.06);padding:20px 22px;display:grid;grid-template-columns:44px 1fr;gap:4px 16px}
+#cbsite .panel dt{font-weight:700;font-size:17px;grid-column:2}
+#cbsite .panel dd{margin:0;color:var(--nav-2);font-size:15.5px;grid-column:2}
+#cbsite .panel dl img{grid-row:1/3;width:36px;height:36px}
+#cbsite .panel figure{margin-top:28px;border-radius:var(--r-m);overflow:hidden;background:#fff;max-width:420px}
+#cbsite .panel figure img{width:100%;aspect-ratio:4/3;object-fit:cover}
+@media (max-width:900px){#cbsite .panel{grid-template-columns:1fr}}
+
+/* Access to Work: a real sequence, so numbered */
+#cbsite .atw{display:grid;grid-template-columns:.9fr 1.1fr;gap:clamp(32px,5vw,80px);align-items:start}
+#cbsite .steps{counter-reset:s;display:grid;gap:0}
+#cbsite .steps li{counter-increment:s;display:grid;grid-template-columns:56px 1fr;gap:6px 18px;padding:22px 0;border-top:1px solid var(--line)}
+#cbsite .steps li:last-child{border-bottom:1px solid var(--line)}
+#cbsite .steps li::before{content:counter(s);grid-row:1/3;width:44px;height:44px;border-radius:50%;background:var(--blue);color:#fff;font-weight:800;display:grid;place-items:center;font-size:18px}
+#cbsite .steps li:nth-child(even)::before{background:var(--pink-t)}
+#cbsite .steps p{color:var(--muted);font-size:16px}
+#cbsite .help-list{display:grid;gap:12px;margin:26px 0 32px}
+#cbsite .help-list li{padding-left:34px;position:relative}
+#cbsite .help-list li::before{content:"";position:absolute;left:0;top:3px;width:22px;height:22px;border-radius:50%;background:var(--pink-soft) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23C2006A' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center/13px no-repeat}
+@media (max-width:900px){#cbsite .atw{grid-template-columns:1fr}}
+
+/* why */
+#cbsite .why{display:grid;grid-template-columns:repeat(3,1fr);gap:0;border-top:1px solid var(--line)}
+#cbsite .why li{padding:26px 28px 26px 0;border-bottom:1px solid var(--line)}
+#cbsite .why h3{font-size:19px;margin-bottom:6px}
+#cbsite .why p{color:var(--muted);font-size:16px}
+@media (max-width:860px){#cbsite .why{grid-template-columns:1fr 1fr}}
+@media (max-width:540px){#cbsite .why{grid-template-columns:1fr}}
+
+/* story */
+#cbsite .story{display:grid;grid-template-columns:1fr 1fr;gap:clamp(32px,5vw,80px);align-items:center}
+#cbsite .story p+p{margin-top:16px}
+#cbsite .story blockquote{margin:0;font-size:clamp(24px,2.6vw,32px);line-height:1.25;font-weight:700;letter-spacing:-.01em;color:var(--blue);border-left:6px solid var(--pink);padding-left:24px}
+@media (max-width:860px){#cbsite .story{grid-template-columns:1fr}}
+
+/* FAQ */
+#cbsite .faq-groups{display:grid;grid-template-columns:240px 1fr;gap:clamp(24px,4vw,64px)}
+#cbsite .faq-groups h3{font-size:18px;margin:34px 0 8px;color:var(--blue)}
+#cbsite .faq-groups h3:first-child{margin-top:0}
+#cbsite details{border-bottom:1px solid var(--line)}
+#cbsite summary{list-style:none;cursor:pointer;padding:20px 44px 20px 0;font-weight:700;font-size:18px;position:relative}
+#cbsite summary::-webkit-details-marker{display:none}
+#cbsite summary::after{content:"";position:absolute;right:6px;top:50%;width:14px;height:14px;margin-top:-10px;border-right:3px solid var(--blue);border-bottom:3px solid var(--blue);transform:rotate(45deg);transition:transform .2s}
+#cbsite details[open] summary::after{transform:rotate(225deg);margin-top:-2px}
+#cbsite details .a{padding:0 0 22px;color:var(--ink);max-width:68ch}
+#cbsite details .a p+p{margin-top:10px}
+#cbsite .faq-aside p{color:var(--muted);margin:12px 0 22px}
+@media (max-width:860px){#cbsite .faq-groups{grid-template-columns:1fr}}
+
+/* closing band */
+#cbsite .band{background:var(--blue);color:#fff;padding:clamp(56px,7vw,88px) 0}
+#cbsite .band .wrap{display:flex;flex-wrap:wrap;gap:28px;align-items:center;justify-content:space-between}
+#cbsite .band h2{max-width:18ch}
+#cbsite .band p{color:#DCE7F7;margin-top:10px;max-width:46ch}
+
+/* footer */
+#cbsite .ftr{background:var(--ink);color:var(--nav-2);padding:64px 0 40px;font-size:15px}
+#cbsite .ftr a{color:#fff;text-decoration:none}
+#cbsite .ftr a:hover{text-decoration:underline}
+#cbsite .ftr-grid{display:grid;grid-template-columns:1.4fr 1fr 1.1fr 1fr .8fr;gap:32px}
+#cbsite .ftr h2{font-size:15px;color:#fff;margin-bottom:14px;letter-spacing:0}
+#cbsite .ftr li+li{margin-top:9px}
+#cbsite .ftr .logo-w img{height:30px;width:auto;margin-bottom:16px}
+#cbsite .stores{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}
+#cbsite .stores a{border:1.5px solid rgba(255,255,255,.4);border-radius:10px;padding:9px 14px;font-weight:600;font-size:14px}
+#cbsite .stores a:hover{border-color:#fff;text-decoration:none}
+#cbsite .social{display:flex;flex-wrap:wrap;gap:16px;margin-top:18px}
+#cbsite .legal{border-top:1px solid rgba(255,255,255,.14);margin-top:44px;padding-top:24px;font-size:13.5px;line-height:1.6}
+@media (max-width:860px){#cbsite .ftr-grid{grid-template-columns:1fr 1fr}}
+@media (max-width:480px){#cbsite .ftr-grid{grid-template-columns:1fr}}
+
+/* inner pages */
+#cbsite .page-hero{padding:clamp(48px,7vw,88px) 0 clamp(32px,4vw,48px);border-bottom:1px solid var(--line)}
+#cbsite .page-hero .lead{margin-top:18px;max-width:56ch}
+#cbsite .team{display:grid;grid-template-columns:repeat(2,1fr);gap:clamp(24px,4vw,48px)}
+#cbsite .person{display:grid;grid-template-columns:150px 1fr;gap:24px;align-items:start}
+#cbsite .person img{width:150px;height:180px;object-fit:cover;border-radius:var(--r-m);background:var(--mist)}
+#cbsite .person .role{color:var(--pink-t);font-weight:700;font-size:15px;margin:2px 0 10px}
+#cbsite .person p{font-size:16px}
+#cbsite .person p+p{margin-top:8px}
+@media (max-width:860px){#cbsite .team{grid-template-columns:1fr}}
+@media (max-width:480px){#cbsite .person{grid-template-columns:1fr}#cbsite .person img{width:100%;height:280px}}
+
+/* forms (shared with the start-here flow) */
+#cbsite .form{display:grid;gap:20px;max-width:640px}
+#cbsite .row2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media (max-width:560px){#cbsite .row2{grid-template-columns:1fr}}
+#cbsite label,#cbsite legend{display:block;font-weight:700;font-size:16px;margin-bottom:8px;padding:0}
+#cbsite .hint{display:block;font-weight:500;color:var(--muted);font-size:14.5px;margin-top:-4px;margin-bottom:8px}
+#cbsite input[type=text],#cbsite input[type=email],#cbsite input[type=tel],#cbsite input[type=date],#cbsite input[type=number],#cbsite select,#cbsite textarea{width:100%;font:500 17px/1.4 Montserrat,system-ui,sans-serif;color:var(--ink);background:#fff;border:2px solid #B9C4D8;border-radius:var(--r-s);padding:14px 16px;min-height:54px}
+#cbsite textarea{min-height:120px;resize:vertical}
+#cbsite input:focus,#cbsite select:focus,#cbsite textarea:focus{border-color:var(--blue);outline:3px solid rgba(0,72,153,.2);outline-offset:0}
+#cbsite fieldset{border:0;margin:0;padding:0;min-width:0}
+#cbsite .req{color:var(--pink-t)}
+#cbsite .err{color:#B3261E;font-weight:600;font-size:15px;margin-top:6px}
+#cbsite [aria-invalid=true]{border-color:#B3261E!important}
+#cbsite .checks{display:grid;gap:10px}
+#cbsite .check{display:flex;gap:12px;align-items:flex-start;font-weight:500;font-size:16px;margin:0;cursor:pointer}
+#cbsite .check input{width:22px;height:22px;margin:1px 0 0;accent-color:var(--blue);flex:none}
+#cbsite .form-ok{background:#E8F5EC;border-radius:var(--r-m);padding:22px;color:#0B4A23;font-weight:600}
+#cbsite .hp{position:absolute!important;left:-5000px!important;width:1px;height:1px;overflow:hidden}
+
+/* audience doors */
+#cbsite .doors{display:grid;grid-template-columns:repeat(3,1fr);gap:clamp(16px,2.5vw,28px)}
+#cbsite .door{display:flex;flex-direction:column;gap:10px;padding:28px 26px 26px;border-radius:var(--r-m);border:2px solid var(--line);background:#fff;text-decoration:none;color:var(--ink)}
+#cbsite .door:hover{border-color:var(--blue);color:var(--ink)}
+#cbsite .door h3{font-size:22px}
+#cbsite .door p{color:var(--muted);font-size:16px;flex:1}
+#cbsite .door .go{font-weight:700;color:var(--blue);text-decoration:underline;text-underline-offset:3px}
+#cbsite .door.deaf{border-top:6px solid var(--blue)}#cbsite .door.org{border-top:6px solid var(--pink-t)}#cbsite .door.lsp{border-top:6px solid var(--ink)}
+@media (max-width:860px){#cbsite .doors{grid-template-columns:1fr}}
+
+/* app demo */
+#cbsite .demo{display:grid;grid-template-columns:1fr 410px;gap:clamp(32px,5vw,72px);align-items:center}
+#cbsite #cbapp{min-height:720px}
+#cbsite .role-switch{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:22px}
+#cbsite .role-switch button{font:700 16px/1 Montserrat,sans-serif;padding:14px 20px;border-radius:999px;border:2px solid var(--blue);background:#fff;color:var(--blue);cursor:pointer;min-height:48px}
+#cbsite .role-switch button[aria-pressed=true]{background:var(--blue);color:#fff}
+#cbsite #cbapp-tips{margin:0 0 26px}
+@media (max-width:900px){#cbsite .demo{grid-template-columns:1fr}#cbsite #cbapp{max-width:410px;width:100%;margin:0 auto}}
+
+/* feature list with icons-free headings, used on audience pages */
+#cbsite .feat{display:grid;grid-template-columns:repeat(2,1fr);gap:0 48px;border-top:1px solid var(--line)}
+#cbsite .feat li{padding:24px 0;border-bottom:1px solid var(--line)}
+#cbsite .feat h3{font-size:19px;margin-bottom:6px}
+#cbsite .feat p{color:var(--muted);font-size:16px}
+@media (max-width:760px){#cbsite .feat{grid-template-columns:1fr}}
+#cbsite .chips{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px}
+#cbsite .chips li{border:2px solid var(--line);border-radius:999px;padding:9px 16px;font-weight:600;font-size:15px;background:#fff}
+#cbsite .page-hero .btn-row{margin-top:28px}
+#cbsite .form-wrap{display:grid;grid-template-columns:.8fr 1.2fr;gap:clamp(32px,5vw,72px);align-items:start}
+@media (max-width:900px){#cbsite .form-wrap{grid-template-columns:1fr}}
+</style>
+<div id="cbsite">
+<a class="skip" href="#main">Skip to content</a>
+<header class="hdr" id="cb-hdr">
+  <div class="wrap">
+    <a class="logo" href="/" aria-label="ClickBSL home"><img src="https://cdn.jsdelivr.net/gh/steveyjones/ClickBSL@main/assets/brand/clickbsl-logo-800.png" alt="ClickBSL" width="179" height="34"></a>
+    <button class="menu-btn" type="button" aria-expanded="false" aria-controls="cb-nav" onclick="var h=document.getElementById('cb-hdr');var o=h.classList.toggle('open');this.setAttribute('aria-expanded',o);this.textContent=o?'Close':'Menu'">Menu</button>
+    <nav class="nav" id="cb-nav" aria-label="Main">
+      <a href="/#modes">How it works</a>
+      <a href="/organisations">Organisations</a>
+      <a href="/interpreters">Interpreters</a>
+      <a href="/team">About us</a>
+      <a href="/contact" aria-current="page">Contact</a>
+    </nav>
+    <div class="hdr-cta">
+      <a class="login" href="https://app.clickbsl.com">Log in</a>
+      <a class="btn btn-primary" href="/start-here">Get started</a>
+    </div>
+  </div>
+</header>
+<script>/* Preview link map: only active on link.clickmovements.com/preview/ (no domain yet). Page IDs in site/build_site.py */(function(){var P={"/": "URFvKvHVKqoanfSvWbPj", "/home": "URFvKvHVKqoanfSvWbPj", "/team": "uL4reeaThiE1HUP1zCw1", "/contact": "3LDBdbUesFi35f50eqyO", "/organisations": "7e18LQAfSlok2AxBeUBr", "/interpreters": "AdBucRDMXRI96s5nxYiw", "/start-here": "Xj0mAfxsg9we9qZV7X2u", "/checkout-everyday": "WDTW56x2zvX1giu0cJjg", "/external-booking-form": "yLmjyzG2ycc0YbNzBGEa", "/organisation-portal": "ZwPoFQzPBDEMQypIdbqh", "/interpreter": "Uc1D7coytoPoHMfVHOMF", "/client-portal": "rBuS0uHEdkuNoycFWSIb"},L={"/privacy": "https://www.clickbsl.com/privacy", "/tech-support": "https://www.clickbsl.com/tech-support", "/inclusiondirectory": "https://www.clickbsl.com/inclusiondirectory"};window.cbUrl=function(h){if(!h||!/\/preview\//.test(location.pathname))return h;var m=String(h).match(/^(\/[^?#]*)([?#].*)?$/);if(!m)return h;var p=m[1].replace(/\/$/,"")||"/",r=m[2]||"";if(P[p])return "/preview/"+P[p]+r;if(L[p])return L[p]+r;return h};if(window.cbLinkMap)return;window.cbLinkMap=1;document.addEventListener("click",function(e){var a=e.target.closest&&e.target.closest("#cbsite a[href^=\"/\"]");if(!a)return;var h=a.getAttribute("href"),u=cbUrl(h);if(u===h)return;e.preventDefault();var here=location.pathname+location.search;if(u.split("#")[0]===here&&u.indexOf("#")>-1){var t=document.getElementById(u.split("#")[1]);if(t){t.scrollIntoView({behavior:"smooth"});return}}location.href=u},true)})();</script>
+<main id="main">
+<section class="page-hero">
+  <div class="wrap">
+    <h1>Contact us</h1>
+    <p class="lead">We're here Monday to Friday, 9am to 5pm, and reply by the next working day.</p>
+  </div>
+</section>
+<section class="sec">
+  <div class="wrap atw">
+    <div>
+      <h2 style="font-size:28px;margin-bottom:20px">Other ways to reach us</h2>
+      <ul class="help-list" style="margin-top:0">
+        <li><b>Already a ClickBSL user?</b> Get help from our Deaf Technology Expert in the <a href="https://portal.clickbsl.com">ClickBSL portal</a>.</li>
+        <li><b>Need an interpreter for a meeting?</b> <a href="/start-here">Use the booking form</a>.</li>
+        <li><b>Ready to sign up?</b> <a href="/start-here">Get started</a> with Home, Work or Pay as you go.</li>
+        <li><b>Businesses and organisations:</b> ask us about a call and a demonstration using the form.</li>
+      </ul>
+    </div>
+    <form class="form" id="cb-contact" novalidate>
+      <h2 style="font-size:28px">Send a message</h2>
+      <div class="hp" aria-hidden="true"><label>Leave this empty<input name="website" tabindex="-1" autocomplete="off"></label></div>
+      <div class="row2">
+        <div><label for="c-fn">First name <span class="req" aria-hidden="true">*</span></label><input id="c-fn" name="first_name" type="text" autocomplete="given-name" required></div>
+        <div><label for="c-ln">Last name <span class="req" aria-hidden="true">*</span></label><input id="c-ln" name="last_name" type="text" autocomplete="family-name" required></div>
+      </div>
+      <div><label for="c-em">Email <span class="req" aria-hidden="true">*</span></label><input id="c-em" name="email" type="email" autocomplete="email" required></div>
+      <div><label for="c-ph">Mobile number <span class="muted">(optional)</span></label><input id="c-ph" name="phone" type="tel" autocomplete="tel"></div>
+      <fieldset><legend>How should we reply?</legend><div class="checks">
+        <label class="check"><input type="radio" name="contact_pref" value="email" checked> Email</label>
+        <label class="check"><input type="radio" name="contact_pref" value="sms"> Text message</label>
+        <label class="check"><input type="radio" name="contact_pref" value="whatsapp_video"> WhatsApp video call in BSL</label>
+      </div></fieldset>
+      <div><label for="c-msg">Your message <span class="req" aria-hidden="true">*</span></label><textarea id="c-msg" name="message" required></textarea></div>
+      <label class="check"><input type="checkbox" name="consent" value="yes" required><span>I agree that ClickBSL can contact me about my enquiry, and I have read the <a href="/privacy">privacy policy</a>. <span class="req" aria-hidden="true">*</span></span></label>
+      <div class="err" id="c-err" role="alert"></div>
+      <div><button class="btn btn-primary" type="submit">Send message</button></div>
+    </form>
+  </div>
+</section>
+</main>
+<footer class="ftr">
+  <div class="wrap">
+    <div class="ftr-grid">
+      <div>
+        <a class="logo-w" href="/" aria-label="ClickBSL home"><img src="https://cdn.jsdelivr.net/gh/steveyjones/ClickBSL@main/assets/brand/clickbsl-logo-white-800.png" alt="ClickBSL" width="158" height="30"></a>
+        <p>On-demand BSL interpreters and communication support by video. Monday to Friday, 9am to 5pm.</p>
+        <div class="stores">
+          <a href="https://apps.apple.com/gb/app/clickbsl/id6754636891">App Store</a>
+          <a href="https://play.google.com/store/apps/details?id=com.positivesignstrainingthnc.clickbsl">Google Play</a>
+          <a href="https://www.amazon.co.uk/gp/product/B0H27DX2Q2">Amazon Appstore</a>
+        </div>
+      </div>
+      <div>
+        <h2>Using ClickBSL</h2>
+        <ul>
+          <li><a href="/#modes">How it works</a></li>
+          <li><a href="/#access-to-work">Access to Work</a></li>
+          <li><a href="/start-here">Get started</a></li>
+          <li><a href="/tech-support">Deaf Tech guide</a></li>
+          <li><a href="/inclusiondirectory">Inclusion Directory</a></li>
+        </ul>
+      </div>
+      <div>
+        <h2>Organisations and interpreters</h2>
+        <ul>
+          <li><a href="/organisations">BSL for organisations</a></li>
+          <li><a href="/start-here">Book an interpreter</a></li>
+          <li><a href="/organisation-portal">Organisation portal</a></li>
+          <li><a href="/interpreters">Work with us</a></li>
+          <li><a href="/interpreter">Interpreter portal</a></li>
+        </ul>
+      </div>
+      <div>
+        <h2>Company</h2>
+        <ul>
+          <li><a href="/team">About us</a></li>
+          <li><a href="/contact">Contact us</a></li>
+          <li><a href="https://positivesigns.uk/about-us">Positive Signs</a></li>
+          <li><a href="https://connect.positivesigns.uk/widget/survey/tGMcwoUjkKtJHBfKcgHu">Give us feedback</a></li>
+        </ul>
+      </div>
+      <div>
+        <h2>Follow us</h2>
+        <ul>
+          <li><a href="https://www.youtube.com/@ClickBSL_Cast">YouTube</a></li>
+          <li><a href="https://www.instagram.com/clickbsl/">Instagram</a></li>
+          <li><a href="https://www.facebook.com/clickbsluk/">Facebook</a></li>
+          <li><a href="https://www.tiktok.com/@clickbsl">TikTok</a></li>
+          <li><a href="https://www.linkedin.com/company/112609980/">LinkedIn</a></li>
+          <li><a href="https://x.com/ClickBSL">X</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="legal">
+      <p>© 2026 ClickBSL, a service of Positive Signs Ltd. 1A St Lawrence Road, Upminster, Essex, RM14 2UN. Company number 05590456. <a href="/privacy">Privacy policy</a></p>
+      <p>Amazon and related marks are trademarks of Amazon.com, Inc. or its affiliates. ClickBSL is not affiliated with or endorsed by Amazon. Devices are subject to availability and may be substituted.</p>
+    </div>
+  </div>
+</footer>
+<script>
+(function(){var f=document.getElementById('cb-contact');f.addEventListener('submit',function(e){e.preventDefault();var err=document.getElementById('c-err'),bad=[];
+[].forEach.call(f.querySelectorAll('[required]'),function(x){x.removeAttribute('aria-invalid');var ok=x.type==='checkbox'?x.checked:!!x.value.trim();if(ok&&x.type==='email')ok=/^\S+@\S+\.\S+$/.test(x.value.trim());if(!ok){x.setAttribute('aria-invalid','true');bad.push(x)}});
+if(bad.length){err.textContent='Please fill in the highlighted fields.';bad[0].focus();return}
+if(f.website.value)return;var fd=new FormData(f);fd.delete('website');fd.append('route','talk');fd.append('page',location.href.split('?')[0]);
+var b=f.querySelector('[type=submit]');b.textContent='Sending…';b.disabled=true;
+fetch('https://wkfdcfxutaqmapbdqrpg.supabase.co/functions/v1/signup-intake',{method:'POST',body:fd}).then(function(r){return r.json()}).then(function(j){if(!j.ok)throw new Error((j.errors||[]).join('; '));
+f.innerHTML='<div class="form-ok" tabindex="-1">Thank you. Your message has been sent (reference '+j.reference+'). We’ll reply by the next working day.</div>';f.firstChild.focus()})
+.catch(function(x){b.disabled=false;b.textContent='Try again';err.textContent='Your message didn’t send ('+x.message+'). Please try again.'})})})();
+</script>
+
+</div>

@@ -2,7 +2,7 @@
 Run: python3 site/build_site.py   then commit and push.
 
 Output
-- site/dist/<page>.html     paste-ready code for a GHL Custom Code element (content pages: Home, Team, Contact).
+- site/dist/<page>.html + pages/<page>.html  content pages (Home, Team, Contact, Organisations, Interpreters); GHL loads pages/<page>.html live via ghl-snippets/<page>.html.
                             Pasted as full HTML so search engines can read it. Re-paste after changes.
 - pages/start-here.html      the sign-up flow, loaded live from GitHub by
 - ghl-snippets/start-here.html  the loader you paste once into the GHL /start-here page.
@@ -160,3 +160,39 @@ loader = (LOADER
 (ROOT / 'ghl-snippets/book.html').write_text(LOADER.format(title='Get started / booking (full screen)', repo=REPO, slug='book')
           .replace('id="cbsl-mount"', 'id="cbsite-mount"').replace("getElementById('cbsl-mount')", "getElementById('cbsite-mount')"))
 print('built pages/start-here.html and ghl-snippets/start-here.html')
+
+# Content pages are loaded live from GitHub too (Steve, 2 Dec): paste each loader once, then every push updates the page.
+SITE_LOADER = """<!-- ClickBSL {title}: paste once into the page's GHL Custom Code element. It always loads the latest version from GitHub (pages/{slug}.html). -->
+<div id="cbsite-mount"><div style="font-family:Montserrat,system-ui,sans-serif;padding:60px 24px;color:#04193f;text-align:center">Loading…</div></div>
+<script>
+(async function () {{
+  var mount = document.getElementById('cbsite-mount');
+  try {{
+    var res = await fetch('https://raw.githubusercontent.com/{repo}/main/pages/{slug}.html?v=' + Date.now(), {{ cache: 'no-store' }});
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    var tpl = document.createElement('template');
+    tpl.innerHTML = await res.text();
+    var scripts = Array.from(tpl.content.querySelectorAll('script'));
+    scripts.forEach(function (s) {{ s.remove(); }});
+    mount.innerHTML = '';
+    mount.appendChild(tpl.content);
+    for (var i = 0; i < scripts.length; i++) {{
+      await new Promise(function (done, fail) {{
+        var s = document.createElement('script'), o = scripts[i];
+        if (o.type) s.type = o.type;
+        if (o.src) {{ s.src = o.src; s.onload = done; s.onerror = fail; }} else {{ s.textContent = o.textContent; }}
+        document.body.appendChild(s);
+        if (!o.src) done();
+      }});
+    }}
+    if (location.hash.length > 1) {{ var t = document.getElementById(location.hash.slice(1)); if (t) setTimeout(function () {{ t.scrollIntoView(); }}, 50); }}
+  }} catch (e) {{
+    mount.innerHTML = '<div style="font-family:system-ui;padding:40px;color:#9b1f1f">Sorry, this page could not load. Please refresh. (' + e.message + ')</div>';
+  }}
+}})();
+</script>
+"""
+for page in ['home', 'team', 'contact', 'organisations', 'interpreters']:
+    (ROOT / f'pages/{page}.html').write_text((out / f'{page}.html').read_text())
+    (ROOT / f'ghl-snippets/{page}.html').write_text(SITE_LOADER.format(title=page.title() + ' page', repo=REPO, slug=page))
+print('built pages/<content page>.html and ghl-snippets loaders')

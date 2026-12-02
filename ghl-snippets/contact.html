@@ -1,0 +1,29 @@
+<!-- ClickBSL Contact page: paste once into the page's GHL Custom Code element. It always loads the latest version from GitHub (pages/contact.html). -->
+<div id="cbsite-mount"><div style="font-family:Montserrat,system-ui,sans-serif;padding:60px 24px;color:#04193f;text-align:center">Loading…</div></div>
+<script>
+(async function () {
+  var mount = document.getElementById('cbsite-mount');
+  try {
+    var res = await fetch('https://raw.githubusercontent.com/steveyjones/ClickBSL/main/pages/contact.html?v=' + Date.now(), { cache: 'no-store' });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    var tpl = document.createElement('template');
+    tpl.innerHTML = await res.text();
+    var scripts = Array.from(tpl.content.querySelectorAll('script'));
+    scripts.forEach(function (s) { s.remove(); });
+    mount.innerHTML = '';
+    mount.appendChild(tpl.content);
+    for (var i = 0; i < scripts.length; i++) {
+      await new Promise(function (done, fail) {
+        var s = document.createElement('script'), o = scripts[i];
+        if (o.type) s.type = o.type;
+        if (o.src) { s.src = o.src; s.onload = done; s.onerror = fail; } else { s.textContent = o.textContent; }
+        document.body.appendChild(s);
+        if (!o.src) done();
+      });
+    }
+    if (location.hash.length > 1) { var t = document.getElementById(location.hash.slice(1)); if (t) setTimeout(function () { t.scrollIntoView(); }, 50); }
+  } catch (e) {
+    mount.innerHTML = '<div style="font-family:system-ui;padding:40px;color:#9b1f1f">Sorry, this page could not load. Please refresh. (' + e.message + ')</div>';
+  }
+})();
+</script>
