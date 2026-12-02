@@ -167,7 +167,7 @@ function validate(f){var bad=[],first=null;[].forEach.call(f.querySelectorAll('[
     if(!ok){x.setAttribute('aria-invalid','true');var lab=(x.closest('fieldset')&&x.type!=='checkbox'?x.closest('fieldset').querySelector('legend'):f.querySelector('label[for="'+x.id+'"]')||x.closest('label'));var t=lab?lab.textContent.replace(/\*|\(optional\)/g,'').trim():x.name;if(bad.indexOf(t)<0)bad.push(t);if(!first)first=x}});
   var e=document.getElementById('cb-err');e.textContent=bad.length?'Please check: '+bad.join('; ')+'.':'';if(first)first.focus();return !bad.length}
 function next(f,cur){if(!validate(f))return;collect(f);if(f.website&&f.website.value)return;
-  if(cur==='route'){if(S.d.route==='org'||S.d.route==='lsp'){var to=S.d.route==='org'?'/organisations#enquire':'/interpreters#apply';S.d.route='';save();location.href=to;return}
+  if(cur==='route'){if(S.d.route==='org'||S.d.route==='lsp'){var to=S.d.route==='org'?'/organisations#enquire':'/interpreters#apply';S.d.route='';save();location.href=window.cbUrl?cbUrl(to):to;return}
     S.route=S.d.route;S.i=0;save();return render(true)}
   if(cur!=='review'){S.i++;save();return render(true)}
   submit(f)}
@@ -179,7 +179,7 @@ function submit(f){f.classList.add('busy');var btn=f.querySelector('[type=submit
   fetch(ENDPOINT,{method:'POST',body:fd}).then(function(r){return r.json().then(function(j){return {ok:r.ok,j:j}})}).then(function(x){
     if(!x.ok||!x.j.ok)throw new Error((x.j.errors||['Something went wrong']).join('; '));
     var pl=PLANS.filter(function(p){return p.id===S.d.plan})[0],pk=PACKS.filter(function(p){return p.id===S.d.pack})[0],it=S.route==='home'?pl:S.route==='payg'?pk:null;
-    if(it&&it.checkout&&!/^\{\{/.test(it.checkout)){var u=new URL(it.checkout,location.href);
+    if(it&&it.checkout&&!/^\{\{/.test(it.checkout)){var u=new URL(window.cbUrl?cbUrl(it.checkout):it.checkout,location.href);
       [['first_name',S.d.first_name],['last_name',S.d.last_name],['email',S.d.email],['phone',S.d.phone],['address',[S.d.addr1,S.d.addr2].filter(Boolean).join(', ')],['city',S.d.town],['postal_code',S.d.postcode],['country','GB'],['ref',x.j.reference]].forEach(function(p){if(p[1])u.searchParams.set(p[0],p[1])});
       sessionStorage.removeItem(KEY);location.href=u.toString();return}
     done(x.j.reference)
