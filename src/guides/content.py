@@ -239,6 +239,9 @@ GUIDES['finance'] = dict(
          ('A client paid by bank transfer for minutes', P('Finance → <b>Minutes &amp; plans</b> → Record a payment. Their minutes update straight away.')),
          ('An interpreter\'s pay needs changing', P('Adjustments → Interpreter: extra pay or deduction, with a reason. It goes in the next pay run.')),
          ('What about Home plans and minutes packs?', P('They\'re paid upfront by card through the CRM payment links, and Home plans renew automatically on the same day each month with a receipt email. They never appear in the monthly invoice run.')),
-         ('Access to Work claim figures', P('Finance → <b>Access to Work</b> → choose the month → <b>Claim sheet</b>. Give it to the client for their claim form.'))],
+         ('Access to Work claim figures', P('Finance → <b>Access to Work</b> → choose the month → <b>Claim sheet</b>. Give it to the client for their claim form.')),
+         ('Quoting a job or testing a new rate', P('Finance → <b>Prices</b> → <b>Pricing calculator</b>. Enter the hours, interpreter pay, mileage and your target margin: it shows the cost, the price (cost ÷ (1 − margin)) and what the current rate card would charge. Nothing is saved.')),
+         ('Where do clients see their invoices?', P('Clients see their sent invoices in the client portal and the app; organisation admins see their organisation\'s, with a spend CSV. Drafts never show. To add a <b>Pay</b> button and bank details, fill in <b>Finance → Settings</b>: copy one sent invoice\'s link from the CRM and replace its id with <code>{id}</code>.')),
+         ('What is the overnight check?', P('Every night at 5:41am the system checks CRM sync, background jobs, invoices that didn\'t reach the CRM, unmatched payments, invoices 2+ weeks overdue and booked interpreters whose documents expire before the session. Finance gets an email only if something needs attention; the result is on the Management page under <b>System health</b>.'))],
     links=[('Finance', 'Invoices, pay and reports', 'finance'), ('Bookings page', 'Timesheets in', 'ops'), ('Interpreter portal', 'Statements and self-billing', 'lsp')],
 )
