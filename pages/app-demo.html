@@ -65,12 +65,15 @@ label{display:block;font-size:13px;font-weight:700;margin:12px 0 4px}
 @media(prefers-reduced-motion:reduce){.spin{animation:none}.sw::after{transition:none}}
 .toast{position:absolute;left:14px;right:14px;top:54px;background:#04193f;color:#fff;border-radius:16px;padding:12px 14px;font-size:14px;z-index:6;box-shadow:0 10px 30px rgba(0,0,0,.3)}
 .toast.pinkt{background:var(--pink)}
+#cbdemo{position:fixed;inset:0;z-index:2147483000;width:100vw;height:100vh;height:100dvh;overflow-y:auto;overflow-x:hidden;background:var(--bg);color:var(--ink);font:16px/1.55 Montserrat,system-ui,sans-serif}
+#cbdemo .band{min-height:calc(100dvh - 70px);display:flex;align-items:center}#cbdemo .wrap{width:100%}
 .note{max-width:1180px;margin:0 auto;padding:22px max(5vw,16px);color:var(--muted);font-size:14px}
 @media(max-width:900px){.wrap{grid-template-columns:1fr;gap:28px}.ph{height:720px}}
 @media(max-width:420px){.ph{padding:8px;border-radius:38px}.scr{border-radius:30px}}
 </style>
 </head>
 <body>
+<div id="cbdemo">
 <section class="band"><div class="wrap">
   <div>
     <div class="logo">Click<b>BSL</b></div>
@@ -83,6 +86,7 @@ label{display:block;font-size:13px;font-weight:700;margin:12px 0 4px}
   <div class="ph"><div class="scr" id="scr"></div></div>
 </div></section>
 <p class="note">What's real in the app but simulated here: email sign-in codes, live video through a private room for each call, push alerts to online interpreters, and minutes and bookings saved to the shared database and the CRM.</p>
+</div>
 <script>
 {
 const S={role:'client',tab:'home',signed:false,email:'',step:'email',minutes:300,online:false,call:null,toast:null,
