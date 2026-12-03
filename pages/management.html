@@ -301,7 +301,7 @@ root.addEventListener('click', async e => {
       S.mfa.busy = true; S.mfa.err = null; draw();
       const { data: f } = await sb.auth.mfa.listFactors();
       for (const x of ((f && f.all) || []).filter(x => x.factor_type === 'totp' && x.status !== 'verified')) await sb.auth.mfa.unenroll({ factorId: x.id });
-      const { data, error } = await sb.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'ClickBSL ' + new Date().toISOString().slice(0, 16) });
+      const { data, error } = await sb.auth.mfa.enroll({ factorType: 'totp', issuer: 'ClickBSL', friendlyName: 'ClickBSL ' + new Date().toISOString().slice(0, 16) });
       if (error) { S.mfa = { step: 'intro', err: error.message }; return draw(); }
       S.mfa = { step: 'scan', factorId: data.id, qr: data.totp.qr_code, secret: data.totp.secret }; return draw();
     }
