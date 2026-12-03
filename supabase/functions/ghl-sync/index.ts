@@ -185,6 +185,8 @@ function ghlClient(token, locationId = GHL_LOCATION_ID) {
       const r = await call("POST", "/contacts/upsert", { locationId, country: "GB", ...c });
       return r.contact.id;
     },
+    async addTags(contactId, tags) { await call("POST", `/contacts/${contactId}/tags`, { tags }); },
+    async removeTags(contactId, tags) { await call("DELETE", `/contacts/${contactId}/tags`, { tags }); },
     async relate(assoc, firstRecordId, secondRecordId) {
       try { await call("POST", "/associations/relations", { locationId, associationId: ASSOCIATIONS[assoc].id, firstRecordId, secondRecordId }); }
       catch (e) { if (!/already|exist|duplicate/i.test(String(e))) throw e; }
@@ -240,6 +242,10 @@ Deno.serve(async (req) => {
       if (r.ghl_record_id !== id) await db.from("funding_accounts").update({ ghl_record_id: id }).eq("id", r.id);
       const [holder] = await contactIds([r.holder_id]);
       if (holder) await ghl.relate("fundingHolder", holder, id);
+      // renewal reminders: tag the holder (funding-renewal-90/60/30); the CRM workflow on that tag sends the email
+      if (holder && [90, 60, 30].includes(Number(r.renewal_reminder_days))) await ghl.addTags(holder, [`funding-renewal-${Number(r.renewal_reminder_days)}`]);
+      // renewed (new end date): clear the tags so the next cycle's reminders fire again
+      if (holder && r.renewal_reminder_days === 0) await ghl.removeTags(holder, ["funding-renewal-90", "funding-renewal-60", "funding-renewal-30"]).catch(() => {});
       const company = await companyId(r.organisation_id);
       if (company) await ghl.relate("organisationFunding", company, id);
       await log(table, r.id, id, true);
