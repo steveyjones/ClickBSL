@@ -226,7 +226,34 @@ async function boot() {
     S.me = rows[0] || null;
   } catch (e) { S.me = null; }
   if (!S.me || !S.me.roles.some(r => ROLES.includes(r))) { S.data = null; return draw(); }
+  // Staff (ops, finance, admin) need the authenticator-app step as well as the email code
+  S.mfa = null;
+  if (S.me.roles.some(r => ['ops', 'finance', 'admin'].includes(r))) {
+    const { data: lvl } = await sb.auth.mfa.getAuthenticatorAssuranceLevel();
+    if (!lvl || lvl.currentLevel !== 'aal2') {
+      const { data: f } = await sb.auth.mfa.listFactors();
+      const ok = ((f && f.totp) || []).filter(x => x.status === 'verified');
+      S.mfa = ok.length ? { step: 'check', factorId: ok[0].id } : { step: 'intro' };
+      return draw();
+    }
+  }
   await load();
+}
+function mfaView() {
+  const M = S.mfa, codeBox = `<input id="cb-mfa" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6-digit code" style="max-width:200px">`;
+  const err = M.err ? `<div class="msg err">${esc(M.err)}</div>` : '';
+  let body;
+  if (M.step === 'check') body = `<h1>One more step</h1><p class="muted">Open your authenticator app and enter the 6-digit code for ClickBSL.</p>${codeBox}
+    <div class="row"><button data-act="mfa-verify" ${M.busy ? 'disabled' : ''}>${M.busy ? 'Checking…' : 'Continue'}</button><button class="sec" data-act="signout">Sign out</button></div>
+    <p class="muted small">Lost your phone? Ask a ClickBSL admin to reset your authenticator.</p>`;
+  else if (M.step === 'intro') body = `<h1>Protect your staff account</h1><p class="muted">Staff accounts can see bookings, money and personal details, so they need a second step: a code from an authenticator app on your phone, as well as the email code.</p>
+    <ol class="small" style="line-height:1.7"><li>Install an authenticator app if you don't have one: Google Authenticator, Microsoft Authenticator or 1Password all work.</li><li>Press <b>Set up</b> and scan the QR code with the app.</li><li>Type the 6-digit code it shows.</li></ol>
+    <div class="row"><button data-act="mfa-start" ${M.busy ? 'disabled' : ''}>${M.busy ? 'Starting…' : 'Set up'}</button><button class="sec" data-act="signout">Sign out</button></div>`;
+  else body = `<h1>Scan this code</h1><p class="muted">In your authenticator app, add an account and scan the QR code. Then enter the 6-digit code it shows.</p>
+    <img src="${esc(M.qr)}" alt="QR code for your authenticator app" style="width:200px;height:200px;background:#fff;border-radius:12px;padding:8px">
+    <p class="small muted">Can't scan? Enter this key instead: <code style="user-select:all">${esc(M.secret)}</code></p>${codeBox}
+    <div class="row"><button data-act="mfa-verify" ${M.busy ? 'disabled' : ''}>${M.busy ? 'Checking…' : 'Turn on'}</button><button class="sec" data-act="signout">Sign out</button></div>`;
+  return frame(`<div class="login"><img src="${LOGO}" alt="" style="height:34px;margin-bottom:18px;filter:none">${err}${body}</div>`);
 }
 async function load() {
   try { S.data = await LOAD(); S.err = null; } catch (e) { S.err = e.message || String(e); }
@@ -238,6 +265,7 @@ function draw() {
     root.innerHTML = frame(`<div class="login"><h1>No access</h1><p class="muted">You're signed in as ${esc(S.user.email)}, but this page is for ${esc(ROLES.join(' / '))} accounts. Contact the ClickBSL team if you think this is wrong.</p></div>`);
     return;
   }
+  if (S.mfa) { root.innerHTML = mfaView(); root.querySelector('#cb-mfa')?.focus(); return; }
   if (S.err) { root.innerHTML = frame(`<div class="msg err">Couldn't load data: ${esc(S.err)}</div>`); return; }
   if (!S.data) { root.innerHTML = frame('<p class="muted">Loading…</p>'); return; }
   const y = root.scrollTop;
@@ -269,7 +297,23 @@ root.addEventListener('click', async e => {
       return boot();
     }
     if (act === 'restart') { S.ui.login = { step: 'email' }; return draw(); }
-    if (act === 'signout') { await sb.auth.signOut(); S.user = S.me = S.data = null; S.ui = {}; return draw(); }
+    if (act === 'mfa-start') {
+      S.mfa.busy = true; S.mfa.err = null; draw();
+      const { data: f } = await sb.auth.mfa.listFactors();
+      for (const x of ((f && f.all) || []).filter(x => x.factor_type === 'totp' && x.status !== 'verified')) await sb.auth.mfa.unenroll({ factorId: x.id });
+      const { data, error } = await sb.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'ClickBSL ' + new Date().toISOString().slice(0, 16) });
+      if (error) { S.mfa = { step: 'intro', err: error.message }; return draw(); }
+      S.mfa = { step: 'scan', factorId: data.id, qr: data.totp.qr_code, secret: data.totp.secret }; return draw();
+    }
+    if (act === 'mfa-verify') {
+      const code = (root.querySelector('#cb-mfa')?.value || '').replace(/\s/g, '');
+      if (!/^\d{6}$/.test(code)) { S.mfa.err = 'Enter the 6-digit code from your app.'; return draw(); }
+      S.mfa.busy = true; S.mfa.err = null; draw();
+      const { error } = await sb.auth.mfa.challengeAndVerify({ factorId: S.mfa.factorId, code });
+      if (error) { S.mfa.busy = false; S.mfa.err = 'That code didn\'t work. Codes change every 30 seconds, so try the current one.'; return draw(); }
+      S.mfa = null; return boot();
+    }
+    if (act === 'signout') { await sb.auth.signOut(); S.user = S.me = S.data = S.mfa = null; S.ui = {}; return draw(); }
     if (act === 'refresh') { return load(); }
     if (READONLY() && !['sel', 'pick', 'period', 'cancel', 'keep', 'tab', 'svc', 'book-for'].includes(act)) return flash('Staff view is read-only. Sign in as the person to make changes.', true);
     await ACT(act, t, e);
@@ -283,6 +327,7 @@ root.addEventListener('keydown', e => {
   if (e.key !== 'Enter') return;
   if (e.target.id === 'cb-email') root.querySelector('[data-act="send-code"]')?.click();
   if (e.target.id === 'cb-code') root.querySelector('[data-act="verify"]')?.click();
+  if (e.target.id === 'cb-mfa') root.querySelector('[data-act="mfa-verify"]')?.click();
 });
 sb.auth.onAuthStateChange((ev) => { if (ev === 'SIGNED_IN' && !S.me) boot(); });
 
@@ -514,7 +559,7 @@ async function ACT(act, t) {
   }
   if (act === 'tn-app') {
     const a = Array.isArray(S.ui.apps) && S.ui.apps.find(x => x.contact_id === t.value);
-    S.ui.pre = a ? { ...a, professions: /csw|communication support/i.test(a.app_type || '') ? (/interpreter/i.test(a.app_type || '') ? ['interpreter', 'csw'] : ['csw']) : ['interpreter'] } : null; S.ui.appContact = a ? a.contact_id : null; draw(); if (!a) return;
+    S.ui.pre = a ? { ...a, professions: (t => /csw|communication support/i.test(t) ? (/interpreter/i.test(t) ? ['interpreter', 'csw'] : ['csw']) : ['interpreter'])([a.app_type || '', ...(a.works_as || [])].join(' ')) } : null; S.ui.appContact = a ? a.contact_id : null; draw(); if (!a) return;
     const gaps = [!a.nrcpd_expiry && 'NRCPD', !a.dbs_expiry && 'DBS', !a.insurance_expiry && 'insurance'].filter(Boolean);
     return flash(`Filled from ${a.app_ref || 'the application'}. Check the details before saving${gaps.length ? ` — no ${gaps.join(', ')} date on the application` : ''}.`);
   }

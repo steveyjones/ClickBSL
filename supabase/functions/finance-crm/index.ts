@@ -178,6 +178,10 @@ Deno.serve(async (req) => {
       if (!u?.user) return json({ error: "Please sign in again." }, 401);
       const { data: me } = await db.from("people").select("roles").eq("auth_user_id", u.user.id).maybeSingle();
       if (!(me?.roles ?? []).some((r: string) => ["finance", "admin"].includes(r))) return json({ error: "Finance only" }, 403);
+      // the session itself must count as finance: covers the staff authenticator-app step (my_access reads the caller's own sign-in level)
+      const asUser = createClient(URL_, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: req.headers.get("Authorization")! } } });
+      const { data: acc } = await asUser.rpc("my_access");
+      if (!acc?.finance) return json({ error: "Finish the authenticator-app step, then try again." }, 403);
     }
     const one = async () => {
       const { data } = await db.from("invoices").select("*").eq("id", String(b.invoice_id)).maybeSingle();

@@ -225,7 +225,7 @@ async function ACT(act, t) {
   }
   if (act === 'tn-app') {
     const a = Array.isArray(S.ui.apps) && S.ui.apps.find(x => x.contact_id === t.value);
-    S.ui.pre = a ? { ...a, professions: /csw|communication support/i.test(a.app_type || '') ? (/interpreter/i.test(a.app_type || '') ? ['interpreter', 'csw'] : ['csw']) : ['interpreter'] } : null; S.ui.appContact = a ? a.contact_id : null; draw(); if (!a) return;
+    S.ui.pre = a ? { ...a, professions: (t => /csw|communication support/i.test(t) ? (/interpreter/i.test(t) ? ['interpreter', 'csw'] : ['csw']) : ['interpreter'])([a.app_type || '', ...(a.works_as || [])].join(' ')) } : null; S.ui.appContact = a ? a.contact_id : null; draw(); if (!a) return;
     const gaps = [!a.nrcpd_expiry && 'NRCPD', !a.dbs_expiry && 'DBS', !a.insurance_expiry && 'insurance'].filter(Boolean);
     return flash(`Filled from ${a.app_ref || 'the application'}. Check the details before saving${gaps.length ? ` — no ${gaps.join(', ')} date on the application` : ''}.`);
   }

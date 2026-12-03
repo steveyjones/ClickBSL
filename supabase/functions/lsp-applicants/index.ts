@@ -35,6 +35,9 @@ Deno.serve(async (req) => {
     if (!u?.user) return json({ error: "not signed in" }, 401);
     const { data: me } = await db.from("people").select("roles").eq("auth_user_id", u.user.id).maybeSingle();
     if (!(me?.roles ?? []).some((r: string) => ["admin", "ops"].includes(r))) return json({ error: "staff only" }, 403);
+    const asUser = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: req.headers.get("Authorization")! } } });
+    const { data: acc } = await asUser.rpc("my_access");
+    if (!acc?.staff) return json({ error: "Finish the authenticator-app step, then try again." }, 403);
 
     const res = await fetch(`${API}/contacts/search`, {
       method: "POST",
