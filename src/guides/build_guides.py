@@ -142,8 +142,7 @@ def page(key, g):
            f'<span class="eyebrow">{g["eyebrow"]}</span><h1>{g["title"]}</h1><p class="lead">{g["lead"]}</p><div class="chips">{chips}</div></div></header>',
            f'<div class="in"><div class="glance" style="--n:{len(g["steps"])}">{glance}</div></div>',
            f'<section><div class="in"><h2>Step by step</h2><p class="sub">{g["steps_sub"]}</p><div class="steps">{steps}</div></div></section>']
-    if g.get('steps2'):
-        t2, sub2, st2 = g['steps2']
+    for t2, sub2, st2 in ([g['steps2']] if g.get('steps2') else []) + g.get('steps_more', []):
         steps2 = ''.join(
             f'<div class="st" style="{actor(s["who"])[0]}"><div class="dot">{svg(s["icon"])}<em>{i + 1}</em></div><div class="card">'
             f'<span class="who">{actor(s["who"])[1]}</span><h3>{s["title"]}</h3>{s["body"]}'
