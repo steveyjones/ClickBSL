@@ -41,12 +41,13 @@ export function InterpreterMoney({ personId, authId }: { personId: string; authI
 
   const load = useCallback(async () => {
     const [p, d, st, ts] = await Promise.all([
-      supabase.from('people').select('nrcpd_expiry,dbs_expiry,insurance_expiry,self_bill_agreed_at').eq('id', personId).single(),
+      supabase.from('people').select('nrcpd_expiry,dbs_expiry,insurance_expiry,self_bill_agreed_at,professions').eq('id', personId).single(),
       supabase.from('compliance_documents').select('id,kind,expiry,status,note,submitted_at').eq('person_id', personId).order('submitted_at', { ascending: false }).limit(6),
       supabase.from('pay_statements').select('id,statement_no,total,status,issued_at,paid_at').eq('interpreter_id', personId).in('status', ['issued', 'paid']).order('issued_at', { ascending: false }).limit(12),
       supabase.from('timesheets').select('id,status,worked_minutes,quote,submitted_at,booking:bookings(reference,start_date)').eq('interpreter_id', personId).order('submitted_at', { ascending: false }).limit(10),
     ]);
-    setMe(p.data); setDocs(d.data ?? []); setStmts(st.data ?? []); setSheets(ts.data ?? []);
+    setMe(p.data); setDocs(d.data ?? []);
+    if (p.data && !((p.data.professions ?? ['interpreter']).includes('interpreter'))) setKind((k) => (k === 'nrcpd' ? 'dbs' : k)); setStmts(st.data ?? []); setSheets(ts.data ?? []);
   }, [personId]);
   useEffect(() => { load(); }, [load]);
 
@@ -85,6 +86,8 @@ export function InterpreterMoney({ personId, authId }: { personId: string; authI
   }
 
   if (!me) return null;
+  // NRCPD only applies to interpreters (CSW-only people don't need it)
+  const myDocs = DOCS.filter((d) => d.kind !== 'nrcpd' || (me.professions?.length ? me.professions : ['interpreter']).includes('interpreter'));
   const pending = docs.filter((d) => d.status === 'pending');
   const SHEET: Record<string, [string, string]> = { submitted: [C.warn, 'Sent'], confirmed: [C.blue, 'Client confirmed'], disputed: [C.bad, 'Client queried'], approved: [C.good, 'Approved'], rejected: [C.bad, 'Sent back'] };
 
@@ -92,7 +95,7 @@ export function InterpreterMoney({ personId, authId }: { personId: string; authI
     <View>
       <H2>Documents</H2>
       <Card>
-        {DOCS.map((d) => { const [col, txt] = docState(me[d.col]); return (
+        {myDocs.map((d) => { const [col, txt] = docState(me[d.col]); return (
           <Row key={d.kind} style={{ justifyContent: 'space-between', marginBottom: 8 }}>
             <Text style={{ fontFamily: F.bold, color: C.deep }}>{d.label}</Text><Pill text={txt} color={col} />
           </Row>); })}
@@ -101,7 +104,7 @@ export function InterpreterMoney({ personId, authId }: { personId: string; authI
       </Card>
       <Card>
         <Text style={{ fontFamily: F.bold, color: C.deep, marginBottom: 8 }}>Upload a renewed document</Text>
-        <Choice label="Document" value={kind} onChange={setKind} options={DOCS.map((d) => ({ value: d.kind, label: d.label }))} />
+        <Choice label="Document" value={kind} onChange={setKind} options={myDocs.map((d) => ({ value: d.kind, label: d.label }))} />
         <Field label="New expiry date (DD/MM/YYYY)" value={expiry} onChangeText={setExpiry} placeholder="31/03/2028" keyboardType="numbers-and-punctuation" />
         {kind === 'nrcpd' ? <Field label="Registration number (optional)" value={num} onChangeText={setNum} /> : null}
         <Button title={file ? `Chosen: ${file.name}` : 'Choose PDF or photo'} kind="ghost" onPress={pick} />

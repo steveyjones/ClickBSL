@@ -54,6 +54,16 @@
 #cbsl .vid .play svg{width:20px;height:20px;fill:#fff;margin-left:3px}
 #cbsl .grp{font-weight:800;font-size:14px;text-transform:uppercase;letter-spacing:.06em;color:var(--pink-t,#C2006A);margin:30px 0 -14px}
 #cbsl .opts{display:grid;gap:12px;margin-top:28px}
+#cbsl .sgrid{display:grid;grid-template-columns:minmax(0,1.4fr) 1fr 1fr;gap:10px;margin-top:28px;align-items:stretch}
+#cbsl .sgrid .sh{font-weight:800;font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:var(--soft);align-self:end;text-align:center;padding-bottom:2px}
+#cbsl .sgrid .srow{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;align-items:center;padding:12px 4px}
+#cbsl .sgrid .srow .ic{width:44px;height:44px;border-radius:12px;background:var(--bg);display:grid;place-items:center;border:1.5px solid var(--line)}
+#cbsl .sgrid .srow .ic svg{width:22px;height:22px;stroke:var(--selb)}
+#cbsl .sgrid .srow b{display:block;font-size:17px;font-weight:700}#cbsl .sgrid .srow small{display:block;color:var(--soft);font-size:14px;margin-top:2px}
+#cbsl .sgrid .sc{border-radius:16px;background:var(--card);border:2px solid transparent;font-weight:700;font-size:16px;padding:12px 8px;min-height:56px;transition:border-color .15s,transform .15s}
+#cbsl .sgrid .sc small{display:block;font-weight:600;font-size:12px;color:var(--soft);margin-top:2px}
+#cbsl .sgrid .sc:hover{border-color:var(--line)}#cbsl .sgrid .sc[aria-checked="true"]{border-color:var(--selb)}
+@media (max-width:620px){#cbsl .sgrid{grid-template-columns:1fr 1fr}#cbsl .sgrid .sh{display:none}#cbsl .sgrid .srow{grid-column:span 2;padding:10px 2px 0}}
 #cbsl .opts.two{grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
 #cbsl .opt{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:14px;align-items:center;text-align:left;padding:16px 18px;border-radius:16px;background:var(--card);border:2px solid transparent;transition:border-color .15s,background .15s,transform .15s;width:100%}
 #cbsl .opt:hover{border-color:var(--line);transform:translateY(-1px)}
@@ -193,6 +203,7 @@ function booking(a){ return ['remote','onsite'].indexOf(mode(a))>-1 }
 function rt(a){ if(SIGN.indexOf(a.how)>-1) return a.how; if(mode(a)==='now'&&a.acct==='new') return 'payg'; if(a.how==='help'&&a.soon==='talk') return 'talk'; return null }
 function signup(a){ return !!rt(a) }
 var who_=function(a){return a.support==='csw'?'CSW':'interpreter'};
+var GRID=['now','remote','onsite'];
 
 /* ---------- date helpers (from the booking form) ---------- */
 var pad=function(n){return String(n).padStart(2,'0')};
@@ -208,9 +219,9 @@ function durL(a){var all=(DUR[mode(a)]||[]).concat(DUR.remote,DUR.onsite);for(va
 var PC=/^[A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2}$/i;
 var STEPS=[
  {id:'how',ic:'help',sum:'You chose',title:'What do you need?',sub:'Pick the one that fits. You can always add another later.',opts:[
-   ['now','Right now','A video call with the next available interpreter, usually within minutes','bolt','Get an interpreter'],
-   ['remote','Online, booked ahead','An interpreter joins your video call or meeting at a set time','video','Get an interpreter'],
-   ['onsite','In person, booked ahead','An interpreter comes to you, wherever the appointment is','pin','Get an interpreter'],
+   ['now','Right now','A video call with someone available now, usually within minutes','bolt','Get an interpreter'],
+   ['remote','Online, booked ahead','They join your video call or meeting at a set time','video','Get an interpreter'],
+   ['onsite','In person, booked ahead','They come to you, wherever the appointment is','pin','Get an interpreter'],
    ['captions','Live captions','Real-time speech-to-text on your screen','cc','Get an interpreter'],
    ['home','Home plan','Regular support in everyday life, paid monthly. Includes a device.','home','Set up regular support'],
    ['payg','Pay as you go minutes','Buy minutes for video calls. No subscription.','card','Set up regular support'],
@@ -223,7 +234,7 @@ var STEPS=[
  {id:'place',ic:'pin',sum:'Where',show:function(a){return a.how==='help'&&a.soon==='later'},title:'Will everyone be in the same room?',sub:'Think about you, the interpreter and the hearing people you\'re meeting.',opts:[
    ['onsite','Yes, same place','A GP surgery, an office, a classroom','pin'],
    ['remote','No, it\'s online','Zoom, Teams, a phone call','video']],two:true},
- {id:'support',ic:'hand',sum:'Support',show:function(a){return !!mode(a)},title:'What kind of support do you need?',sub:'Not sure? Most people choose an interpreter.',opts:[
+ {id:'support',ic:'hand',sum:'Support',show:function(a){return !!mode(a)&&!(a.gridSup&&a.how!=='help')},title:'What kind of support do you need?',sub:'Not sure? Most people choose an interpreter.',opts:[
    ['interpreter','A BSL interpreter','A qualified, registered interpreter who translates between BSL and English','hand'],
    ['csw','A Communication Support Worker (CSW)','Supports communication in education, training and some work settings','chat']]},
  {id:'acct',ic:'user',sum:'ClickBSL account',show:function(a){return mode(a)==='now'&&!!a.support},title:'Have you used ClickBSL before?',sub:'Right-now calls happen in the ClickBSL app and use minutes.',opts:[
@@ -306,7 +317,7 @@ function answerOf(st){var a=S.a;
   if(st.type==='files'){var n=Object.keys(S.files).filter(function(k){return S.files[k]}).length;return n?n+' file'+(n>1?'s':''):''}
   if(st.type==='multi')return [(a.access||[]).join(', '),a.access_other].filter(Boolean).join('; ');
   if(st.type==='notes')return a.notes?(a.notes.length>60?a.notes.slice(0,60)+'…':a.notes):'';
-  if(st.opts){var v=a[st.id];if(!v)return '';var t=label(st,v);if(v==='A specific interpreter'&&a.iname)t=a.iname;if(st.id==='pay'&&v==='Access to Work'&&a.atw)t+=' · '+a.atw;return t}
+  if(st.opts){var v=a[st.id];if(!v)return '';var t=label(st,v);if(st.id==='how'&&a.gridSup&&mode(a))t+=' · '+(a.support==='csw'?'CSW':'BSL interpreter');if(v==='A specific interpreter'&&a.iname)t=a.iname;if(st.id==='pay'&&v==='Access to Work'&&a.atw)t+=' · '+a.atw;return t}
   return ''}
 
 /* ---------- rendering ---------- */
@@ -330,7 +341,12 @@ function body(st){var a=S.a,t=T(st.title),sub=T(st.sub);
     '<div class="act">'+appButtons()+'<button type="button" class="ghost" data-switch="remote">Book an interpreter instead</button></div><div class="note">'+ic('info')+'<span>Captions are machine-generated. For medical, legal or other important appointments, a qualified interpreter is safer.</span></div>';
   if(st.type==='connect')return '<h2 id="cb-title" tabindex="-1">You don\'t need to book for that</h2><p class="qsub">Open the ClickBSL app and tap <b>Connect now</b>. You\'ll be on a video call with an available '+who_(a)+' in a few minutes.</p>'+bslBtn('Connect now')+
     '<div class="act">'+appButtons()+'<button type="button" class="ghost" data-switch="remote">Book ahead instead</button></div><div class="note">'+ic('info')+'<span>Need someone in person today? Choose <b>Book ahead instead</b>, then <b>In person</b>, and we\'ll treat it as urgent.</span></div>';
-  if(st.id==='how'){var g='',h='';st.opts.forEach(function(o,i){if(o[4]!==g){g=o[4];h+=(i?'</div>':'')+'<h3 class="grp">'+esc(g)+'</h3><div class="opts" role="radiogroup" aria-label="'+esc(g)+'">'}h+=opt(st,o,i)});h+='</div>';
+  if(st.id==='how'){var g='',h='',rows=st.opts.filter(function(o){return GRID.indexOf(o[0])>-1}),rest=st.opts.filter(function(o){return GRID.indexOf(o[0])<0});
+    h+='<h3 class="grp">Get an interpreter or CSW</h3><div class="sgrid" role="group" aria-label="Choose how and who"><span class="sh"></span><span class="sh">BSL interpreter</span><span class="sh">CSW</span>'+
+      rows.map(function(o){return '<div class="srow"><span class="ic">'+ic(o[3])+'</span><span><b>'+esc(o[1])+'</b><small>'+esc(o[2])+'</small></span></div>'+
+        [['interpreter','BSL interpreter'],['csw','CSW']].map(function(c){return '<button type="button" class="sc" role="radio" aria-checked="'+(!!(a.gridSup&&a.how===o[0]&&a.support===c[0]))+'" data-grid="'+o[0]+'|'+c[0]+'" aria-label="'+esc(o[1]+': '+c[1])+'">'+(c[0]==='csw'?'CSW':'Interpreter')+'</button>'}).join('')}).join('')+'</div>'+
+      '<p class="hint" style="margin:10px 0 0">A CSW (Communication Support Worker) helps with communication in education, training and work, such as written English, emails and meetings.</p>';
+    var open=false;rest.forEach(function(o,i){if(o[4]!==g){g=o[4];var gl=g==='Get an interpreter'?'Other support':g;h+=(open?'</div>':'')+'<h3 class="grp">'+esc(gl)+'</h3><div class="opts" role="radiogroup" aria-label="'+esc(gl)+'">';open=true}h+=opt(st,o,i)});if(open)h+='</div>';
     return head+h+'<div class="more"><a href="'+url(LINKS.org)+'">My organisation needs BSL support</a><a href="'+url(LINKS.lsp)+'">I\'m an interpreter or CSW</a><button type="button" data-pick="help">Not sure? Two quick questions</button></div>'+actions()}
   if(st.opts){var rv=st.reveal&&st.reveal[a[st.id]],n=st.note&&st.note(a);
     var list=st.opts.filter(function(o){return !(st.id==='pay'&&o[0]==='ClickBSL minutes'&&mode(a)!=='remote')});
@@ -447,7 +463,11 @@ function reset(){S={a:{},cur:'how',hist:[],ret:false,err:'',bsl:false,ref:'',fil
 
 root.addEventListener('click',function(e){var b=e.target.closest('button');if(!b||!root.contains(b))return;var st=step(S.cur);
   if(b.id==='cb-back'){if(S.hist.length){S.cur=S.hist.pop();S.err='';S.bsl=false;S.ret=false;render()}return}
+  if(b.dataset.grid){var gp=b.dataset.grid.split('|'),pv=S.a.how;S.a.how=gp[0];S.a.support=gp[1];S.a.gridSup=1;S.err='';
+    if(pv!==gp[0]){['soon','place','acct','plan','pack','atw','dur'].forEach(function(k){delete S.a[k]});if(S.a.pay==='ClickBSL minutes')delete S.a.pay}
+    render(false);setTimeout(function(){if(S.cur==='how'&&S.a.how===gp[0])next()},260);return}
   if(b.dataset.pick!==undefined){var prev=S.a[st.id];S.a[st.id]=b.dataset.pick;S.err='';
+    if(st.id==='how'){delete S.a.gridSup;if(GRID.indexOf(b.dataset.pick)<0)delete S.a.support}
     if(st.id==='how'&&prev!==b.dataset.pick){['soon','place','acct','plan','pack','atw','dur'].forEach(function(k){delete S.a[k]});if(S.a.pay==='ClickBSL minutes')delete S.a.pay}
     if(st.id==='place'||st.id==='soon')delete S.a.dur;
     render(false);
