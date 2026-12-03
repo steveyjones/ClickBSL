@@ -35,7 +35,7 @@ const KIND = { organisation: 'Organisation', atw: 'Access to Work', contract: 'C
 function VIEW(D) {
   const tab = S.ui.ftab || 'overview';
   const tabs = [['overview', 'Overview'], ['ready', `Ready to invoice${D.ready.filter(r => r.payer.kind !== 'prepaid').length ? ' (' + new Set(D.ready.filter(r => r.payer.kind !== 'prepaid').map(r => r.payer.key)).size + ')' : ''}`],
-    ['invoices', 'Invoices'], ['pay', 'Interpreter pay'], ['atw', 'Access to Work'], ['plans', 'Minutes & plans'], ['adjust', 'Adjustments'], ['prices', 'Prices'], ['cards', 'Rate cards & pay'], ['exports', 'Exports'], ['settings', 'Settings']];
+    ['invoices', 'Invoices'], ['pay', 'Interpreter pay'], ['atw', 'Access to Work'], ['plans', 'Minutes & plans'], ['adjust', 'Adjustments'], ['prices', 'Timesheet rules'], ['cards', 'Rate cards & pay'], ['exports', 'Exports'], ['settings', 'Settings']];
   const bar = `<div class="seg" style="margin-bottom:14px;flex-wrap:wrap">${tabs.map(([k, l]) => `<button data-act="ftab" data-t="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
   const body = { overview: overviewView, ready: readyView, invoices: invoicesView, pay: payView, atw: atwView, plans: plansView, adjust: adjustView, prices: pricesView, cards: cardsView, exports: exportsView, settings: settingsView }[tab](D);
   if (tab === 'prices') setTimeout(() => pcCalc(), 0);
@@ -266,7 +266,7 @@ function stdRates(D) {
 function pricesView(D) {
   const rc = { ...stdRates(D), ...(D.cfg.rate_card || {}), client_hourly: stdRates(D).client_hourly, interpreter_hourly: stdRates(D).interpreter_hourly }, P = D.cfg.products || {}, S3 = ['onsite', 'remote', 'on_demand'];
   const n = (id, v, step = 'any') => `<input id="${id}" type="number" step="${step}" min="0" value="${esc(v ?? '')}" style="width:100px">`;
-  return `<h1>Prices</h1>
+  return `<h1>Timesheet rules</h1>
   <div class="card"><h2>Charge-out rates and pay rates</h2><p style="margin:0">Customer prices and professional pay now live in <b>Rate cards &amp; pay</b>: one card per customer category (Standard, Access to Work, Education, TLS…), half and full days, appointments, per-minute rates, premiums and future-dated changes. <button class="sm sec" data-act="ftab" data-t="cards">Open rate cards</button></p></div>
   <div class="card" style="margin-top:16px"><h2>Timesheet rules</h2>
     <div class="grid g3">
@@ -380,7 +380,7 @@ function cardsView(D) {
       <td style="text-align:right"><button class="sm sec" data-act="card-open" data-id="${c.id}">Open</button></td></tr>`; }).join('')}</table>`;
   return `<h1>Rate cards &amp; pay</h1>
   <p class="muted" style="margin-top:-6px">Customers are charged from their card; professionals are paid from theirs. A confirmed booking keeps the card and prices it was agreed at. Draft cards are never used until you make them active.</p>
-  <div class="grid g2">
+  <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(680px,1fr))">
     <div class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Customer rate cards</h2><button class="sm" data-act="card-new" data-kind="customer">New card</button></div>${list('customer')}</div>
     <div class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Professional pay cards</h2><button class="sm" data-act="card-new" data-kind="professional">New card</button></div>${list('professional')}
       <p class="muted small">Employed interpreters are costed from an internal-cost card: it counts against margin but is never paid out or self-billed.</p></div></div>
@@ -441,7 +441,7 @@ function assignView(D) {
   const opt = (cards, cur, none) => `<option value="">${none}</option>` + cards.map(c => `<option value="${c.id}" ${cur === c.id ? 'selected' : ''}>${esc(c.name)}${c.status === 'draft' ? ' (draft)' : ''}</option>`).join('');
   const pros = D.people.filter(p => (p.roles || []).includes('interpreter'));
   const clients = D.people.filter(p => (p.roles || []).some(r => ['client', 'booker'].includes(r)) && !p.organisation_id);
-  return `<div class="grid g2" style="margin-top:16px">
+  return `<div class="grid" style="margin-top:16px;grid-template-columns:repeat(auto-fit,minmax(680px,1fr))">
     <div class="card"><h2>Who is charged on which card</h2>
       <p class="muted small" style="margin-top:0">Order used: funding account → organisation → client → card for that funding type → Standard.</p>
       <h3 style="font-size:14px;margin:8px 0 4px">Organisations</h3>

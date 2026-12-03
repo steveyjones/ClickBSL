@@ -32,7 +32,7 @@ function VIEW(D) {
     <td>${b.interpreter_name ? esc(b.interpreter_name) + (b.coworker_name ? ' + ' + esc(b.coworker_name) : '') : '<span class="muted">Being arranged</span>'}${b.meeting_link ? `<div><a href="${esc(b.meeting_link)}" target="_blank" rel="noopener">Join link</a></div>` : ''}</td>
     <td>${badge(b.status)}</td>
     <td style="text-align:right">${canCancel && !['completed', 'timesheet_in', 'invoiced', 'paid'].includes(b.status) ? `<button class="sm sec" data-act="cancel" data-id="${b.id}">Cancel</button>` : ''}</td></tr>
-    ${C === b.id ? `<tr><td colspan="5"><div class="msg">${startOf(b) && startOf(b) - now < 48 * 36e5 ? '<b>This booking is within 48 hours, so a late-cancellation charge may apply.</b><br>' : ''}
+    ${C === b.id ? `<tr><td colspan="5"><div class="msg">${startOf(b) && startOf(b) - now < 48 * 36e5 ? '<b>This booking is within 48 hours. If an interpreter is already booked, a late-cancellation charge applies.</b><br>' : ''}
       <div class="row"><input id="cx-reason" placeholder="Reason (optional)" style="flex:1;min-width:200px"><button class="sm mag" data-act="confirm-cancel" data-id="${b.id}">Yes, cancel booking</button><button class="sm sec" data-act="keep">Keep it</button></div></div></td></tr>` : ''}`;
 
   return viewAsBar(D.V, 'client') + `<div class="row" style="justify-content:space-between"><div><h1>Hi ${esc(D.subj.first_name || '')}</h1><div class="muted">Your ClickBSL bookings and funding</div></div>
@@ -72,6 +72,6 @@ async function ACT(act, t) {
     const { data, error } = await sb.rpc('cancel_booking', { p_booking: t.dataset.id, p_reason: root.querySelector('#cx-reason')?.value || '' });
     if (error) return flash(error.message, true);
     S.ui.cancel = null; await load();
-    return flash(data === 'cancelled_late' ? 'Booking cancelled. As it was within 48 hours, a late-cancellation charge may apply.' : 'Booking cancelled.');
+    return flash(data === 'cancelled_late' ? 'Booking cancelled. As it was short notice and an interpreter was already booked, the late-cancellation charge applies.' : 'Booking cancelled.');
   }
 }

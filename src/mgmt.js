@@ -110,14 +110,14 @@ function targetsView(D) {
   return `<div class="card"><h2>KPI targets</h2><p class="muted small">Green = on target. Amber = within 15% (25% for "lower is better"). Red = beyond that.</p>
     <table><tr><th>KPI</th><th>Target</th><th>Better when</th></tr>
     ${Object.entries(T).map(([k, t]) => `<tr><td><b>${esc(t.label)}</b><div class="muted small">${{ gbp: '£ per week', hrs: 'hours per week', pct: '%', num: 'count per week' }[t.fmt] || ''}</div></td>
-      <td><input type="number" data-k="${k}" class="kt-target" value="${esc(t.fmt === 'hrs' ? Math.round(t.target / 60) : t.target)}" style="width:110px">${t.fmt === 'hrs' ? ' h' : ''}</td>
+      <td style="white-space:nowrap"><input type="number" data-k="${k}" class="kt-target" value="${esc(t.fmt === 'hrs' ? Math.round(t.target / 60) : t.target)}" style="width:90px">${t.fmt === 'hrs' ? ' h' : ''}</td>
       <td><select data-k="${k}" class="kt-dir"><option value="up" ${t.dir !== 'down' ? 'selected' : ''}>Higher</option><option value="down" ${t.dir === 'down' ? 'selected' : ''}>Lower</option></select></td></tr>`).join('')}
     </table><div style="margin-top:10px"><button data-act="kt-save">Save targets</button></div></div>`;
 }
 
 function VIEW(D) {
   const tab = S.ui.mtab || 'overview';
-  const tabs = `<div class="seg" style="margin-bottom:14px">${[['overview', 'Overview'], ['scorecard', 'Weekly scorecard'], ['targets', 'KPI targets'], ...(D.fin ? [['directors', 'Directors']] : [])].map(([k, l]) => `<button data-act="mtab" data-t="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+  const tabs = `<div class="seg" style="margin-bottom:14px;flex-wrap:wrap">${[['overview', 'Overview'], ['scorecard', 'Weekly scorecard'], ['targets', 'KPI targets'], ...(D.fin ? [['directors', 'Directors']] : [])].map(([k, l]) => `<button data-act="mtab" data-t="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
   if (tab === 'scorecard') return `${tabs}<h1>Management</h1>${scorecardView(D)}`;
   if (tab === 'targets') return `${tabs}<h1>Management</h1>${targetsView(D)}`;
   if (tab === 'directors' && D.fin) return `${tabs}${directorsView(D)}`;

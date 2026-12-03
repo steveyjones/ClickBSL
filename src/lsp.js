@@ -95,7 +95,7 @@ function VIEW(D) {
     ${tile('Next 7 days', week.length, hrs(week.reduce((s, b) => s + (b.duration_minutes || 0), 0)) + ' booked')}
     ${tile('This month', hrs(monthMins), 'booked or worked')}
     ${tile('Timesheets due', toSheet.length, 'jobs to sign off', toSheet.length ? 'a' : 'g')}
-    ${tile('Documents', docBad ? docBad + ' to update' : 'All valid', '', docBad ? 'r' : 'g')}
+    ${tile('Documents', docBad ? docBad : 'All valid', docBad ? 'to update' : '', docBad ? 'r' : 'g')}
   </div>
   <div class="card"><h2>Job offers</h2>${D.offers.length ? `<div class="tscroll wide"><table><tr><th>When</th><th>Job</th><th>Where</th><th>Pay</th><th></th></tr>
     ${D.offers.map(o => { const b = o.booking, P = (D.offerPay || {})[o.id]; return `<tr><td><b>${when(b)}</b><div class="muted small">${hrs(b.duration_minutes)}</div></td><td>${svc(b.service)} · ${esc(label(b.appointment_type))}<div class="muted small">${who(b)}${b.interpreters_needed > 1 ? ' · co-worked' : ''} · ${esc(b.reference)}</div></td><td>${where(b)}</td>

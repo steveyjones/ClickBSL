@@ -34,8 +34,9 @@ function VIEW(D) {
   const live = D.bookings.filter(b => b.status !== 'cancelled');
   const up = live.filter(b => !endOf(b) || endOf(b) >= now);
   const needs = up.filter(b => ['requested', 'offered', 'unfilled'].includes(b.status));
-  const monthSpend = live.filter(b => startOf(b) && startOf(b) >= mStart && startOf(b) < now).reduce((s, b) => s + Number(b.charge_total || 0), 0);
-  const ytdSpend = live.reduce((s, b) => s + Number(b.charge_total || 0), 0);
+  const charged = D.bookings.filter(b => b.status !== 'cancelled' || Number(b.charge_total) > 0);
+  const monthSpend = charged.filter(b => startOf(b) && startOf(b) >= mStart && startOf(b) < now).reduce((s, b) => s + Number(b.charge_total || 0), 0);
+  const ytdSpend = charged.reduce((s, b) => s + Number(b.charge_total || 0), 0);
   const f = D.funding.find(x => ['active', 'low'].includes(x.status));
 
   const head = `<div class="row" style="justify-content:space-between"><div><h1>${esc(D.org.name)}</h1>
@@ -62,10 +63,10 @@ function bookingsView(D, up) {
     <td>${svc(b.service)} · ${who(b)}<div class="muted small">${where(b)}</div></td>
     <td>${b.interpreter_name ? esc(b.interpreter_name) : '<span class="muted">Being arranged</span>'}</td>
     <td>${esc(b.po_number || '–')}</td>
-    <td>${b.charge_total ? gbp(b.charge_total) : '<span class="muted">–</span>'}</td>
+    <td>${b.status === 'cancelled' ? (Number(b.charge_total) > 0 ? gbp(b.charge_total) + '<div class="muted small">late cancellation</div>' : '<span class="muted">No charge</span>') : b.charge_total ? gbp(b.charge_total) : '<span class="muted">–</span>'}</td>
     <td>${badge(b.status)}</td>
     <td style="text-align:right">${canCancel && !['completed', 'timesheet_in', 'invoiced', 'paid'].includes(b.status) ? `<button class="sm sec" data-act="cancel" data-id="${b.id}">Cancel</button>` : ''}</td></tr>
-    ${C === b.id ? `<tr><td colspan="8"><div class="msg">${startOf(b) && startOf(b) - now < 48 * 36e5 ? '<b>This booking is within 48 hours, so a late-cancellation charge may apply.</b><br>' : ''}
+    ${C === b.id ? `<tr><td colspan="8"><div class="msg">${startOf(b) && startOf(b) - now < 48 * 36e5 ? '<b>This booking is within 48 hours. If an interpreter is already booked, a late-cancellation charge applies.</b><br>' : ''}
       <div class="row"><input id="cx-reason" placeholder="Reason (optional)" style="flex:1;min-width:200px"><button class="sm mag" data-act="confirm-cancel" data-id="${b.id}">Yes, cancel booking</button><button class="sm sec" data-act="keep">Keep it</button></div></div></td></tr>` : ''}`;
   const table = (list, canCancel) => list.length ? `<table><tr><th>When</th><th>For</th><th>Support</th><th>Interpreter</th><th>PO</th><th>Cost</th><th>Status</th><th></th></tr>${list.map(b => row(b, canCancel)).join('')}</table>` : '<div class="empty">Nothing here.</div>';
   return `<div class="row" style="margin-bottom:12px"><span class="muted">Show bookings for</span>
@@ -113,7 +114,7 @@ function teamView(D) {
 }
 
 function spendView(D) {
-  const live = D.bookings.filter(b => b.charge_total);
+  const live = D.bookings.filter(b => Number(b.charge_total) > 0);
   const months = {}, people = {};
   live.forEach(b => {
     const s = startOf(b); if (!s) return;
@@ -138,7 +139,7 @@ async function ACT(act, t) {
   if (act === 'inv-view') { const i = S.data.invoices.find(x => x.id === t.dataset.id); if (i) printDoc('Invoice ' + (i.invoice_number || ''), invoiceDoc(i, S.data.info)); return; }
   if (act === 'spend-csv') {
     const rows = [['Date', 'Reference', 'For', 'Booked by', 'Service', 'PO', 'Minutes', 'Amount (ex VAT)', 'Status']];
-    S.data.bookings.filter(b => b.charge_total).forEach(b => rows.push([b.start_date, b.reference, b.deaf_person_name || b.client_name || '', (b.booker_id && S.data.team.find(p => p.id === b.booker_id) ? fullName(S.data.team.find(p => p.id === b.booker_id)) : ''), svc(b.service), b.po_number || '', b.actual_minutes || b.duration_minutes || '', Number(b.charge_total).toFixed(2), b.status]));
+    S.data.bookings.filter(b => Number(b.charge_total) > 0).forEach(b => rows.push([b.start_date, b.reference, b.deaf_person_name || b.client_name || '', (b.booker_id && S.data.team.find(p => p.id === b.booker_id) ? fullName(S.data.team.find(p => p.id === b.booker_id)) : ''), svc(b.service), b.po_number || '', b.actual_minutes || b.duration_minutes || '', Number(b.charge_total).toFixed(2), b.status]));
     return csv(`clickbsl-${(S.data.org.name || 'spend').toLowerCase().replace(/[^a-z0-9]+/g, '-')}-spend.csv`, rows);
   }
   if (act === 'tab') { S.ui.tab = t.dataset.tab; S.ui.cancel = null; return draw(); }
@@ -150,7 +151,7 @@ async function ACT(act, t) {
     const { data, error } = await sb.rpc('cancel_booking', { p_booking: t.dataset.id, p_reason: root.querySelector('#cx-reason')?.value || '' });
     if (error) return flash(error.message, true);
     S.ui.cancel = null; await load();
-    return flash(data === 'cancelled_late' ? 'Booking cancelled. As it was within 48 hours, a late-cancellation charge may apply.' : 'Booking cancelled.');
+    return flash(data === 'cancelled_late' ? 'Booking cancelled. As it was short notice and an interpreter was already booked, the late-cancellation charge applies.' : 'Booking cancelled.');
   }
   if (act === 'submit-booking') {
     const v = id => root.querySelector(id)?.value?.trim() || '';

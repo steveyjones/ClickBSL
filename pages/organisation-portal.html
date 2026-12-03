@@ -8,6 +8,7 @@ body{overflow-x:hidden}
 #cbsl *{box-sizing:border-box}
 #cbsl .top{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:16px;padding:12px 28px;background:#fff;color:#04193f;border-bottom:3px solid #E6007E;box-shadow:0 2px 10px rgba(4,25,63,.06)}
 #cbsl .top img{height:30px}
+#cbsl .top button,#cbsl .top a{white-space:nowrap}
 #cbsl .top .pt{font-weight:700;font-size:16px}
 #cbsl .top .sp{flex:1}
 #cbsl .top .who{font-size:13px;color:#5a6b86}
@@ -28,8 +29,10 @@ body{overflow-x:hidden}
 #cbsl .tile.rag-g{border-left:5px solid #1a9e5c}#cbsl .tile.rag-a{border-left:5px solid #e8a317}#cbsl .tile.rag-r{border-left:5px solid #d43b3b}
 #cbsl .card{background:#fff;border-radius:14px;padding:18px 20px;border:1px solid #e2e8f2}
 #cbsl table{width:100%;border-collapse:collapse}
-#cbsl .tscroll{overflow-x:auto;-webkit-overflow-scrolling:touch;max-width:100%}
+#cbsl .grid label>input:not([type=checkbox]):not([type=radio]),#cbsl .grid label>select{max-width:100%;box-sizing:border-box}
+#cbsl .tscroll{overflow-x:auto;-webkit-overflow-scrolling:touch;max-width:100%;background:linear-gradient(to right,#fff 30%,rgba(255,255,255,0)),linear-gradient(to right,rgba(255,255,255,0),#fff 70%) 100% 0,radial-gradient(farthest-side at 0 50%,rgba(4,25,63,.18),transparent),radial-gradient(farthest-side at 100% 50%,rgba(4,25,63,.18),transparent) 100% 0;background-repeat:no-repeat;background-size:40px 100%,40px 100%,14px 100%,14px 100%;background-attachment:local,local,scroll,scroll}
 #cbsl .tscroll.wide>table{min-width:600px}
+#cbsl .tscroll.wider>table{min-width:880px}
 #cbsl th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:#5a6b86;padding:8px 10px;border-bottom:1px solid #e2e8f2;white-space:nowrap}
 #cbsl td{padding:9px 10px;border-bottom:1px solid #eef2f8;vertical-align:top}
 #cbsl tr.sel td{background:#eaf1fb}
@@ -234,7 +237,7 @@ function draw() {
   const y = root.scrollTop;
   root.innerHTML = frame(VIEW(S.data));
   // wide tables scroll sideways on phones instead of squashing the page
-  root.querySelectorAll('table').forEach(t => { if (!t.parentElement.classList.contains('tscroll')) { const w = document.createElement('div'); w.className = 'tscroll' + ((t.rows[0]?.cells.length || 0) >= 4 ? ' wide' : ''); t.replaceWith(w); w.appendChild(t); } });
+  root.querySelectorAll('table').forEach(t => { if (!t.parentElement.classList.contains('tscroll')) { const w = document.createElement('div'); const n = t.rows[0]?.cells.length || 0; w.className = 'tscroll' + (n >= 6 ? ' wide wider' : n >= 4 ? ' wide' : ''); t.replaceWith(w); w.appendChild(t); } });
   root.scrollTop = y;
 }
 
@@ -314,8 +317,9 @@ function VIEW(D) {
   const live = D.bookings.filter(b => b.status !== 'cancelled');
   const up = live.filter(b => !endOf(b) || endOf(b) >= now);
   const needs = up.filter(b => ['requested', 'offered', 'unfilled'].includes(b.status));
-  const monthSpend = live.filter(b => startOf(b) && startOf(b) >= mStart && startOf(b) < now).reduce((s, b) => s + Number(b.charge_total || 0), 0);
-  const ytdSpend = live.reduce((s, b) => s + Number(b.charge_total || 0), 0);
+  const charged = D.bookings.filter(b => b.status !== 'cancelled' || Number(b.charge_total) > 0);
+  const monthSpend = charged.filter(b => startOf(b) && startOf(b) >= mStart && startOf(b) < now).reduce((s, b) => s + Number(b.charge_total || 0), 0);
+  const ytdSpend = charged.reduce((s, b) => s + Number(b.charge_total || 0), 0);
   const f = D.funding.find(x => ['active', 'low'].includes(x.status));
 
   const head = `<div class="row" style="justify-content:space-between"><div><h1>${esc(D.org.name)}</h1>
@@ -342,10 +346,10 @@ function bookingsView(D, up) {
     <td>${svc(b.service)} · ${who(b)}<div class="muted small">${where(b)}</div></td>
     <td>${b.interpreter_name ? esc(b.interpreter_name) : '<span class="muted">Being arranged</span>'}</td>
     <td>${esc(b.po_number || '–')}</td>
-    <td>${b.charge_total ? gbp(b.charge_total) : '<span class="muted">–</span>'}</td>
+    <td>${b.status === 'cancelled' ? (Number(b.charge_total) > 0 ? gbp(b.charge_total) + '<div class="muted small">late cancellation</div>' : '<span class="muted">No charge</span>') : b.charge_total ? gbp(b.charge_total) : '<span class="muted">–</span>'}</td>
     <td>${badge(b.status)}</td>
     <td style="text-align:right">${canCancel && !['completed', 'timesheet_in', 'invoiced', 'paid'].includes(b.status) ? `<button class="sm sec" data-act="cancel" data-id="${b.id}">Cancel</button>` : ''}</td></tr>
-    ${C === b.id ? `<tr><td colspan="8"><div class="msg">${startOf(b) && startOf(b) - now < 48 * 36e5 ? '<b>This booking is within 48 hours, so a late-cancellation charge may apply.</b><br>' : ''}
+    ${C === b.id ? `<tr><td colspan="8"><div class="msg">${startOf(b) && startOf(b) - now < 48 * 36e5 ? '<b>This booking is within 48 hours. If an interpreter is already booked, a late-cancellation charge applies.</b><br>' : ''}
       <div class="row"><input id="cx-reason" placeholder="Reason (optional)" style="flex:1;min-width:200px"><button class="sm mag" data-act="confirm-cancel" data-id="${b.id}">Yes, cancel booking</button><button class="sm sec" data-act="keep">Keep it</button></div></div></td></tr>` : ''}`;
   const table = (list, canCancel) => list.length ? `<table><tr><th>When</th><th>For</th><th>Support</th><th>Interpreter</th><th>PO</th><th>Cost</th><th>Status</th><th></th></tr>${list.map(b => row(b, canCancel)).join('')}</table>` : '<div class="empty">Nothing here.</div>';
   return `<div class="row" style="margin-bottom:12px"><span class="muted">Show bookings for</span>
@@ -393,7 +397,7 @@ function teamView(D) {
 }
 
 function spendView(D) {
-  const live = D.bookings.filter(b => b.charge_total);
+  const live = D.bookings.filter(b => Number(b.charge_total) > 0);
   const months = {}, people = {};
   live.forEach(b => {
     const s = startOf(b); if (!s) return;
@@ -418,7 +422,7 @@ async function ACT(act, t) {
   if (act === 'inv-view') { const i = S.data.invoices.find(x => x.id === t.dataset.id); if (i) printDoc('Invoice ' + (i.invoice_number || ''), invoiceDoc(i, S.data.info)); return; }
   if (act === 'spend-csv') {
     const rows = [['Date', 'Reference', 'For', 'Booked by', 'Service', 'PO', 'Minutes', 'Amount (ex VAT)', 'Status']];
-    S.data.bookings.filter(b => b.charge_total).forEach(b => rows.push([b.start_date, b.reference, b.deaf_person_name || b.client_name || '', (b.booker_id && S.data.team.find(p => p.id === b.booker_id) ? fullName(S.data.team.find(p => p.id === b.booker_id)) : ''), svc(b.service), b.po_number || '', b.actual_minutes || b.duration_minutes || '', Number(b.charge_total).toFixed(2), b.status]));
+    S.data.bookings.filter(b => Number(b.charge_total) > 0).forEach(b => rows.push([b.start_date, b.reference, b.deaf_person_name || b.client_name || '', (b.booker_id && S.data.team.find(p => p.id === b.booker_id) ? fullName(S.data.team.find(p => p.id === b.booker_id)) : ''), svc(b.service), b.po_number || '', b.actual_minutes || b.duration_minutes || '', Number(b.charge_total).toFixed(2), b.status]));
     return csv(`clickbsl-${(S.data.org.name || 'spend').toLowerCase().replace(/[^a-z0-9]+/g, '-')}-spend.csv`, rows);
   }
   if (act === 'tab') { S.ui.tab = t.dataset.tab; S.ui.cancel = null; return draw(); }
@@ -430,7 +434,7 @@ async function ACT(act, t) {
     const { data, error } = await sb.rpc('cancel_booking', { p_booking: t.dataset.id, p_reason: root.querySelector('#cx-reason')?.value || '' });
     if (error) return flash(error.message, true);
     S.ui.cancel = null; await load();
-    return flash(data === 'cancelled_late' ? 'Booking cancelled. As it was within 48 hours, a late-cancellation charge may apply.' : 'Booking cancelled.');
+    return flash(data === 'cancelled_late' ? 'Booking cancelled. As it was short notice and an interpreter was already booked, the late-cancellation charge applies.' : 'Booking cancelled.');
   }
   if (act === 'submit-booking') {
     const v = id => root.querySelector(id)?.value?.trim() || '';
