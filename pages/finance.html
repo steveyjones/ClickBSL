@@ -283,14 +283,19 @@ async function LOAD() {
     q(sb.from('pay_runs').select('*').order('created_at', { ascending: false }).limit(200)),
     q(sb.from('pay_statements').select('*').limit(3000)),
     q(sb.from('funding_accounts').select('*').order('end_date')),
-    q(sb.from('people').select('id,first_name,last_name,email,roles,self_bill_agreed_at,vat_number')),
+    q(sb.from('people').select('id,first_name,last_name,email,roles,self_bill_agreed_at,vat_number,rate_card_id,pay_card_id,employment,hourly_rate,organisation_id')),
     q(sb.from('app_settings').select('key, value')),
     sb.rpc('finance_uninvoiced', { p_to: null }).then(r => { if (r.error) throw r.error; return r.data || []; }),
     q(sb.from('payment_events').select('*').gte('received_at', sinceS).order('received_at', { ascending: false }).limit(5000)),
     q(sb.from('settings_history').select('*').order('changed_at', { ascending: false }).limit(40)),
   ]);
   const cfg = Object.fromEntries((settings || []).map(r => [r.key, r.value]));
-  return { ledger, invoices, runs, statements, funding, people, cfg, ready, events, history };
+  const [cards, versions, orgs] = await Promise.all([
+    q(sb.from('rate_cards').select('*').order('kind').order('name')),
+    q(sb.from('rate_card_versions').select('*').order('effective_from', { ascending: false }).order('created_at', { ascending: false })),
+    q(sb.from('organisations').select('id,name,rate_card_id').order('name')),
+  ]);
+  return { ledger, invoices, runs, statements, funding, people, cfg, ready, events, history, cards, versions, orgs };
 }
 
 const FIN = () => S.data.cfg.finance || {};
@@ -306,9 +311,9 @@ const KIND = { organisation: 'Organisation', atw: 'Access to Work', contract: 'C
 function VIEW(D) {
   const tab = S.ui.ftab || 'overview';
   const tabs = [['overview', 'Overview'], ['ready', `Ready to invoice${D.ready.filter(r => r.payer.kind !== 'prepaid').length ? ' (' + new Set(D.ready.filter(r => r.payer.kind !== 'prepaid').map(r => r.payer.key)).size + ')' : ''}`],
-    ['invoices', 'Invoices'], ['pay', 'Interpreter pay'], ['atw', 'Access to Work'], ['plans', 'Minutes & plans'], ['adjust', 'Adjustments'], ['prices', 'Prices'], ['exports', 'Exports'], ['settings', 'Settings']];
+    ['invoices', 'Invoices'], ['pay', 'Interpreter pay'], ['atw', 'Access to Work'], ['plans', 'Minutes & plans'], ['adjust', 'Adjustments'], ['prices', 'Prices'], ['cards', 'Rate cards & pay'], ['exports', 'Exports'], ['settings', 'Settings']];
   const bar = `<div class="seg" style="margin-bottom:14px;flex-wrap:wrap">${tabs.map(([k, l]) => `<button data-act="ftab" data-t="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
-  const body = { overview: overviewView, ready: readyView, invoices: invoicesView, pay: payView, atw: atwView, plans: plansView, adjust: adjustView, prices: pricesView, exports: exportsView, settings: settingsView }[tab](D);
+  const body = { overview: overviewView, ready: readyView, invoices: invoicesView, pay: payView, atw: atwView, plans: plansView, adjust: adjustView, prices: pricesView, cards: cardsView, exports: exportsView, settings: settingsView }[tab](D);
   if (tab === 'prices') setTimeout(() => pcCalc(), 0);
   return bar + body;
 }
@@ -513,7 +518,7 @@ function adjustView(D) {
 function pcCalc(svcChanged) {
   const g = id => root.querySelector('#' + id), v = id => Number(g(id)?.value || 0);
   if (!g('pc-out')) return;
-  const rc = S.data.cfg.rate_card || {}, k = g('pc-svc').value;
+  const rc = stdRates(S.data), k = g('pc-svc').value;
   if (svcChanged) g('pc-pay').value = (rc.interpreter_hourly || {})[k] ?? '';
   const n = Math.max(1, v('pc-n')), mins = Math.max(v('pc-h') * 60, Number((rc.minimum_minutes || {})[k] || 0));
   const rnd = Math.max(1, Number(rc.rounding_minutes || 1)), billH = Math.ceil(mins / rnd) * rnd / 60;
@@ -525,28 +530,26 @@ function pcCalc(svcChanged) {
   g('pc-out').innerHTML = `<div class="tiles" style="margin:0">
     ${tile('Cost', gbp(cost.toFixed(2)), n + ' × ' + hmin(billH * 60) + ' billed')}
     ${tile('Price at ' + Math.round(m * 100) + '% margin', gbp(price.toFixed(2)), gbp((price / billH / n).toFixed(2)) + '/hr per interpreter · ' + gbp((price * (1 + vat / 100)).toFixed(2)) + ' inc VAT', 'g')}
-    ${tile('Rate card price', gbp(card.toFixed(2)), cm == null ? '' : cm + '% margin', cm == null ? '' : cm < 15 ? 'r' : cm < 25 ? 'a' : '')}</div>`;
+    ${tile('Standard card price', gbp(card.toFixed(2)), cm == null ? '' : cm + '% margin', cm == null ? '' : cm < 15 ? 'r' : cm < 25 ? 'a' : '')}</div>`;
+}
+// today's Standard customer card and Standard pay card, in the shape the calculator uses
+function stdRates(D) {
+  const cur = kind => { const c = (D.cards || []).find(x => x.kind === kind && x.is_standard); return c ? curVersion(D, c.id)?.prices || {} : {}; };
+  const cp = cur('customer'), pp = cur('professional'), S3 = ['onsite', 'remote', 'on_demand'], L = (pr, k) => (pr.lines || {})['interpreter.' + k] || {};
+  return { ...(D.cfg.rate_card || {}), client_hourly: Object.fromEntries(S3.map(k => [k, L(cp, k).hourly])), interpreter_hourly: Object.fromEntries(S3.map(k => [k, L(pp, k).hourly])),
+    minimum_minutes: Object.fromEntries(S3.map(k => [k, L(cp, k).min_minutes])), rounding_minutes: cp.rounding_minutes, mileage_rate_client: cp.mileage_rate, mileage_rate_pay: pp.mileage_rate, expenses_recharged: cp.expenses_recharged };
 }
 function pricesView(D) {
-  const rc = D.cfg.rate_card || {}, P = D.cfg.products || {}, S3 = ['onsite', 'remote', 'on_demand'];
+  const rc = { ...stdRates(D), ...(D.cfg.rate_card || {}), client_hourly: stdRates(D).client_hourly, interpreter_hourly: stdRates(D).interpreter_hourly }, P = D.cfg.products || {}, S3 = ['onsite', 'remote', 'on_demand'];
   const n = (id, v, step = 'any') => `<input id="${id}" type="number" step="${step}" min="0" value="${esc(v ?? '')}" style="width:100px">`;
   return `<h1>Prices</h1>
-  <div class="card"><h2>Rate card</h2><p class="muted small" style="margin-top:0">Used to price every timesheet when it's approved. Changes apply to timesheets approved from now on; anything already approved keeps its price.</p>
-    <table><tr><th></th>${S3.map(k => `<th>${svc(k)}</th>`).join('')}</tr>
-      <tr><td>Client price per hour (£)</td>${S3.map(k => `<td>${n('rc-ch-' + k, (rc.client_hourly || {})[k], '0.01')}</td>`).join('')}</tr>
-      <tr><td>Interpreter pay per hour (£)</td>${S3.map(k => `<td>${n('rc-ih-' + k, (rc.interpreter_hourly || {})[k], '0.01')}</td>`).join('')}</tr>
-      <tr><td>Minimum booking (minutes)</td>${S3.map(k => `<td>${n('rc-min-' + k, (rc.minimum_minutes || {})[k], '1')}</td>`).join('')}</tr></table>
-    <div class="grid g3" style="margin-top:12px">
-      <label class="small">Round up to (minutes)<br>${n('rc-round', rc.rounding_minutes, '1')}</label>
-      <label class="small">Mileage charged to client (£/mile)<br>${n('rc-mc', rc.mileage_rate_client, '0.01')}</label>
-      <label class="small">Mileage paid to interpreter (£/mile)<br>${n('rc-mp', rc.mileage_rate_pay, '0.01')}</label>
-      <label class="small">Travel time pay (£/hour)<br>${n('rc-tp', rc.travel_hourly_pay, '0.01')}</label>
-      <label class="small">Late cancellation charge (share of booking, 0–1)<br>${n('rc-late', rc.late_cancel_share, '0.05')}</label>
+  <div class="card"><h2>Charge-out rates and pay rates</h2><p style="margin:0">Customer prices and professional pay now live in <b>Rate cards &amp; pay</b>: one card per customer category (Standard, Access to Work, Education, TLS…), half and full days, appointments, per-minute rates, premiums and future-dated changes. <button class="sm sec" data-act="ftab" data-t="cards">Open rate cards</button></p></div>
+  <div class="card" style="margin-top:16px"><h2>Timesheet rules</h2>
+    <div class="grid g3">
       <label class="small">Auto-confirm timesheets after (hours)<br>${n('rc-auto', rc.auto_confirm_hours, '1')}</label>
-      <label class="small"><input type="checkbox" id="rc-travel" ${rc.travel_time_paid ? 'checked' : ''}> Pay travel time</label>
-      <label class="small"><input type="checkbox" id="rc-exp" ${rc.expenses_recharged !== false ? 'checked' : ''}> Recharge expenses to the client</label>
+      <label class="small">Flag funding as low below (share left, 0–1)<br>${n('rc-low', rc.low_funding_share, '0.05')}</label>
       <label class="small"><input type="checkbox" id="rc-conf" ${rc.client_confirmation_required ? 'checked' : ''}> Client must confirm timesheets</label></div>
-    <div style="margin-top:12px"><button data-act="rc-save">Save rate card</button> <span class="muted small">Current version: ${esc(rc.version || '–')}</span></div></div>
+    <div style="margin-top:12px"><button data-act="rc-save">Save timesheet rules</button></div></div>
   <div class="card" style="margin-top:16px"><h2>Minutes packs and Home plans</h2>
     <table><tr><th>Product</th><th>Type</th><th>Price (£)</th><th>Minutes</th><th>Unused minutes roll over</th></tr>
     ${Object.entries(P).map(([k, p]) => `<tr><td><b>${esc(p.label)}</b><div class="muted small">${esc(k)}</div></td><td class="small">${p.kind === 'plan' ? 'Monthly plan' : 'One-off pack'}</td><td>${n('pr-price-' + k, p.price, '0.01')}</td><td>${n('pr-min-' + k, p.minutes, '1')}${p.kind === 'plan' && p.minutes == null ? '<div class="small" style="color:#9b1f1f">Not set yet</div>' : ''}</td><td>${p.kind === 'plan' ? `<input type="checkbox" id="pr-roll-${k}" ${p.rollover ? 'checked' : ''}>` : '–'}</td></tr>`).join('')}</table>
@@ -562,9 +565,9 @@ function pricesView(D) {
       <label class="small">Other costs (£)<br><input id="pc-oth" type="number" min="0" step="0.01" value="0"></label>
       <label class="small">Target margin (%)<br><input id="pc-m" type="number" min="0" max="95" step="1" value="30"></label></div>
     <div id="pc-out" style="margin-top:12px"></div>
-    <h3 style="margin:16px 0 6px;font-size:14px">Margins on the current rate card</h3>
+    <h3 style="margin:16px 0 6px;font-size:14px">Margins on the Standard card</h3>
     <table><tr><th>Service</th><th>Client £/hr</th><th>Pay £/hr</th><th>Margin</th></tr>${S3.map(k => { const c = Number((rc.client_hourly || {})[k] || 0), pp = Number((rc.interpreter_hourly || {})[k] || 0); const m = c ? Math.round(100 * (c - pp) / c) : null; return `<tr><td>${svc(k)}</td><td>${gbp(c)}</td><td>${gbp(pp)}</td><td><span class="b ${m == null ? '' : m < 15 ? 'r' : m < 25 ? 'a' : 'g'}">${m == null ? '–' : m + '%'}</span></td></tr>`; }).join('')}</table></div>
-  <div class="card" style="margin-top:16px"><h2>Change history</h2>${D.history.length ? `<table>${D.history.map(h => `<tr><td class="small">${new Date(h.changed_at).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}</td><td class="small"><b>${esc({ rate_card: 'Rate card', products: 'Products', finance: 'Finance settings', kpi_targets: 'KPI targets' }[h.key] || h.key)}</b></td><td class="small">${esc(h.changed_by ? pname(D, h.changed_by) : 'System')}</td><td class="small muted">${esc(diffText(h.old_value, h.new_value))}</td></tr>`).join('')}</table>` : '<div class="empty">No changes recorded yet.</div>'}</div>`;
+  <div class="card" style="margin-top:16px"><h2>Change history</h2>${D.history.length ? `<table>${D.history.map(h => `<tr><td class="small">${new Date(h.changed_at).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}</td><td class="small"><b>${esc({ rate_card: 'Timesheet rules', products: 'Products', finance: 'Finance settings', kpi_targets: 'KPI targets' }[h.key] || h.key.replace(/^rate_card:/, 'Rate card: '))}</b></td><td class="small">${esc(h.changed_by ? pname(D, h.changed_by) : 'System')}</td><td class="small muted">${esc(diffText(h.old_value, h.new_value))}</td></tr>`).join('')}</table>` : '<div class="empty">No changes recorded yet.</div>'}</div>`;
 }
 function diffText(a, b, pre = '') {
   if (!a) return 'first saved';
@@ -612,6 +615,7 @@ function settingsView(D) {
     <label class="small" style="grid-column:1/-1">Note printed on every invoice<br><input id="fs-note" style="width:100%" value="${esc(f.invoice_note || '')}"></label>
     <label class="small"><input type="checkbox" id="fs-auto" ${f.auto_invoices ? 'checked' : ''}> Create last month's draft invoices automatically on the 1st (7am)</label>
     <label class="small">Email the summary to <span class="muted">(comma-separated)</span><br><input id="fs-notify" style="width:100%" value="${esc((f.notify_emails || []).join(', '))}"></label>
+    <label class="small">Target margin for bookings (%)<br><input id="fs-minm" type="number" min="0" max="90" step="1" value="${esc(f.min_margin_pct ?? 20)}" style="width:90px"> <span class="muted">below this the Bookings page flags it</span></label>
     <label class="small" style="grid-column:1/-1">Bank details shown to clients <span class="muted">(leave blank to hide)</span><br><textarea id="fs-bank" rows="3" style="width:100%" placeholder="ClickBSL Ltd · sort code 00-00-00 · account 00000000">${esc(f.bank_details || '')}</textarea></label>
     <label class="small" style="grid-column:1/-1">Online payment link <span class="muted">(open any sent invoice in the CRM, copy its link, and replace the invoice id with {id}. Leave blank to hide the Pay button.)</span><br><input id="fs-paylink" style="width:100%" value="${esc(f.pay_link_template || '')}" placeholder="https://…/invoice/{id}"></label></div>
     <div style="margin-top:12px"><button data-act="fs-save">Save settings</button></div>
@@ -625,9 +629,177 @@ async function fn(body) {
   return data;
 }
 
+
+// ---------- 8b. Rate cards & professional pay ----------
+const LINES = [['interpreter.onsite', 'Interpreter · in person'], ['interpreter.remote', 'Interpreter · remote'], ['interpreter.on_demand', 'Interpreter · on demand'],
+  ['csw.onsite', 'CSW · in person'], ['csw.remote', 'CSW · remote'], ['csw.on_demand', 'CSW · on demand']];
+const LCOLS = [['hourly', '£/hour'], ['half_day', 'Half day £'], ['full_day', 'Full day £'], ['appointment', 'Appointment £'], ['per_minute', '£/minute'], ['min_minutes', 'Min. minutes']];
+const FUNDS = [['atw', 'Access to Work'], ['employer', 'Employer'], ['public_body', 'Public body'], ['self_pay', 'Self-pay'], ['minutes', 'Minutes'], ['subscription', 'Subscription']];
+const todayS = () => ymd(new Date());
+const curVersion = (D, id) => (D.versions || []).filter(v => v.card_id === id && v.effective_from <= todayS())[0] || null;
+const nextVersion = (D, id) => (D.versions || []).filter(v => v.card_id === id && v.effective_from > todayS()).slice(-1)[0] || null;
+const cardName = (D, id) => (D.cards.find(c => c.id === id) || {}).name || '';
+function cardUse(D, c) {
+  if (c.kind === 'professional') return D.people.filter(p => p.pay_card_id === c.id).length + (c.is_standard ? ' + everyone else' : '');
+  const n = D.orgs.filter(o => o.rate_card_id === c.id).length + D.funding.filter(f => f.rate_card_id === c.id).length + D.people.filter(p => p.rate_card_id === c.id).length;
+  return n + (c.default_for.length ? ' + ' + c.default_for.map(f => (FUNDS.find(x => x[0] === f) || [f, f])[1]).join(', ') + ' bookings' : '') + (c.is_standard ? ' + everyone else' : '');
+}
+const ST = { active: 'g', draft: 'a', archived: '' };
+function cardsView(D) {
+  const sel = D.cards.find(c => c.id === S.ui.card);
+  const list = kind => `<table><tr><th>Card</th><th>Status</th><th>Used by</th><th>Prices from</th><th></th></tr>${D.cards.filter(c => c.kind === kind).map(c => { const v = curVersion(D, c.id), nx = nextVersion(D, c.id); return `<tr${sel && sel.id === c.id ? ' style="background:#f4f1fb"' : ''}><td><b>${esc(c.name)}</b>${c.is_standard ? ' <span class="b">Standard</span>' : ''}<div class="muted small">${esc(c.category || '')}</div></td>
+      <td><span class="b ${ST[c.status]}">${c.status === 'draft' ? 'Draft – not used' : c.status === 'active' ? 'Active' : 'Archived'}</span></td><td class="small">${esc(cardUse(D, c))}</td>
+      <td class="small">${v ? fdatey(v.effective_from) : nx ? '<span class="muted">starts ' + fdatey(nx.effective_from) + '</span>' : '–'}${v && nx ? '<div class="muted">new prices ' + fdatey(nx.effective_from) + '</div>' : ''}</td>
+      <td style="text-align:right"><button class="sm sec" data-act="card-open" data-id="${c.id}">Open</button></td></tr>`; }).join('')}</table>`;
+  return `<h1>Rate cards &amp; pay</h1>
+  <p class="muted" style="margin-top:-6px">Customers are charged from their card; professionals are paid from theirs. A confirmed booking keeps the card and prices it was agreed at. Draft cards are never used until you make them active.</p>
+  <div class="grid g2">
+    <div class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Customer rate cards</h2><button class="sm" data-act="card-new" data-kind="customer">New card</button></div>${list('customer')}</div>
+    <div class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Professional pay cards</h2><button class="sm" data-act="card-new" data-kind="professional">New card</button></div>${list('professional')}
+      <p class="muted small">Employed interpreters are costed from an internal-cost card: it counts against margin but is never paid out or self-billed.</p></div></div>
+  ${sel ? cardEditor(D, sel) : ''}
+  ${assignView(D)}`;
+}
+function cardEditor(D, c) {
+  const v = nextVersion(D, c.id) || curVersion(D, c.id) || (D.versions || []).find(x => x.card_id === c.id) || { prices: {} }, pr = v.prices || {}, L = pr.lines || {};
+  const n = (id, val, step = 'any', w = 84) => `<input id="${id}" type="number" step="${step}" min="0" value="${esc(val ?? '')}" style="width:${w}px">`;
+  const hist = (D.versions || []).filter(x => x.card_id === c.id);
+  const isCust = c.kind === 'customer';
+  return `<div class="card" style="margin-top:16px;border-top:3px solid #6b3fa0"><div class="row" style="justify-content:space-between"><h2 style="margin:0">${esc(c.name)}</h2><button class="sm sec" data-act="card-close">Close</button></div>
+    <div class="grid g3" style="margin-top:10px">
+      <label class="small">Name<br><input id="cd-name" value="${esc(c.name)}" style="width:100%"></label>
+      <label class="small">Category<br><input id="cd-cat" value="${esc(c.category || '')}" style="width:100%"></label>
+      <label class="small">Status<br><select id="cd-status">${['draft', 'active', 'archived'].map(x => `<option value="${x}" ${c.status === x ? 'selected' : ''} ${c.is_standard && x !== 'active' ? 'disabled' : ''}>${{ draft: 'Draft (not used)', active: 'Active', archived: 'Archived' }[x]}</option>`).join('')}</select></label></div>
+    ${isCust ? `<div class="small" style="margin-top:8px">Use by default for bookings funded by: ${FUNDS.map(([k, l]) => `<label style="margin-right:10px"><input type="checkbox" class="cd-def" value="${k}" ${c.default_for.includes(k) ? 'checked' : ''}> ${l}</label>`).join('')}</div>` : ''}
+    <label class="small" style="display:block;margin-top:8px">Notes<br><textarea id="cd-notes" rows="2" style="width:100%">${esc(c.notes || '')}</textarea></label>
+    <div style="margin-top:8px"><button class="sm" data-act="card-save" data-id="${c.id}">Save details</button>
+      <span style="margin-left:14px" class="small">Copy as <input id="cd-copy" placeholder="e.g. Bespoke – Northfield Trust" style="width:220px"> <button class="sm sec" data-act="card-dup" data-id="${c.id}">Duplicate</button></span></div>
+
+    <h3 style="margin:18px 0 6px;font-size:15px">${isCust ? 'Prices' : 'Pay'} ${v.effective_from ? '<span class="muted small">(showing the version from ' + fdatey(v.effective_from) + ')</span>' : ''}</h3>
+    <div class="tscroll wide"><table><tr><th></th>${LCOLS.map(([, l]) => `<th class="small">${l}</th>`).join('')}</tr>
+      ${LINES.map(([k, l]) => `<tr><td class="small"><b>${l}</b></td>${LCOLS.map(([f]) => `<td>${n('cl-' + k.replace('.', '-') + '-' + f, (L[k] || {})[f], f === 'min_minutes' ? '1' : '0.01', 78)}</td>`).join('')}</tr>`).join('')}</table></div>
+    <p class="muted small">Blank = not offered at that unit. CSW lines fall back to the interpreter line when empty. The system uses the cheapest of hourly and the half/full-day price that fits; appointments apply to ${esc((pr.appointment_types || ['medical']).join(', '))} bookings up to the appointment length; per-minute applies to remote and on-demand.</p>
+    <div class="grid g3">
+      <label class="small">Round up to (minutes)<br>${n('cg-rounding_minutes', pr.rounding_minutes, '1')}</label>
+      <label class="small">Minimum booking, all lines (minutes)<br>${n('cg-min_minutes', pr.min_minutes, '1')}</label>
+      <label class="small">Half day up to / full day up to (minutes)<br>${n('cg-half_day_minutes', pr.half_day_minutes ?? 240, '1', 70)} ${n('cg-full_day_minutes', pr.full_day_minutes ?? 480, '1', 70)}</label>
+      <label class="small">Appointment up to (minutes)<br>${n('cg-appointment_minutes', pr.appointment_minutes ?? 120, '1')}</label>
+      <label class="small">Appointment types<br><input id="cg-appointment_types" value="${esc((pr.appointment_types || ['medical']).join(', '))}" style="width:160px"></label>
+      <label class="small">Working day (out-of-hours outside)<br><input id="cg-day_start" type="time" value="${esc(pr.day_start || '08:00')}"> – <input id="cg-day_end" type="time" value="${esc(pr.day_end || '18:00')}"></label>
+      <label class="small">Out-of-hours premium %<br>${n('cg-out_of_hours_pct', pr.out_of_hours_pct, '1')}</label>
+      <label class="small">Weekend premium %<br>${n('cg-weekend_pct', pr.weekend_pct, '1')}</label>
+      <label class="small">Bank holiday premium %<br>${n('cg-bank_holiday_pct', pr.bank_holiday_pct, '1')}</label>
+      ${isCust ? `<label class="small">Urgent premium % / within hours<br>${n('cg-urgent_pct', pr.urgent_pct, '1', 60)} ${n('cg-urgent_hours', pr.urgent_hours ?? 48, '1', 60)}</label>
+      <label class="small">Co-worked jobs: each interpreter at %<br>${n('cg-coworker_pct', pr.coworker_pct ?? 100, '1')}</label>
+      <label class="small">Contract discount %<br>${n('cg-discount_pct', pr.discount_pct, '0.5')}</label>` : ''}
+      <label class="small">Mileage £/mile<br>${n('cg-mileage_rate', pr.mileage_rate, '0.01')}</label>
+      <label class="small">Travel time £/hour<br>${n('cg-travel_hourly', pr.travel_hourly, '0.01')}</label>
+      <label class="small"><input type="checkbox" id="cg-travel" ${(isCust ? pr.travel_time_charged : pr.travel_time_paid) ? 'checked' : ''}> ${isCust ? 'Charge' : 'Pay'} travel time</label>
+      ${isCust ? `<label class="small"><input type="checkbox" id="cg-expenses_recharged" ${pr.expenses_recharged !== false ? 'checked' : ''}> Recharge expenses</label>
+      <label class="small">Late cancellation: share charged / within hours<br>${n('cg-late_cancel_share', pr.late_cancel_share ?? 1, '0.05', 60)} ${n('cg-late_cancel_hours', pr.late_cancel_hours ?? 48, '1', 60)}</label>` :
+      `<label class="small">Late cancellation: share paid<br>${n('cg-cancel_share', pr.cancel_share ?? 1, '0.05')}</label>`}
+      <label class="small">VAT<br><select id="cg-vat">${['standard', 'exempt', 'to confirm'].map(x => `<option ${(pr.vat || 'standard') === x ? 'selected' : ''}>${x}</option>`).join('')}</select></label></div>
+    <div class="row" style="margin-top:12px;gap:10px;align-items:end">
+      <label class="small">New prices apply to sessions from<br><input id="cv-from" type="date" value="${todayS()}"></label>
+      <label class="small" style="flex:1">What changed (for the history)<br><input id="cv-note" style="width:100%" placeholder="e.g. 2027 ATW uplift"></label>
+      <button data-act="card-version" data-id="${c.id}">Save as new version</button></div>
+    <p class="muted small">Confirmed bookings keep the version they were agreed at. Use a future date to schedule a price change.</p>
+    <h3 style="margin:14px 0 6px;font-size:14px">Versions</h3>
+    <table>${hist.map(h => `<tr><td class="small"><b>From ${fdatey(h.effective_from)}</b>${h.effective_from > todayS() ? ' <span class="b a">scheduled</span>' : curVersion(D, c.id)?.id === h.id ? ' <span class="b g">in force</span>' : ''}</td><td class="small">${esc(h.note || '')}</td><td class="small muted">${esc(h.created_by ? pname(D, h.created_by) : 'Setup')} · ${new Date(h.created_at).toLocaleDateString('en-GB')}</td></tr>`).join('') || '<tr><td class="muted">No prices yet.</td></tr>'}</table>
+  </div>`;
+}
+function assignView(D) {
+  const cc = D.cards.filter(c => c.kind === 'customer' && c.status !== 'archived'), pc = D.cards.filter(c => c.kind === 'professional' && c.status !== 'archived');
+  const opt = (cards, cur, none) => `<option value="">${none}</option>` + cards.map(c => `<option value="${c.id}" ${cur === c.id ? 'selected' : ''}>${esc(c.name)}${c.status === 'draft' ? ' (draft)' : ''}</option>`).join('');
+  const pros = D.people.filter(p => (p.roles || []).includes('interpreter'));
+  const clients = D.people.filter(p => (p.roles || []).some(r => ['client', 'booker'].includes(r)) && !p.organisation_id);
+  return `<div class="grid g2" style="margin-top:16px">
+    <div class="card"><h2>Who is charged on which card</h2>
+      <p class="muted small" style="margin-top:0">Order used: funding account → organisation → client → card for that funding type → Standard.</p>
+      <h3 style="font-size:14px;margin:8px 0 4px">Organisations</h3>
+      ${D.orgs.length ? `<table>${D.orgs.map(o => `<tr><td>${esc(o.name)}</td><td style="text-align:right"><select class="as-sel" data-kind="org" data-id="${o.id}">${opt(cc, o.rate_card_id, 'Default')}</select></td></tr>`).join('')}</table>` : '<div class="empty">No organisations yet.</div>'}
+      <h3 style="font-size:14px;margin:12px 0 4px">Funding accounts</h3>
+      ${D.funding.length ? `<table>${D.funding.filter(f => f.status !== 'expired').map(f => `<tr><td>${esc(f.reference)}<div class="muted small">${esc(f.holder_name || '')} · ${esc(f.funding_type)}${f.hourly_rate ? ' · approved £' + f.hourly_rate + '/hr' : ''}</div></td><td style="text-align:right"><select class="as-sel" data-kind="fund" data-id="${f.id}">${opt(cc, f.rate_card_id, 'Default')}</select></td></tr>`).join('')}</table>` : '<div class="empty">No funding accounts.</div>'}
+      <h3 style="font-size:14px;margin:12px 0 4px">Individual clients</h3>
+      ${clients.length ? `<table>${clients.map(p => `<tr><td>${esc(pname(D, p.id))}<div class="muted small">${esc(p.email || '')}</div></td><td style="text-align:right"><select class="as-sel" data-kind="person" data-id="${p.id}">${opt(cc, p.rate_card_id, 'Default')}</select></td></tr>`).join('')}</table>` : '<div class="empty">No clients.</div>'}
+      <div style="margin-top:10px"><button class="sm" data-act="as-save">Save customer cards</button></div></div>
+    <div class="card"><h2>Professional pay profiles</h2>
+      <p class="muted small" style="margin-top:0">Pay card, employed or freelance, and an optional agreed hourly rate that overrides the card's hourly lines.</p>
+      ${pros.length ? `<div class="tscroll wide"><table><tr><th>Professional</th><th>Pay card</th><th>Type</th><th>Agreed £/hr</th><th>VAT</th><th>Self-billing</th></tr>${pros.map(p => `<tr><td>${esc(pname(D, p.id))}</td>
+        <td><select class="pp-card" data-id="${p.id}">${opt(pc, p.pay_card_id, 'Standard')}</select></td>
+        <td><select class="pp-emp" data-id="${p.id}"><option value="freelance" ${p.employment !== 'employed' ? 'selected' : ''}>Freelance</option><option value="employed" ${p.employment === 'employed' ? 'selected' : ''}>Employed</option></select></td>
+        <td><input class="pp-rate" data-id="${p.id}" type="number" step="0.01" min="0" value="${esc(p.hourly_rate ?? '')}" style="width:80px"></td>
+        <td class="small">${p.vat_number ? esc(p.vat_number) : '<span class="muted">not registered</span>'}</td><td class="small">${p.self_bill_agreed_at ? '<span class="b g">Agreed</span>' : '<span class="b a">Not yet</span>'}</td></tr>`).join('')}</table></div>
+      <div style="margin-top:10px"><button class="sm" data-act="pp-save">Save pay profiles</button></div>` : '<div class="empty">No professionals yet.</div>'}</div></div>`;
+}
+
 async function ACT(act, t) {
   const D = S.data;
   if (act === 'ftab') { S.ui.ftab = t.dataset.t; return draw(); }
+  if (act === 'card-open') { S.ui.card = t.dataset.id; draw(); return setTimeout(() => root.querySelector('#cd-name')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50); }
+  if (act === 'card-close') { S.ui.card = null; return draw(); }
+  if (act === 'card-new' || act === 'card-dup') {
+    const src = act === 'card-dup' ? D.cards.find(c => c.id === t.dataset.id) : null;
+    const name = act === 'card-dup' ? (root.querySelector('#cd-copy').value.trim() || src.name + ' (copy)') : (t.dataset.kind === 'customer' ? 'New customer card' : 'New pay card');
+    const { data, error } = await sb.from('rate_cards').insert({ name, kind: src ? src.kind : t.dataset.kind, category: src ? src.category : null, status: 'draft', notes: src ? 'Copied from ' + src.name : null }).select().single();
+    if (error || !data) return flash(error ? error.message : 'Could not create the card.', true);
+    const base = src ? (curVersion(D, src.id) || nextVersion(D, src.id)) : null;
+    if (base) { const r = await sb.from('rate_card_versions').insert({ card_id: data.id, effective_from: todayS(), prices: base.prices, note: 'Copied from ' + src.name }); if (r.error) return flash(r.error.message, true); }
+    S.ui.card = data.id; await load(); return flash(src ? 'Copied. It starts as a draft: adjust the prices, then make it active.' : 'Card created as a draft. Add prices, then make it active.');
+  }
+  if (act === 'card-save') {
+    const c = D.cards.find(x => x.id === t.dataset.id), g = id => root.querySelector('#' + id);
+    const row = { name: g('cd-name').value.trim(), category: g('cd-cat').value.trim() || null, status: g('cd-status').value, notes: g('cd-notes').value.trim() || null };
+    if (c.kind === 'customer') row.default_for = [...root.querySelectorAll('.cd-def:checked')].map(x => x.value);
+    if (!row.name) return flash('Give the card a name.', true);
+    if (row.status === 'active' && !(D.versions || []).some(v => v.card_id === c.id)) return flash('Add prices before making the card active.', true);
+    if (row.status === 'active' && c.status !== 'active' && !confirm(`Make "${row.name}" active? From now on it prices ${c.kind === 'customer' ? 'every booking that uses it' : 'pay for everyone on it'} (confirmed bookings keep their agreed prices).`)) return;
+    const { error } = await sb.from('rate_cards').update(row).eq('id', c.id);
+    if (error) return flash(error.message, true);
+    await load(); return flash('Card saved.');
+  }
+  if (act === 'card-version') {
+    const c = D.cards.find(x => x.id === t.dataset.id), g = id => root.querySelector('#' + id), nv = id => { const x = g(id); return !x || x.value === '' ? null : Number(x.value); };
+    const lines = {};
+    for (const [k] of LINES) { const o = {}; for (const [f] of LCOLS) { const v = nv('cl-' + k.replace('.', '-') + '-' + f); if (v != null) o[f] = v; } if (Object.keys(o).length) lines[k] = o; }
+    if (!Object.keys(lines).length) return flash('Add at least one price.', true);
+    const pr = { lines };
+    for (const f of ['rounding_minutes', 'min_minutes', 'half_day_minutes', 'full_day_minutes', 'appointment_minutes', 'out_of_hours_pct', 'weekend_pct', 'bank_holiday_pct', 'urgent_pct', 'urgent_hours', 'coworker_pct', 'discount_pct', 'mileage_rate', 'travel_hourly', 'late_cancel_share', 'late_cancel_hours', 'cancel_share']) { const v = nv('cg-' + f); if (v != null) pr[f] = v; }
+    pr.appointment_types = g('cg-appointment_types').value.split(/[,\s]+/).map(x => x.trim().toLowerCase().replace(/ /g, '_')).filter(Boolean);
+    pr.day_start = g('cg-day_start').value || '08:00'; pr.day_end = g('cg-day_end').value || '18:00';
+    pr[c.kind === 'customer' ? 'travel_time_charged' : 'travel_time_paid'] = g('cg-travel').checked;
+    if (c.kind === 'customer') pr.expenses_recharged = g('cg-expenses_recharged').checked;
+    pr.vat = g('cg-vat').value;
+    const from = g('cv-from').value;
+    if (!from) return flash('Choose the date the prices start.', true);
+    if (from < todayS() && !confirm('That date is in the past. Sessions on or after it that aren\'t confirmed or approved yet will use these prices. Carry on?')) return;
+    const { error } = await sb.from('rate_card_versions').insert({ card_id: c.id, effective_from: from, prices: pr, note: g('cv-note').value.trim() || null });
+    if (error) return flash(error.message, true);
+    await load(); return flash(from > todayS() ? `Scheduled: new prices start ${fdatey(from)}.` : 'New prices saved.');
+  }
+  if (act === 'as-save') {
+    const tbl = { org: 'organisations', fund: 'funding_accounts', person: 'people' }, cur = { org: D.orgs, fund: D.funding, person: D.people };
+    let n = 0;
+    for (const el of root.querySelectorAll('.as-sel')) {
+      const k = el.dataset.kind, row = cur[k].find(x => x.id === el.dataset.id), v = el.value || null;
+      if (!row || (row.rate_card_id || null) === v) continue;
+      const { error } = await sb.from(tbl[k]).update({ rate_card_id: v }).eq('id', row.id);
+      if (error) return flash(error.message, true); n++;
+    }
+    await load(); return flash(n ? `${n} change${n === 1 ? '' : 's'} saved. Bookings already confirmed keep their agreed prices.` : 'Nothing changed.');
+  }
+  if (act === 'pp-save') {
+    let n = 0;
+    for (const p of D.people.filter(x => (x.roles || []).includes('interpreter'))) {
+      const card = root.querySelector(`.pp-card[data-id="${p.id}"]`).value || null, emp = root.querySelector(`.pp-emp[data-id="${p.id}"]`).value, rv = root.querySelector(`.pp-rate[data-id="${p.id}"]`).value;
+      const rate = rv === '' ? null : Number(rv);
+      if ((p.pay_card_id || null) === card && (p.employment || 'freelance') === emp && (p.hourly_rate ?? null) === rate) continue;
+      const { error } = await sb.from('people').update({ pay_card_id: card, employment: emp, hourly_rate: rate }).eq('id', p.id);
+      if (error) return flash(error.message, true); n++;
+    }
+    await load(); return flash(n ? `${n} pay profile${n === 1 ? '' : 's'} saved. Applies to timesheets approved from now on.` : 'Nothing changed.');
+  }
+
   if (act === 'fmonth') { S.ui.fmonth = t.value || thisMonth(); return draw(); }
   if (act === 'amonth') { S.ui.amonth = t.value || lastMonth(); return draw(); }
   if (act === 'rto') { S.ui.rto = t.value; return draw(); }
@@ -762,17 +934,11 @@ async function ACT(act, t) {
     await load(); return flash(p.kind.startsWith('client') ? 'Adjustment added. It will go on their next invoice.' : 'Adjustment added. It will go in the next pay run.');
   }
   if (act === 'rc-save') {
-    const g = id => root.querySelector('#' + id), nv = id => g(id).value === '' ? null : Number(g(id).value), S3 = ['onsite', 'remote', 'on_demand'];
-    const rc = { ...(D.cfg.rate_card || {}),
-      client_hourly: Object.fromEntries(S3.map(k => [k, nv('rc-ch-' + k)])), interpreter_hourly: Object.fromEntries(S3.map(k => [k, nv('rc-ih-' + k)])),
-      minimum_minutes: Object.fromEntries(S3.map(k => [k, nv('rc-min-' + k)])), rounding_minutes: nv('rc-round'), mileage_rate_client: nv('rc-mc'), mileage_rate_pay: nv('rc-mp'),
-      travel_hourly_pay: nv('rc-tp'), late_cancel_share: nv('rc-late'), auto_confirm_hours: nv('rc-auto'),
-      travel_time_paid: g('rc-travel').checked, expenses_recharged: g('rc-exp').checked, client_confirmation_required: g('rc-conf').checked, version: ymd(new Date()) };
-    if (S3.some(k => rc.client_hourly[k] == null || rc.interpreter_hourly[k] == null)) return flash('Fill in every hourly rate.', true);
-    if (S3.some(k => rc.interpreter_hourly[k] > rc.client_hourly[k]) && !confirm('Interpreter pay is higher than the client price for at least one service. Save anyway?')) return;
+    const g = id => root.querySelector('#' + id), nv = id => g(id).value === '' ? null : Number(g(id).value);
+    const rc = { ...(D.cfg.rate_card || {}), auto_confirm_hours: nv('rc-auto'), low_funding_share: nv('rc-low'), client_confirmation_required: g('rc-conf').checked };
     const { error } = await sb.from('app_settings').update({ value: rc }).eq('key', 'rate_card');
     if (error) return flash(error.message, true);
-    await load(); return flash('Rate card saved. It applies to timesheets approved from now on.');
+    await load(); return flash('Timesheet rules saved.');
   }
   if (act === 'pr-save') {
     const P = JSON.parse(JSON.stringify(D.cfg.products || {}));
@@ -821,7 +987,7 @@ async function ACT(act, t) {
     const v = id => root.querySelector('#' + id).value.trim();
     const value = { ...FIN(), vat_rate: Number(v('fs-vat') || 0), payment_terms_days: Number(v('fs-terms') || 30), self_bill_vat_rate: Number(v('fs-sbvat') || 0), crm_user_id: v('fs-user') || null, invoice_note: v('fs-note'), auto_invoices: root.querySelector('#fs-auto').checked,
       notify_emails: v('fs-notify').split(/[,;\s]+/).map(x => x.trim()).filter(x => /^\S+@\S+\.\S+$/.test(x)),
-      bank_details: v('fs-bank') || null, pay_link_template: v('fs-paylink') || null };
+      bank_details: v('fs-bank') || null, pay_link_template: v('fs-paylink') || null, min_margin_pct: v('fs-minm') === '' ? 20 : Number(v('fs-minm')) };
     if (value.pay_link_template && !/^https:\/\/\S+\{id\}/.test(value.pay_link_template)) return flash('The payment link must start with https:// and contain {id}.', true);
     const { error } = await sb.from('app_settings').update({ value }).eq('key', 'finance');
     if (error) return flash(error.message, true);

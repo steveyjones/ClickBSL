@@ -1,5 +1,6 @@
 // ===== Bookings & operations (Lucy / Sabrina) =====
 async function LOAD() {
+  if (typeof S !== 'undefined' && S.ui) S.ui.est = {};
   const [bookings, funding, people, offers, avail, sheets, settings, payments, docs] = await Promise.all([
     q(sb.from('bookings').select('*').order('starts_at', { ascending: true, nullsFirst: false }).limit(2000)),
     q(sb.from('funding_accounts').select('*').order('end_date')),
@@ -77,16 +78,27 @@ function VIEW(D) {
   let matches = '';
   if (sel) {
     const r = rank(sel, D);
+    // expected charge, pay and margin per candidate (from their rate card and pay card); fetched once per booking
+    S.ui.est = S.ui.est || {};
+    if (!S.ui.est[sel.id]) {
+      S.ui.est[sel.id] = 'loading';
+      sb.rpc('booking_estimate', { p_booking: sel.id, p_people: r.filter(m => !m.blocked).map(m => m.p.id) })
+        .then(({ data }) => { S.ui.est[sel.id] = Object.fromEntries((Array.isArray(data) ? data : []).map(e => [e.person_id, e])); if (S.ui.sel === sel.id) draw(); });
+    }
+    const E = typeof S.ui.est[sel.id] === 'object' ? S.ui.est[sel.id] : {}, e0 = Object.values(E)[0];
+    const minM = Number(((D.cfg || {}).finance || {}).min_margin_pct ?? 20);
     matches = `<div class="card"><div class="row" style="justify-content:space-between"><div><h2 style="margin:0">${esc(sel.reference)} · ${esc(sel.client_name || '')}</h2>
       <div class="muted small">${when(sel)} · ${hrs(sel.duration_minutes)} · ${svc(sel.service)} · ${where(sel)} · ${who(sel)}${sel.interpreters_needed > 1 ? ' · needs ' + sel.interpreters_needed : ''}</div>
       <div class="muted small">${esc(label(sel.appointment_type))}${sel.preferred_interpreter ? ' · asked for ' + esc(sel.preferred_interpreter) : ''}${sel.interpreter_preference && !['any', 'specific'].includes(sel.interpreter_preference) ? ' · ' + esc(sel.interpreter_preference) + ' interpreter' : ''}${sel.funding_type ? ' · funding: ' + esc(label(sel.funding_type)) : ''}</div></div>
       <button class="mag" data-act="send-offers" ${Object.values(S.ui.pick).some(Boolean) ? '' : 'disabled'}>Send offers</button></div>
       ${sel.notes ? `<div class="msg small">${esc(sel.notes)}</div>` : ''}
-      ${r.length ? `<table style="margin-top:10px"><tr><th></th><th>Interpreter</th><th>Score</th><th>Why</th><th>Offer</th></tr>
+      ${e0 ? `<div class="small" style="margin-top:6px">Customer charge <b>${gbp2(e0.charge)}</b> <span class="muted">(${esc(e0.customer_card || 'no card')}, ${esc(e0.customer_unit || '')}${e0.premium ? ', ' + esc(e0.premium) + ' premium' : ''})</span> · the same whoever is allocated</div>` : ''}
+      ${r.length ? `<table style="margin-top:10px"><tr><th></th><th>Interpreter</th><th>Score</th><th>Why</th><th>Pay · margin</th><th>Offer</th></tr>
       ${r.map(m => `<tr><td>${m.blocked || m.offer ? '' : `<input type="checkbox" data-act="pick" data-id="${m.p.id}" ${S.ui.pick[m.p.id] ? 'checked' : ''}>`}</td>
         <td><b>${esc(m.name)}</b><div class="muted small">${esc(m.p.base_postcode || '')}</div></td>
         <td>${m.blocked ? '<span class="b r">No</span>' : `<b>${m.score}</b>`}</td>
         <td class="small">${esc(m.blocked || m.reasons.join(' · '))}</td>
+        <td class="small">${E[m.p.id] ? `${E[m.p.id].internal_cost > 0 ? 'Employed · cost ' + gbp2(E[m.p.id].internal_cost) : gbp2(E[m.p.id].pay)}<div><span class="b ${E[m.p.id].margin == null ? '' : E[m.p.id].margin < 0 ? 'r' : E[m.p.id].margin < minM ? 'a' : 'g'}">${E[m.p.id].margin == null ? '–' : E[m.p.id].margin + '%'}</span>${E[m.p.id].margin != null && E[m.p.id].margin < 0 ? ' below cost' : E[m.p.id].margin != null && E[m.p.id].margin < minM ? ' below target' : ''}</div>` : m.blocked ? '' : '<span class="muted">…</span>'}</td>
         <td>${m.offer ? badge(m.offer.status) : ''}</td></tr>`).join('')}</table>`
       : '<div class="empty">No interpreters on file yet. Add people with the interpreter role in Supabase.</div>'}
       <p class="muted small">Offers are recorded here and shown in the interpreter's portal. The first to accept gets the job.</p></div>`;
