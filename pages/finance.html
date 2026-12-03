@@ -389,7 +389,7 @@ function VIEW(D) {
     ['invoices', 'Invoices'], ['pay', 'Interpreter pay'], ['atw', 'Access to Work'], ['plans', 'Minutes & plans'], ['adjust', 'Adjustments'], ['prices', 'Timesheet rules'], ['cards', 'Rate cards & pay'], ['exports', 'Exports'], ['settings', 'Settings']];
   const bar = `<div class="seg" style="margin-bottom:14px;flex-wrap:wrap">${tabs.map(([k, l]) => `<button data-act="ftab" data-t="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
   const body = { overview: overviewView, ready: readyView, invoices: invoicesView, pay: payView, atw: atwView, plans: plansView, adjust: adjustView, prices: pricesView, cards: cardsView, exports: exportsView, settings: settingsView }[tab](D);
-  if (tab === 'prices') setTimeout(() => pcCalc(), 0);
+  if (tab === 'cards') setTimeout(() => pcCalc(), 0);
   return bar + body;
 }
 
@@ -568,7 +568,8 @@ function plansView(D) {
       <div style="margin-top:10px"><button data-act="mp-go">Record payment</button></div></div>
   </div>
   <div class="card" style="margin-top:16px"><h2>Recent payments</h2>${ev.length ? `<table><tr><th>When</th><th>Who</th><th>What</th><th>Amount</th><th>Result</th></tr>${ev.map(e => `<tr><td class="small">${new Date(e.received_at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</td><td class="small">${esc(e.email || (e.detail && e.detail.funding_reference) || '')}</td><td class="small">${esc((P[e.item] || {}).label || e.item || '')}<div class="muted">${esc(e.source === 'ghl' ? 'CRM' : e.source || '')}</div></td><td>${money(e.amount)}</td><td>${e.outcome === 'ok' ? '<span class="b g">Matched</span>' : e.outcome === 'duplicate' ? '<span class="b">Duplicate</span>' : `<span class="b r">${esc(label(e.outcome || 'error'))}</span>`}</td></tr>`).join('')}</table>` : '<div class="empty">No payments yet.</div>'}
-  <p class="muted small">Refunds are made in the CRM (Payments → Transactions). Record the matching credit on the Adjustments tab so minutes and reports stay right.</p></div>`;
+  <p class="muted small">Refunds are made in the CRM (Payments → Transactions). Record the matching credit on the Adjustments tab so minutes and reports stay right.</p></div>
+  ${productsCard(D)}`;
 }
 
 // ---------- 7. Adjustments ----------
@@ -614,22 +615,17 @@ function stdRates(D) {
   return { ...(D.cfg.rate_card || {}), client_hourly: Object.fromEntries(S3.map(k => [k, L(cp, k).hourly])), interpreter_hourly: Object.fromEntries(S3.map(k => [k, L(pp, k).hourly])),
     minimum_minutes: Object.fromEntries(S3.map(k => [k, L(cp, k).min_minutes])), rounding_minutes: cp.rounding_minutes, mileage_rate_client: cp.mileage_rate, mileage_rate_pay: pp.mileage_rate, expenses_recharged: cp.expenses_recharged };
 }
-function pricesView(D) {
-  const rc = { ...stdRates(D), ...(D.cfg.rate_card || {}), client_hourly: stdRates(D).client_hourly, interpreter_hourly: stdRates(D).interpreter_hourly }, P = D.cfg.products || {}, S3 = ['onsite', 'remote', 'on_demand'];
+function productsCard(D) {
+  const P = D.cfg.products || {};
   const n = (id, v, step = 'any') => `<input id="${id}" type="number" step="${step}" min="0" value="${esc(v ?? '')}" style="width:100px">`;
-  return `<h1>Timesheet rules</h1>
-  <div class="card"><h2>Charge-out rates and pay rates</h2><p style="margin:0">Customer prices and professional pay now live in <b>Rate cards &amp; pay</b>: one card per customer category (Standard, Access to Work, Education, TLS…), half and full days, appointments, per-minute rates, premiums and future-dated changes. <button class="sm sec" data-act="ftab" data-t="cards">Open rate cards</button></p></div>
-  <div class="card" style="margin-top:16px"><h2>Timesheet rules</h2>
-    <div class="grid g3">
-      <label class="small">Auto-confirm timesheets after (hours)<br>${n('rc-auto', rc.auto_confirm_hours, '1')}</label>
-      <label class="small">Flag funding as low below (share left, 0–1)<br>${n('rc-low', rc.low_funding_share, '0.05')}</label>
-      <label class="small"><input type="checkbox" id="rc-conf" ${rc.client_confirmation_required ? 'checked' : ''}> Client must confirm timesheets</label></div>
-    <div style="margin-top:12px"><button data-act="rc-save">Save timesheet rules</button></div></div>
-  <div class="card" style="margin-top:16px"><h2>Minutes packs and Home plans</h2>
+  return `<div class="card" style="margin-top:16px"><h2>Minutes packs and Home plans</h2>
     <table><tr><th>Product</th><th>Type</th><th>Price (£)</th><th>Minutes</th><th>Unused minutes roll over</th></tr>
     ${Object.entries(P).map(([k, p]) => `<tr><td><b>${esc(p.label)}</b><div class="muted small">${esc(k)}</div></td><td class="small">${p.kind === 'plan' ? 'Monthly plan' : 'One-off pack'}</td><td>${n('pr-price-' + k, p.price, '0.01')}</td><td>${n('pr-min-' + k, p.minutes, '1')}${p.kind === 'plan' && p.minutes == null ? '<div class="small" style="color:#9b1f1f">Not set yet</div>' : ''}</td><td>${p.kind === 'plan' ? `<input type="checkbox" id="pr-roll-${k}" ${p.rollover ? 'checked' : ''}>` : '–'}</td></tr>`).join('')}</table>
-    <div style="margin-top:12px"><button data-act="pr-save">Save products</button> <button class="sec" data-act="pr-sync">Sync to CRM</button> <span class="muted small">Saving updates the website straight away and the CRM product prices (used by the payment links). If you change a Home plan price, check existing subscriptions in the CRM (Payments → Subscriptions): they may stay on the old price.</span></div></div>
-  <div class="card" style="margin-top:16px"><h2>Pricing calculator</h2>
+    <div style="margin-top:12px"><button data-act="pr-save">Save products</button> <button class="sec" data-act="pr-sync">Sync to CRM</button> <span class="muted small">Saving updates the website straight away and the CRM product prices (used by the payment links). If you change a Home plan price, check existing subscriptions in the CRM (Payments → Subscriptions): they may stay on the old price.</span></div></div>`;
+}
+function calculatorCard(D) {
+  const rc = { ...stdRates(D), ...(D.cfg.rate_card || {}), client_hourly: stdRates(D).client_hourly, interpreter_hourly: stdRates(D).interpreter_hourly }, S3 = ['onsite', 'remote', 'on_demand'];
+  return `<div class="card" style="margin-top:16px"><h2>Pricing calculator</h2>
     <p class="muted small" style="margin-top:0">Work out a quote or test a new rate. Price = cost ÷ (1 − margin). Nothing here is saved.</p>
     <div class="grid g3">
       <label class="small">Service<br><select id="pc-svc">${S3.map(k => `<option value="${k}">${svc(k)}</option>`).join('')}</select></label>
@@ -641,7 +637,19 @@ function pricesView(D) {
       <label class="small">Target margin (%)<br><input id="pc-m" type="number" min="0" max="95" step="1" value="30"></label></div>
     <div id="pc-out" style="margin-top:12px"></div>
     <h3 style="margin:16px 0 6px;font-size:14px">Margins on the Standard card</h3>
-    <table><tr><th>Service</th><th>Client £/hr</th><th>Pay £/hr</th><th>Margin</th></tr>${S3.map(k => { const c = Number((rc.client_hourly || {})[k] || 0), pp = Number((rc.interpreter_hourly || {})[k] || 0); const m = c ? Math.round(100 * (c - pp) / c) : null; return `<tr><td>${svc(k)}</td><td>${gbp(c)}</td><td>${gbp(pp)}</td><td><span class="b ${m == null ? '' : m < 15 ? 'r' : m < 25 ? 'a' : 'g'}">${m == null ? '–' : m + '%'}</span></td></tr>`; }).join('')}</table></div>
+    <table><tr><th>Service</th><th>Client £/hr</th><th>Pay £/hr</th><th>Margin</th></tr>${S3.map(k => { const c = Number((rc.client_hourly || {})[k] || 0), pp = Number((rc.interpreter_hourly || {})[k] || 0); const m = c ? Math.round(100 * (c - pp) / c) : null; return `<tr><td>${svc(k)}</td><td>${gbp(c)}</td><td>${gbp(pp)}</td><td><span class="b ${m == null ? '' : m < 15 ? 'r' : m < 25 ? 'a' : 'g'}">${m == null ? '–' : m + '%'}</span></td></tr>`; }).join('')}</table></div>`;
+}
+function pricesView(D) {
+  const rc = { ...stdRates(D), ...(D.cfg.rate_card || {}), client_hourly: stdRates(D).client_hourly, interpreter_hourly: stdRates(D).interpreter_hourly }, P = D.cfg.products || {}, S3 = ['onsite', 'remote', 'on_demand'];
+  const n = (id, v, step = 'any') => `<input id="${id}" type="number" step="${step}" min="0" value="${esc(v ?? '')}" style="width:100px">`;
+  return `<h1>Timesheet rules</h1>
+  <div class="card"><h2>Charge-out rates and pay rates</h2><p style="margin:0">Customer prices and professional pay now live in <b>Rate cards &amp; pay</b>: one card per customer category (Standard, Access to Work, Education, TLS…), half and full days, appointments, per-minute rates, premiums and future-dated changes. <button class="sm sec" data-act="ftab" data-t="cards">Open rate cards</button></p></div>
+  <div class="card" style="margin-top:16px"><h2>Timesheet rules</h2>
+    <div class="grid g3">
+      <label class="small">Auto-confirm timesheets after (hours)<br>${n('rc-auto', rc.auto_confirm_hours, '1')}</label>
+      <label class="small">Flag funding as low below (share left, 0–1)<br>${n('rc-low', rc.low_funding_share, '0.05')}</label>
+      <label class="small"><input type="checkbox" id="rc-conf" ${rc.client_confirmation_required ? 'checked' : ''}> Client must confirm timesheets</label></div>
+    <div style="margin-top:12px"><button data-act="rc-save">Save timesheet rules</button></div></div>
   <div class="card" style="margin-top:16px"><h2>Change history</h2>${D.history.length ? `<table>${D.history.map(h => `<tr><td class="small">${new Date(h.changed_at).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}</td><td class="small"><b>${esc({ rate_card: 'Timesheet rules', products: 'Products', finance: 'Finance settings', kpi_targets: 'KPI targets' }[h.key] || h.key.replace(/^rate_card:/, 'Rate card: '))}</b></td><td class="small">${esc(h.changed_by ? pname(D, h.changed_by) : 'System')}</td><td class="small muted">${esc(diffText(h.old_value, h.new_value))}</td></tr>`).join('')}</table>` : '<div class="empty">No changes recorded yet.</div>'}</div>`;
 }
 function diffText(a, b, pre = '') {
@@ -737,7 +745,8 @@ function cardsView(D) {
       <p class="muted small">Employed interpreters are costed from an internal-cost card: it counts against margin but is never paid out or self-billed.</p></div></div>
   ${sel ? cardEditor(D, sel) : ''}
   ${assignView(D)}
-  ${importView(D)}`;
+  ${importView(D)}
+  ${calculatorCard(D)}`;
 }
 function cardEditor(D, c) {
   const v = nextVersion(D, c.id) || curVersion(D, c.id) || (D.versions || []).find(x => x.card_id === c.id) || { prices: {} }, pr = v.prices || {}, L = pr.lines || {};
