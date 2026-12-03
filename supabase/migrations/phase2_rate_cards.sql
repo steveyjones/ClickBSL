@@ -278,3 +278,5 @@ begin
   end loop;
 end $$;
 revoke all on function private.price_session(jsonb,text,text,text,int,timestamptz,timestamptz,boolean), private.pay_prices(uuid,date), private.customer_prices(bookings), private.card_version(uuid,date), private.customer_card_for(bookings), private.pay_card_for(uuid), private.merge_prices(jsonb,jsonb) from public, anon, authenticated;
+
+-- (3 Dec) cards whose prices start later fall back to Standard for earlier sessions; all seeded drafts activated at Steve's request
