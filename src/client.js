@@ -50,6 +50,8 @@ function VIEW(D) {
     <div class="card"><h2>Funding</h2>${D.funding.length ? D.funding.map(f => { const a = fundAlert(f); return `<div style="margin-bottom:16px"><div class="row" style="justify-content:space-between"><b>${esc(label(f.funding_type) === 'Atw' ? 'Access to Work' : label(f.funding_type))}${f.atw_reference ? ' · ' + esc(f.atw_reference) : ''}</b>${badge(f.status)}</div>
       <div class="bar" style="margin:8px 0"><i style="width:${funded(f)}%;background:${funded(f) >= 90 ? '#d43b3b' : '#004899'}"></i></div>
       <div class="small muted">${f.award_amount ? `${gbp(f.amount_used)} used of ${gbp(f.award_amount)} · <b>${gbp(f.amount_remaining)} left</b>` : f.minutes_allowance ? `${num(f.minutes_used)} of ${num(f.minutes_allowance)} minutes used` : ''} · ends ${fdatey(f.end_date)}</div>
+      ${fundHeld(f) ? `<div class="small muted">${fundHeld(f)}</div>` : ''}
+      ${a === 'overbooked' ? '<div class="msg small">Your booked sessions need more than your funding has left. We\'ll be in touch, or contact us to talk it through.</div>' : ''}
       ${a === 'ending' ? '<div class="msg small">Your award ends soon. Start your renewal with Access to Work now so support isn\'t interrupted.</div>' : a === 'low' ? '<div class="msg small">Your funding is running low. Talk to us or Access to Work about topping it up.</div>' : ''}</div>`; }).join('') : '<div class="empty">No funding on file.</div>'}</div>
     <div class="card"><h2>Past and cancelled</h2>${past.length ? `<table><tr><th>When</th><th>Support</th><th>Interpreter</th><th>Status</th><th></th></tr>${past.map(b => row(b, false)).join('')}</table>` : '<div class="empty">Nothing yet.</div>'}</div>
   </div>${(D.invoices || []).length ? invoicesCard(D.invoices, D.info) : ''}`;

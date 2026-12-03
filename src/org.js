@@ -45,7 +45,7 @@ function VIEW(D) {
       ${tile('Upcoming bookings', up.length, needs.length ? needs.length + ' still being arranged' : 'all confirmed', needs.length ? 'a' : 'g')}
       ${tile('Spend this month', gbp(monthSpend), 'completed and invoiced work')}
       ${tile('Spend to date', gbp(ytdSpend), D.team.length + ' people in your team')}
-      ${tile('Contract remaining', f ? gbp(f.amount_remaining) : '–', f ? funded(f) + '% used · ends ' + fdatey(f.end_date) : 'no contract budget on file', f ? (fundAlert(f) ? 'a' : 'g') : '')}
+      ${tile('Contract remaining', f ? gbp(f.amount_remaining) : '–', f ? funded(f) + '% used · ends ' + fdatey(f.end_date) + (Number(f.amount_reserved || 0) ? ' · ' + gbp(f.amount_reserved) + ' held for booked sessions' : '') : 'no contract budget on file', f ? (fundAlert(f) === 'overbooked' ? 'r' : fundAlert(f) ? 'a' : 'g') : '')}
     </div>
     <div class="seg" style="margin-bottom:16px">${ORG_TABS.map(([k, l]) => `<button class="${tab === k ? 'on' : ''}" data-act="tab" data-tab="${k}">${l}</button>`).join('')}</div>`;
 

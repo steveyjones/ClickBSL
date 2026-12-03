@@ -150,7 +150,11 @@ const who = b => b.support_type === 'csw' ? 'CSW' : 'Interpreter';
 const when = b => `${fdate(b.start_date)} · ${esc(b.start_time || '')}`;
 const where = b => b.service === 'onsite' ? esc([b.town, b.postcode].filter(Boolean).join(', ') || 'In person') : esc(label(b.platform || 'video'));
 const funded = f => f.award_amount ? Math.min(100, Math.round(100 * (f.amount_used || 0) / f.award_amount)) : (f.minutes_allowance ? Math.min(100, Math.round(100 * (f.minutes_used || 0) / f.minutes_allowance)) : 0);
+// money/minutes still free once booked-ahead sessions are held back
+const fundAvail = f => f.award_amount != null && f.amount_remaining != null ? Number(f.amount_remaining) - Number(f.amount_reserved || 0) : f.minutes_remaining != null ? Number(f.minutes_remaining) - Number(f.minutes_reserved || 0) : null;
+const fundHeld = f => f.award_amount != null ? (Number(f.amount_reserved || 0) ? `${gbp(f.amount_reserved)} held for booked sessions · <b>${gbp(fundAvail(f))} free to book</b>` : '') : f.minutes_allowance != null && Number(f.minutes_reserved || 0) ? `${num(f.minutes_reserved)} min held for booked sessions · <b>${num(fundAvail(f))} min free</b>` : '';
 const fundAlert = f => {
+  if (fundAvail(f) != null && fundAvail(f) < 0 && !['exhausted', 'expired'].includes(f.status)) return 'overbooked';
   if (['exhausted', 'expired'].includes(f.status)) return f.status;
   if (f.status === 'low' || funded(f) >= 90) return 'low';
   const dt = daysTo(f.end_date); if (dt != null && dt <= 56) return 'ending';

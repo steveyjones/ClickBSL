@@ -150,7 +150,11 @@ const who = b => b.support_type === 'csw' ? 'CSW' : 'Interpreter';
 const when = b => `${fdate(b.start_date)} · ${esc(b.start_time || '')}`;
 const where = b => b.service === 'onsite' ? esc([b.town, b.postcode].filter(Boolean).join(', ') || 'In person') : esc(label(b.platform || 'video'));
 const funded = f => f.award_amount ? Math.min(100, Math.round(100 * (f.amount_used || 0) / f.award_amount)) : (f.minutes_allowance ? Math.min(100, Math.round(100 * (f.minutes_used || 0) / f.minutes_allowance)) : 0);
+// money/minutes still free once booked-ahead sessions are held back
+const fundAvail = f => f.award_amount != null && f.amount_remaining != null ? Number(f.amount_remaining) - Number(f.amount_reserved || 0) : f.minutes_remaining != null ? Number(f.minutes_remaining) - Number(f.minutes_reserved || 0) : null;
+const fundHeld = f => f.award_amount != null ? (Number(f.amount_reserved || 0) ? `${gbp(f.amount_reserved)} held for booked sessions · <b>${gbp(fundAvail(f))} free to book</b>` : '') : f.minutes_allowance != null && Number(f.minutes_reserved || 0) ? `${num(f.minutes_reserved)} min held for booked sessions · <b>${num(fundAvail(f))} min free</b>` : '';
 const fundAlert = f => {
+  if (fundAvail(f) != null && fundAvail(f) < 0 && !['exhausted', 'expired'].includes(f.status)) return 'overbooked';
   if (['exhausted', 'expired'].includes(f.status)) return f.status;
   if (f.status === 'low' || funded(f) >= 90) return 'low';
   const dt = daysTo(f.end_date); if (dt != null && dt <= 56) return 'ending';
@@ -326,6 +330,8 @@ function VIEW(D) {
     <div class="card"><h2>Funding</h2>${D.funding.length ? D.funding.map(f => { const a = fundAlert(f); return `<div style="margin-bottom:16px"><div class="row" style="justify-content:space-between"><b>${esc(label(f.funding_type) === 'Atw' ? 'Access to Work' : label(f.funding_type))}${f.atw_reference ? ' · ' + esc(f.atw_reference) : ''}</b>${badge(f.status)}</div>
       <div class="bar" style="margin:8px 0"><i style="width:${funded(f)}%;background:${funded(f) >= 90 ? '#d43b3b' : '#004899'}"></i></div>
       <div class="small muted">${f.award_amount ? `${gbp(f.amount_used)} used of ${gbp(f.award_amount)} · <b>${gbp(f.amount_remaining)} left</b>` : f.minutes_allowance ? `${num(f.minutes_used)} of ${num(f.minutes_allowance)} minutes used` : ''} · ends ${fdatey(f.end_date)}</div>
+      ${fundHeld(f) ? `<div class="small muted">${fundHeld(f)}</div>` : ''}
+      ${a === 'overbooked' ? '<div class="msg small">Your booked sessions need more than your funding has left. We\'ll be in touch, or contact us to talk it through.</div>' : ''}
       ${a === 'ending' ? '<div class="msg small">Your award ends soon. Start your renewal with Access to Work now so support isn\'t interrupted.</div>' : a === 'low' ? '<div class="msg small">Your funding is running low. Talk to us or Access to Work about topping it up.</div>' : ''}</div>`; }).join('') : '<div class="empty">No funding on file.</div>'}</div>
     <div class="card"><h2>Past and cancelled</h2>${past.length ? `<table><tr><th>When</th><th>Support</th><th>Interpreter</th><th>Status</th><th></th></tr>${past.map(b => row(b, false)).join('')}</table>` : '<div class="empty">Nothing yet.</div>'}</div>
   </div>${(D.invoices || []).length ? invoicesCard(D.invoices, D.info) : ''}`;

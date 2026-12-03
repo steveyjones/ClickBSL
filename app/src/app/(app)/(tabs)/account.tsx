@@ -22,7 +22,7 @@ export default function Account() {
 
   useFocusEffect(useCallback(() => {
     if (!person) return;
-    supabase.from('funding_accounts').select('id,reference,funding_type,status,end_date,award_amount,amount_remaining,minutes_allowance,minutes_remaining')
+    supabase.from('funding_accounts').select('id,reference,funding_type,status,end_date,award_amount,amount_remaining,minutes_allowance,minutes_remaining,amount_reserved,minutes_reserved')
       .eq('holder_id', person.id).then(({ data }) => setFunding(data ?? []));
   }, [person]));
 
@@ -49,6 +49,7 @@ export default function Account() {
             <Pill text={f.status} color={f.status === 'low' ? C.warn : f.status === 'active' ? C.good : C.muted} />
           </Row>
           {f.minutes_allowance != null ? <P style={{ marginTop: 6 }}>{mins(f.minutes_remaining)} left of {mins(f.minutes_allowance)}</P> : null}
+          {f.award_amount != null && Number(f.amount_reserved ?? 0) > 0 ? <P muted style={{ marginTop: 2 }}>£{Number(f.amount_reserved).toFixed(2)} held for booked sessions · £{(Number(f.amount_remaining ?? 0) - Number(f.amount_reserved)).toFixed(2)} free to book</P> : null}
           {f.award_amount != null ? <P style={{ marginTop: 6 }}>£{Number(f.amount_remaining ?? 0).toFixed(2)} left of £{Number(f.award_amount).toFixed(2)}</P> : null}
           {f.end_date ? <P muted>Ends {new Date(f.end_date).toLocaleDateString('en-GB')}</P> : null}
         </Card>

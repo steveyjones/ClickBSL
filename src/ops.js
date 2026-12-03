@@ -92,6 +92,7 @@ function VIEW(D) {
       <div class="muted small">${esc(label(sel.appointment_type))}${sel.preferred_interpreter ? ' · asked for ' + esc(sel.preferred_interpreter) : ''}${sel.interpreter_preference && !['any', 'specific'].includes(sel.interpreter_preference) ? ' · ' + esc(sel.interpreter_preference) + ' interpreter' : ''}${sel.funding_type ? ' · funding: ' + esc(label(sel.funding_type)) : ''}</div></div>
       <button class="mag" data-act="send-offers" ${Object.values(S.ui.pick).some(Boolean) ? '' : 'disabled'}>Send offers</button></div>
       ${sel.notes ? `<div class="msg small">${esc(sel.notes)}</div>` : ''}
+      ${(() => { const f = D.funding.find(x => x.id === sel.funding_id) || D.funding.find(x => x.holder_id && x.holder_id === sel.client_id && ['active', 'low'].includes(x.status)); return f && fundAvail(f) != null && fundAvail(f) < 0 ? `<div class="msg small" style="border-color:#d43b3b">Funding ${esc(f.reference)} is overbooked: upcoming sessions need more than is left (${f.award_amount != null ? gbp(f.amount_remaining) + ' left, ' + gbp(f.amount_reserved) + ' held' : num(f.minutes_remaining) + ' min left, ' + num(f.minutes_reserved) + ' held'}). Check with the client before confirming.</div>` : ''; })()}
       ${e0 ? `<div class="small" style="margin-top:6px">Customer charge <b>${gbp2(e0.charge)}</b> <span class="muted">(${esc(e0.customer_card || 'no card')}, ${esc(e0.customer_unit || '')}${e0.premium ? ', ' + esc(e0.premium) + ' premium' : ''})</span> · the same whoever is allocated</div>` : ''}
       ${r.length ? `<table style="margin-top:10px"><tr><th></th><th>Interpreter</th><th>Score</th><th>Why</th><th>Pay · margin</th><th>Offer</th></tr>
       ${r.map(m => `<tr><td>${m.blocked || m.offer ? '' : `<input type="checkbox" data-act="pick" data-id="${m.p.id}" ${S.ui.pick[m.p.id] ? 'checked' : ''}>`}</td>
@@ -109,7 +110,7 @@ function VIEW(D) {
     ${tile('New requests', requests.length, 'waiting to be worked', requests.length ? 'a' : 'g')}
     ${tile('Unfilled next 7 days', urgent.length, unfilled.length + ' unfilled in total', urgent.length ? 'r' : 'g')}
     ${tile('Today', todays.length, todays.filter(b => !b.interpreter_id).length + ' without an interpreter')}
-    ${tile('Funding alerts', alerts.length, 'low, used up or ending soon', alerts.length ? 'a' : 'g')}
+    ${tile('Funding alerts', alerts.length, 'low, overbooked, used up or ending soon', alerts.some(x => x.a === 'overbooked') ? 'r' : alerts.length ? 'a' : 'g')}
     ${tile('Timesheets in', sheets.length, 'ready to approve')}
   </div>
   <div class="grid" style="grid-template-columns:minmax(320px,1fr) 2fr">
@@ -119,7 +120,7 @@ function VIEW(D) {
   </div>
   <div class="grid g2" style="margin-top:16px">
     <div class="card"><h2>Funding alerts</h2>${alerts.length ? `<table><tr><th>Holder</th><th>Used</th><th>Ends</th><th>Status</th></tr>
-      ${alerts.map(({ f, a }) => `<tr><td><b>${esc(f.holder_name || f.reference)}</b><div class="muted small">${esc(f.atw_reference || f.reference)}</div></td><td style="min-width:140px"><div class="bar"><i style="width:${funded(f)}%;background:${funded(f) >= 90 ? '#d43b3b' : '#004899'}"></i></div><div class="small muted">${gbp(f.amount_remaining)} left of ${gbp(f.award_amount)}</div></td><td>${fdatey(f.end_date)}</td><td>${badge(a === 'ending' ? 'pending' : a).replace('Pending', 'Ending soon')}</td></tr>`).join('')}</table>` : '<div class="empty">No funding alerts.</div>'}</div>
+      ${alerts.map(({ f, a }) => `<tr><td><b>${esc(f.holder_name || f.reference)}</b><div class="muted small">${esc(f.atw_reference || f.reference)}</div></td><td style="min-width:140px"><div class="bar"><i style="width:${funded(f)}%;background:${funded(f) >= 90 ? '#d43b3b' : '#004899'}"></i></div><div class="small muted">${gbp(f.amount_remaining)} left of ${gbp(f.award_amount)}</div>${fundHeld(f) ? `<div class="small muted">${fundHeld(f)}</div>` : ''}</td><td>${fdatey(f.end_date)}${f.renewal_reminder_days ? `<div class="small muted">${f.renewal_reminder_days}-day reminder flagged</div>` : ''}</td><td>${a === 'overbooked' ? '<span class="b r">Overbooked</span>' : badge(a === 'ending' ? 'pending' : a).replace('Pending', 'Ending soon')}</td></tr>`).join('')}</table>` : '<div class="empty">No funding alerts.</div>'}</div>
     <div class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Timesheets in</h2>${sheets.length > 1 ? `<button class="sm" data-act="approve-ready">Approve all ready</button>` : ''}</div>
       ${S.ui.rejecting ? `<div class="msg" style="margin-top:10px"><b>Send this timesheet back?</b><div class="row" style="margin-top:6px"><input id="ts-rj-reason" placeholder="What needs changing" style="flex:1;min-width:200px"><button class="sm mag" data-act="ts-reject-go">Send back</button><button class="sm sec" data-act="ts-reject-cancel">Cancel</button></div></div>` : ''}
       ${sheets.length ? sheets.map(b => { const ts = tsBy[b.id] || []; return `<div style="border-top:1px solid #eef2f8;padding:10px 0">

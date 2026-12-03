@@ -150,7 +150,11 @@ const who = b => b.support_type === 'csw' ? 'CSW' : 'Interpreter';
 const when = b => `${fdate(b.start_date)} · ${esc(b.start_time || '')}`;
 const where = b => b.service === 'onsite' ? esc([b.town, b.postcode].filter(Boolean).join(', ') || 'In person') : esc(label(b.platform || 'video'));
 const funded = f => f.award_amount ? Math.min(100, Math.round(100 * (f.amount_used || 0) / f.award_amount)) : (f.minutes_allowance ? Math.min(100, Math.round(100 * (f.minutes_used || 0) / f.minutes_allowance)) : 0);
+// money/minutes still free once booked-ahead sessions are held back
+const fundAvail = f => f.award_amount != null && f.amount_remaining != null ? Number(f.amount_remaining) - Number(f.amount_reserved || 0) : f.minutes_remaining != null ? Number(f.minutes_remaining) - Number(f.minutes_reserved || 0) : null;
+const fundHeld = f => f.award_amount != null ? (Number(f.amount_reserved || 0) ? `${gbp(f.amount_reserved)} held for booked sessions · <b>${gbp(fundAvail(f))} free to book</b>` : '') : f.minutes_allowance != null && Number(f.minutes_reserved || 0) ? `${num(f.minutes_reserved)} min held for booked sessions · <b>${num(fundAvail(f))} min free</b>` : '';
 const fundAlert = f => {
+  if (fundAvail(f) != null && fundAvail(f) < 0 && !['exhausted', 'expired'].includes(f.status)) return 'overbooked';
   if (['exhausted', 'expired'].includes(f.status)) return f.status;
   if (f.status === 'low' || funded(f) >= 90) return 'low';
   const dt = daysTo(f.end_date); if (dt != null && dt <= 56) return 'ending';
@@ -615,6 +619,8 @@ function settingsView(D) {
     <label class="small" style="grid-column:1/-1">Note printed on every invoice<br><input id="fs-note" style="width:100%" value="${esc(f.invoice_note || '')}"></label>
     <label class="small"><input type="checkbox" id="fs-auto" ${f.auto_invoices ? 'checked' : ''}> Create last month's draft invoices automatically on the 1st (7am)</label>
     <label class="small">Email the summary to <span class="muted">(comma-separated)</span><br><input id="fs-notify" style="width:100%" value="${esc((f.notify_emails || []).join(', '))}"></label>
+    <label class="small">Funding renewal reminders (days before the end)<br><input id="fs-remind" value="${esc(((D.cfg.funding_rules || {}).reminder_days || [90, 60, 30]).join(', '))}" style="width:120px"></label>
+    <label class="small"><input type="checkbox" id="fs-block" ${(D.cfg.funding_rules || {}).block_over_reservation !== false ? 'checked' : ''}> Stop clients booking more than their funding has free</label>
     <label class="small">Target margin for bookings (%)<br><input id="fs-minm" type="number" min="0" max="90" step="1" value="${esc(f.min_margin_pct ?? 20)}" style="width:90px"> <span class="muted">below this the Bookings page flags it</span></label>
     <label class="small" style="grid-column:1/-1">Bank details shown to clients <span class="muted">(leave blank to hide)</span><br><textarea id="fs-bank" rows="3" style="width:100%" placeholder="ClickBSL Ltd · sort code 00-00-00 · account 00000000">${esc(f.bank_details || '')}</textarea></label>
     <label class="small" style="grid-column:1/-1">Online payment link <span class="muted">(open any sent invoice in the CRM, copy its link, and replace the invoice id with {id}. Leave blank to hide the Pay button.)</span><br><input id="fs-paylink" style="width:100%" value="${esc(f.pay_link_template || '')}" placeholder="https://…/invoice/{id}"></label></div>
@@ -988,6 +994,8 @@ async function ACT(act, t) {
     const value = { ...FIN(), vat_rate: Number(v('fs-vat') || 0), payment_terms_days: Number(v('fs-terms') || 30), self_bill_vat_rate: Number(v('fs-sbvat') || 0), crm_user_id: v('fs-user') || null, invoice_note: v('fs-note'), auto_invoices: root.querySelector('#fs-auto').checked,
       notify_emails: v('fs-notify').split(/[,;\s]+/).map(x => x.trim()).filter(x => /^\S+@\S+\.\S+$/.test(x)),
       bank_details: v('fs-bank') || null, pay_link_template: v('fs-paylink') || null, min_margin_pct: v('fs-minm') === '' ? 20 : Number(v('fs-minm')) };
+    const days = v('fs-remind').split(/[,\s]+/).map(Number).filter(x => x > 0 && x < 400);
+    { const r = await sb.from('app_settings').upsert({ key: 'funding_rules', value: { ...(D.cfg.funding_rules || {}), reminder_days: days.length ? [...new Set(days)].sort((a, b) => b - a) : [90, 60, 30], block_over_reservation: root.querySelector('#fs-block').checked } }); if (r.error) return flash(r.error.message, true); }
     if (value.pay_link_template && !/^https:\/\/\S+\{id\}/.test(value.pay_link_template)) return flash('The payment link must start with https:// and contain {id}.', true);
     const { error } = await sb.from('app_settings').update({ value }).eq('key', 'finance');
     if (error) return flash(error.message, true);
