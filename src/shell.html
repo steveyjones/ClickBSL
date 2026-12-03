@@ -150,6 +150,12 @@ function invoicesCard(list, info, title = 'Invoices') {
 
 const tile = (l, v, s = '', rag = '') => `<div class="tile ${rag ? 'rag-' + rag : ''}"><div class="l">${esc(l)}</div><div class="v">${v}</div><div class="s">${s}</div></div>`;
 const who = b => b.support_type === 'csw' ? 'CSW' : 'Interpreter';
+// Professional types (people.professions) and CSW skills (people.csw_skills)
+const PROFS = p => (p.professions && p.professions.length ? p.professions : ['interpreter']);
+const profLabel = p => PROFS(p).map(x => x === 'csw' ? 'CSW' : 'Interpreter').join(' + ');
+const CSW_LEVELS = ['BSL Level 2', 'BSL Level 3', 'BSL Level 4', 'BSL Level 6', 'Other'];
+const CSW_SKILLS = [['written_english', 'Written English support'], ['meetings', 'Meetings'], ['workplace_admin', 'Workplace admin & emails'], ['education', 'Education support'], ['notetaking', 'Notetaking'], ['deafblind', 'Deafblind support']];
+const cswSkill = k => (CSW_SKILLS.find(x => x[0] === k) || [k, label(k)])[1];
 const when = b => `${fdate(b.start_date)} · ${esc(b.start_time || '')}`;
 const where = b => b.service === 'onsite' ? esc([b.town, b.postcode].filter(Boolean).join(', ') || 'In person') : esc(label(b.platform || 'video'));
 const funded = f => f.award_amount ? Math.min(100, Math.round(100 * (f.amount_used || 0) / f.award_amount)) : (f.minutes_allowance ? Math.min(100, Math.round(100 * (f.minutes_used || 0) / f.minutes_allowance)) : 0);

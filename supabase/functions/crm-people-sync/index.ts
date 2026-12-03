@@ -1,9 +1,10 @@
-// Keeps interpreter details in step between the database (people) and the CRM contact.
-//   { push: person_id }      database -> CRM (called by a trigger when compliance details change or an interpreter is added)
+// Keeps interpreter/CSW details in step between the database (people) and the CRM contact.
+//   { push: person_id }      database -> CRM (called by a trigger when compliance details or professional type change, or a professional is added)
 //   { pull: "all" | person_id }  CRM -> database (every 10 minutes by cron; only when the CRM contact changed more recently)
 //   { contact_id }           CRM -> database for one contact (for a CRM "contact changed" webhook)
 //   { document_id }          sends an uploaded compliance document to the CRM contact's file field + a note
 // Every action reads its data from the database / CRM itself, so callers can't inject values.
+// Professional type goes to the CRM as tags: clickbsl-interpreter and/or clickbsl-csw.
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type" };
@@ -27,6 +28,7 @@ const DOC = {
   dbs: { field: "kEzfXpCiIukooawVXN9Q", label: "DBS certificate" },
   insurance: { field: "4J5PCXBy0eELpoP6IMxd", label: "Professional indemnity insurance certificate" },
 } as Record<string, { field: string; label: string }>;
+const PROF_TAG: Record<string, string> = { interpreter: "clickbsl-interpreter", csw: "clickbsl-csw" };
 
 async function crm(method: string, path: string, body?: unknown) {
   const res = await fetch(API + path, { method, headers: { Authorization: `Bearer ${TOKEN}`, Version: "2021-07-28", Accept: "application/json", "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
@@ -68,8 +70,12 @@ async function push(personId: string) {
   if (!cid) return { skipped: "no email" };
   const customFields = MAP.filter(([, col]) => p[col] != null && p[col] !== "").map(([id, col]) => ({ id, field_value: p[col] }));
   await crm("PUT", `/contacts/${cid}`, { customFields }); // never send tags on PUT: it replaces them all
-  await crm("POST", `/contacts/${cid}/tags`, { tags: ["clickbsl-interpreter"] });
-  await log("to_ghl", personId, cid, true, { fields: customFields.length });
+  const profs: string[] = (p.professions ?? []).length ? p.professions : ["interpreter"];
+  const add = profs.map((x) => PROF_TAG[x]).filter(Boolean);
+  const remove = Object.entries(PROF_TAG).filter(([k]) => !profs.includes(k)).map(([, t]) => t);
+  await crm("POST", `/contacts/${cid}/tags`, { tags: add });
+  if (remove.length) await crm("DELETE", `/contacts/${cid}/tags`, { tags: remove }).catch((e) => console.error("tag remove", String(e)));
+  await log("to_ghl", personId, cid, true, { fields: customFields.length, professions: profs });
   return { pushed: true };
 }
 

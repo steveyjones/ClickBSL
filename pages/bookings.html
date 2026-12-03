@@ -150,6 +150,12 @@ function invoicesCard(list, info, title = 'Invoices') {
 
 const tile = (l, v, s = '', rag = '') => `<div class="tile ${rag ? 'rag-' + rag : ''}"><div class="l">${esc(l)}</div><div class="v">${v}</div><div class="s">${s}</div></div>`;
 const who = b => b.support_type === 'csw' ? 'CSW' : 'Interpreter';
+// Professional types (people.professions) and CSW skills (people.csw_skills)
+const PROFS = p => (p.professions && p.professions.length ? p.professions : ['interpreter']);
+const profLabel = p => PROFS(p).map(x => x === 'csw' ? 'CSW' : 'Interpreter').join(' + ');
+const CSW_LEVELS = ['BSL Level 2', 'BSL Level 3', 'BSL Level 4', 'BSL Level 6', 'Other'];
+const CSW_SKILLS = [['written_english', 'Written English support'], ['meetings', 'Meetings'], ['workplace_admin', 'Workplace admin & emails'], ['education', 'Education support'], ['notetaking', 'Notetaking'], ['deafblind', 'Deafblind support']];
+const cswSkill = k => (CSW_SKILLS.find(x => x[0] === k) || [k, label(k)])[1];
 const when = b => `${fdate(b.start_date)} · ${esc(b.start_time || '')}`;
 const where = b => b.service === 'onsite' ? esc([b.town, b.postcode].filter(Boolean).join(', ') || 'In person') : esc(label(b.platform || 'video'));
 const funded = f => f.award_amount ? Math.min(100, Math.round(100 * (f.amount_used || 0) / f.award_amount)) : (f.minutes_allowance ? Math.min(100, Math.round(100 * (f.minutes_used || 0) / f.minutes_allowance)) : 0);
@@ -319,18 +325,21 @@ function rank(b, D) {
     if (b.interpreter_preference === 'male' && p.gender !== 'male') blocked = 'Client asked for a male interpreter';
     if (b.preferred_interpreter && name.toLowerCase().includes(b.preferred_interpreter.toLowerCase().split(' ')[0])) { score += 50; reasons.push('Requested by client'); }
     // mandatory documents: expired on the day blocks; a missing date is flagged for a manual check
+    const need = b.support_type || 'interpreter';
+    if (!PROFS(p).includes(need)) blocked = need === 'csw' ? 'Not set up as a CSW' : 'Not set up as an interpreter';
+    if (need === 'csw' && p.csw_level) reasons.push(p.csw_level);
     const day = s ? d0(s) : today();
-    for (const [k, lbl] of [['nrcpd_expiry', 'NRCPD'], ['dbs_expiry', 'DBS'], ['insurance_expiry', 'Insurance']]) {
+    for (const [k, lbl] of (need === 'csw' ? [['dbs_expiry', 'DBS'], ['insurance_expiry', 'Insurance']] : [['nrcpd_expiry', 'NRCPD'], ['dbs_expiry', 'DBS'], ['insurance_expiry', 'Insurance']])) {
       if (!p[k]) { score -= 15; reasons.push(lbl + ' date not on file: check before offering'); }
       else if (pd(p[k]) < day) blocked = blocked || lbl + ' expires before this session';
     }
-    if (p.nrcpd_expiry && pd(p.nrcpd_expiry) >= day) score += 10;
+    if (need === 'interpreter' && p.nrcpd_expiry && pd(p.nrcpd_expiry) >= day) score += 10;
     if (p.id === b.interpreter_id) blocked = 'Already the lead interpreter on this job';
     if (s && e) {
       const clash = D.bookings.find(x => x.id !== b.id && (x.interpreter_id === p.id || x.coworker_id === p.id) && x.status !== 'cancelled' && startOf(x) && overlaps(s, e, startOf(x), endOf(x)));
-      if (clash) blocked = 'Already booked (' + clash.reference + ')';
+      if (clash) blocked = blocked || 'Already booked (' + clash.reference + ')';
       const off = D.avail.find(a => a.interpreter_id === p.id && a.kind === 'unavailable' && overlaps(s, e, new Date(a.starts_at), new Date(a.ends_at)));
-      if (off) blocked = 'Marked unavailable';
+      if (off) blocked = blocked || 'Marked unavailable';
     }
     const offer = D.offers.find(o => o.booking_id === b.id && o.interpreter_id === p.id);
     out.push({ p, name, score, reasons, blocked, offer });
@@ -425,19 +434,22 @@ function VIEW(D) {
   </div>
   <div class="card" style="margin-top:16px"><h2>Confirmed, next 14 days</h2>${upcoming.length ? `<table><tr><th>When</th><th>Client</th><th>Interpreter</th><th>Type</th><th>Where</th><th>Status</th></tr>
     ${upcoming.map(b => `<tr><td><b>${when(b)}</b><div class="muted small">${esc(b.reference)}</div></td><td>${esc(b.client_name || '')}</td><td>${esc(b.interpreter_name || '')}${b.coworker_name ? '<div class="muted small">+ ' + esc(b.coworker_name) + '</div>' : ''}</td><td>${svc(b.service)}</td><td>${where(b)}</td><td>${badge(b.status)}</td></tr>`).join('')}</table>` : '<div class="empty">Nothing confirmed in the next 14 days.</div>'}</div>  ${paymentsCard(D)}
-  <div class="card" style="margin-top:16px"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Interpreters &amp; CSWs</h2><button class="sm" data-act="team-new">${S.ui.teamNew ? 'Close' : 'Add interpreter'}</button></div>
+  <div class="card" style="margin-top:16px"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Interpreters &amp; CSWs</h2><button class="sm" data-act="team-new">${S.ui.teamNew ? 'Close' : 'Add interpreter or CSW'}</button></div>
     ${docsCard(D)}
     ${S.ui.teamNew ? `${S.ui.editId ? `<h3 style="margin:14px 0 0">Editing ${esc([S.ui.pre.first_name, S.ui.pre.last_name].filter(Boolean).join(' '))}</h3>` : appPicker()}<div class="grid g3" style="margin:14px 0">
       <input id="tn-first" placeholder="First name" value="${pv('first_name')}"><input id="tn-last" placeholder="Last name" value="${pv('last_name')}"><input id="tn-email" type="email" placeholder="Email (used to sign in)" value="${pv('email')}">
       <input id="tn-phone" placeholder="Mobile" value="${pv('phone')}"><select id="tn-gender"><option value="">Gender (optional)</option><option value="female" ${pv('gender') === 'female' ? 'selected' : ''}>Female</option><option value="male" ${pv('gender') === 'male' ? 'selected' : ''}>Male</option></select><input id="tn-postcode" placeholder="Base postcode" value="${pv('base_postcode')}">
-      <input id="tn-radius" type="number" placeholder="Travel radius (miles)" value="${pv('travel_radius')}"><input id="tn-nrcpd" placeholder="NRCPD number" value="${pv('nrcpd_number')}"><label class="small">NRCPD expiry <input id="tn-nrcpd-exp" type="date" value="${pv('nrcpd_expiry')}"></label>
+      <input id="tn-radius" type="number" placeholder="Travel radius (miles)" value="${pv('travel_radius')}"><input id="tn-nrcpd" placeholder="NRCPD number (interpreters)" value="${pv('nrcpd_number')}"><label class="small">NRCPD expiry <input id="tn-nrcpd-exp" type="date" value="${pv('nrcpd_expiry')}"></label>
       <input id="tn-vat" placeholder="VAT number (if VAT registered)" value="${pv('vat_number')}"><label class="small">DBS expiry <input id="tn-dbs" type="date" value="${pv('dbs_expiry')}"></label><label class="small">Insurance expiry <input id="tn-ins" type="date" value="${pv('insurance_expiry')}"></label>
+      <div class="small"><b>Works as</b><br>${[['interpreter', 'BSL interpreter'], ['csw', 'CSW']].map(([v, l]) => `<label style="margin-right:10px"><input type="checkbox" class="tn-prof" value="${v}" ${(S.ui.pre ? PROFS(S.ui.pre) : ['interpreter']).includes(v) ? 'checked' : ''}> ${l}</label>`).join('')}</div>
+      <label class="small">CSW level <select id="tn-csw-level"><option value="">–</option>${CSW_LEVELS.map(v => `<option ${pv('csw_level') === v ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
+      <div class="small"><b>CSW skills</b><br>${CSW_SKILLS.map(([v, l]) => `<label style="margin-right:10px;white-space:nowrap"><input type="checkbox" class="tn-cswskill" value="${v}" ${S.ui.pre && (S.ui.pre.csw_skills || []).includes(v) ? 'checked' : ''}> ${l}</label>`).join(' ')}</div>
       <div class="small"><b>Services</b><br>${['onsite', 'remote', 'on_demand'].map(v => `<label style="margin-right:10px"><input type="checkbox" class="tn-svc" value="${v}" ${!S.ui.pre || !S.ui.pre.services.length || S.ui.pre.services.includes(v) ? 'checked' : ''}> ${svc(v)}</label>`).join('')}</div>
       <div class="small" style="grid-column:span 2"><b>Specialisms</b><br>${['medical', 'work', 'education', 'legal', 'social_care', 'other'].map(v => `<label style="margin-right:10px"><input type="checkbox" class="tn-spec" value="${v}" ${S.ui.pre && S.ui.pre.specialisms.includes(v) ? 'checked' : ''}> ${label(v)}</label>`).join('')}</div>
-      <div><button data-act="team-save">${S.ui.editId ? 'Save changes' : 'Save interpreter'}</button></div></div>` : ''}
-    ${D.interpreters.length ? `<table><tr><th>Name</th><th>Services</th><th>NRCPD</th><th>DBS</th><th>Insurance</th><th>On demand</th><th></th></tr>
-      ${D.interpreters.map(p => { const c = d => { const [r, t] = docRag(d); return `<span class="b ${r}">${esc(t)}</span>`; }; return `<tr><td><b>${esc([p.first_name, p.last_name].filter(Boolean).join(' '))}</b><div class="muted small">${esc(p.email || '')}${p.base_postcode ? ' · ' + esc(p.base_postcode) : ''}</div></td><td class="small">${(p.services || []).map(svc).join(', ')}</td><td>${c(p.nrcpd_expiry)}</td><td>${c(p.dbs_expiry)}</td><td>${c(p.insurance_expiry)}</td><td>${p.on_demand_online ? '<span class="b g">Online</span>' : '<span class="b">Offline</span>'}</td><td style="text-align:right"><button class="sm sec" data-act="team-edit" data-id="${p.id}">Edit</button></td></tr>`; }).join('')}</table>` : '<div class="empty">No interpreters yet. Add the first one above.</div>'}
-    <p class="muted small">Interpreters sign in to their portal with the email saved here. Changes here update the CRM contact, and dates changed in the CRM come across within 10 minutes.</p></div>`;
+      <div><button data-act="team-save">${S.ui.editId ? 'Save changes' : 'Save'}</button></div></div>` : ''}
+    ${D.interpreters.length ? `<table><tr><th>Name</th><th>Works as</th><th>Services</th><th>NRCPD</th><th>DBS</th><th>Insurance</th><th>On demand</th><th></th></tr>
+      ${D.interpreters.map(p => { const c = d => { const [r, t] = docRag(d); return `<span class="b ${r}">${esc(t)}</span>`; }; return `<tr><td><b>${esc([p.first_name, p.last_name].filter(Boolean).join(' '))}</b><div class="muted small">${esc(p.email || '')}${p.base_postcode ? ' · ' + esc(p.base_postcode) : ''}</div></td><td class="small"><b>${profLabel(p)}</b>${PROFS(p).includes('csw') && p.csw_level ? `<div class="muted small">${esc(p.csw_level)}</div>` : ''}</td><td class="small">${(p.services || []).map(svc).join(', ')}</td><td>${PROFS(p).includes('interpreter') ? c(p.nrcpd_expiry) : '<span class="muted small">n/a</span>'}</td><td>${c(p.dbs_expiry)}</td><td>${c(p.insurance_expiry)}</td><td>${p.on_demand_online ? '<span class="b g">Online</span>' : '<span class="b">Offline</span>'}</td><td style="text-align:right"><button class="sm sec" data-act="team-edit" data-id="${p.id}">Edit</button></td></tr>`; }).join('')}</table>` : '<div class="empty">No interpreters or CSWs yet. Add the first one above.</div>'}
+    <p class="muted small">Interpreters and CSWs sign in to their portal with the email saved here. Offers only go to people set up for the booking's type (interpreter or CSW); NRCPD is only needed for interpreting. Changes here update the CRM contact, and dates changed in the CRM come across within 10 minutes.</p></div>`;
 }
 
 const DOC_LABEL = { nrcpd: 'NRCPD registration', dbs: 'DBS certificate', insurance: 'Insurance certificate' };
@@ -478,7 +490,7 @@ async function ACT(act, t) {
   if (act === 'team-edit') {
     const p = D0().interpreters.find(x => x.id === t.dataset.id); if (!p) return;
     S.ui.teamNew = true; S.ui.editId = p.id; S.ui.appContact = null; S.ui.apps = null;
-    S.ui.pre = { ...p, travel_radius: p.travel_radius_miles, services: p.services || [], specialisms: p.specialisms || [] };
+    S.ui.pre = { ...p, travel_radius: p.travel_radius_miles, services: p.services || [], specialisms: p.specialisms || [], professions: PROFS(p), csw_skills: p.csw_skills || [] };
     draw(); root.querySelector('#tn-first')?.scrollIntoView({ block: 'center' }); return;
   }
   if (act === 'doc-ok' || act === 'doc-no') {
@@ -502,7 +514,7 @@ async function ACT(act, t) {
   }
   if (act === 'tn-app') {
     const a = Array.isArray(S.ui.apps) && S.ui.apps.find(x => x.contact_id === t.value);
-    S.ui.pre = a || null; S.ui.appContact = a ? a.contact_id : null; draw(); if (!a) return;
+    S.ui.pre = a ? { ...a, professions: /csw|communication support/i.test(a.app_type || '') ? (/interpreter/i.test(a.app_type || '') ? ['interpreter', 'csw'] : ['csw']) : ['interpreter'] } : null; S.ui.appContact = a ? a.contact_id : null; draw(); if (!a) return;
     const gaps = [!a.nrcpd_expiry && 'NRCPD', !a.dbs_expiry && 'DBS', !a.insurance_expiry && 'insurance'].filter(Boolean);
     return flash(`Filled from ${a.app_ref || 'the application'}. Check the details before saving${gaps.length ? ` — no ${gaps.join(', ')} date on the application` : ''}.`);
   }
@@ -513,16 +525,18 @@ async function ACT(act, t) {
     const row = { roles: ['interpreter'], first_name: v('tn-first'), last_name: v('tn-last'), email, phone: v('tn-phone'), gender: v('tn-gender'),
       base_postcode: v('tn-postcode') ? v('tn-postcode').toUpperCase() : null, travel_radius_miles: v('tn-radius') ? Number(v('tn-radius')) : null,
       nrcpd_number: v('tn-nrcpd'), nrcpd_expiry: v('tn-nrcpd-exp'), dbs_expiry: v('tn-dbs'), insurance_expiry: v('tn-ins'), vat_number: v('tn-vat') ? v('tn-vat').toUpperCase().replace(/\s+/g, '') : null, ...(S.ui.appContact ? { ghl_contact_id: S.ui.appContact } : {}),
-      services: [...root.querySelectorAll('.tn-svc:checked')].map(x => x.value), specialisms: [...root.querySelectorAll('.tn-spec:checked')].map(x => x.value) };
+      services: [...root.querySelectorAll('.tn-svc:checked')].map(x => x.value), specialisms: [...root.querySelectorAll('.tn-spec:checked')].map(x => x.value),
+      professions: [...root.querySelectorAll('.tn-prof:checked')].map(x => x.value), csw_level: v('tn-csw-level'), csw_skills: [...root.querySelectorAll('.tn-cswskill:checked')].map(x => x.value) };
+    if (!row.professions.length) return flash('Tick interpreter, CSW or both.', true);
     if (S.ui.editId) {
       const { roles, ...upd } = row;
       await q(sb.from('people').update(upd).eq('id', S.ui.editId));
-      S.ui.teamNew = false; S.ui.editId = null; S.ui.pre = null; await load(); return flash('Interpreter updated.');
+      S.ui.teamNew = false; S.ui.editId = null; S.ui.pre = null; await load(); return flash('Saved.');
     }
     const { data: existing } = await sb.from('people').select('id, roles').ilike('email', email).maybeSingle();
     if (existing) { await q(sb.from('people').update({ ...row, roles: [...new Set([...(existing.roles || []), 'interpreter'])] }).eq('id', existing.id)); }
     else await q(sb.from('people').insert(row));
-    S.ui.teamNew = false; S.ui.pre = null; S.ui.appContact = null; await load(); return flash('Interpreter saved. They can now sign in to the interpreter portal.');
+    S.ui.teamNew = false; S.ui.pre = null; S.ui.appContact = null; await load(); return flash('Saved. They can now sign in to the professional portal.');
   }
   if (act === 'approve') {
     const { error } = await sb.rpc('approve_timesheet', { p_booking: t.dataset.id });

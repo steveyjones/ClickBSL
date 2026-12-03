@@ -7,7 +7,7 @@ import { useSession } from '@/lib/session';
 import { niceError, supabase } from '@/lib/supabase';
 import { C, F } from '@/lib/theme';
 
-type Call = { id: string; mode: string; client_name: string | null; queued_at: string; status: string; started_at: string | null; billed_minutes: number | null; note: string | null };
+type Call = { id: string; mode: string; support_type?: string | null; client_name: string | null; queued_at: string; status: string; started_at: string | null; billed_minutes: number | null; note: string | null };
 
 /** The interpreter's ClickBSL live dashboard: go online, see who's waiting, take calls. */
 export default function Live() {
@@ -25,11 +25,12 @@ export default function Live() {
     if (!person) return;
     const today = new Date(); today.setHours(0, 0, 0, 0);
     const [q, m] = await Promise.all([
-      supabase.from('calls').select('id,mode,client_name,queued_at,status,started_at,billed_minutes,note').eq('status', 'waiting').order('queued_at'),
+      supabase.from('calls').select('id,mode,support_type,client_name,queued_at,status,started_at,billed_minutes,note').eq('status', 'waiting').order('queued_at'),
       supabase.from('calls').select('id,mode,client_name,queued_at,status,started_at,billed_minutes,note')
         .eq('interpreter_id', person.id).gte('queued_at', today.toISOString()).order('queued_at', { ascending: false }),
     ]);
-    setQueue((q.data as Call[]) ?? []);
+    const can = person.professions?.length ? person.professions : ['interpreter'];
+    setQueue(((q.data as Call[]) ?? []).filter((c) => can.includes((c.support_type as any) || 'interpreter')));
     setMine((m.data as Call[]) ?? []);
   }, [person]);
 
@@ -92,7 +93,7 @@ export default function Live() {
         <Card key={c.id} accent={C.pink}>
           <Row style={{ justifyContent: 'space-between' }}>
             <Text style={st.name}>{c.client_name || 'Client'}</Text>
-            <Pill text={MODE_LABEL[c.mode] ?? c.mode} color={C.pink} />
+            <Pill text={`${c.support_type === 'csw' ? 'CSW · ' : ''}${MODE_LABEL[c.mode] ?? c.mode}`} color={C.pink} />
           </Row>
           <P muted style={{ marginTop: 4 }}>Waiting {Math.floor(waitFor(c.queued_at) / 60)}m {waitFor(c.queued_at) % 60}s{c.note ? ` · ${c.note}` : ''}</P>
           <Button title="Take this call" big busy={busy === c.id} disabled={!!active} onPress={() => take(c)} style={{ marginTop: 12 }} />

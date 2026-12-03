@@ -1,4 +1,4 @@
-// Sends a push alert to every online interpreter when a client asks for an on-demand interpreter.
+// Sends a push alert to every online professional who can take the call (interpreter or CSW).
 // Called by the calls_alert trigger with { id }. Re-reads the call so the caller can't inject content.
 import { createClient } from "npm:@supabase/supabase-js@2";
 
@@ -8,16 +8,18 @@ Deno.serve(async (req) => {
   try {
     const { id } = await req.json();
     const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
-    const { data: call } = await db.from("calls").select("id,status,mode,client_name").eq("id", id).maybeSingle();
+    const { data: call } = await db.from("calls").select("id,status,mode,client_name,support_type").eq("id", id).maybeSingle();
     if (!call || call.status !== "waiting") return json({ skipped: true });
-    const { data: online } = await db.from("people").select("id").contains("roles", ["interpreter"]).eq("on_demand_online", true);
+    const type = call.support_type === "csw" ? "csw" : "interpreter";
+    const { data: online } = await db.from("people").select("id").contains("roles", ["interpreter"]).contains("professions", [type]).eq("on_demand_online", true);
     const ids = (online ?? []).map((p) => p.id);
     if (!ids.length) return json({ sent: 0, reason: "nobody online" });
     const { data: tokens } = await db.from("push_tokens").select("token").in("person_id", ids);
+    const who = type === "csw" ? "a CSW" : "an interpreter";
     const messages = (tokens ?? []).map((t) => ({
       to: t.token,
       title: "Incoming ClickBSL call",
-      body: `${call.client_name || "A client"} needs an interpreter for a ${MODES[call.mode] ?? "call"}`,
+      body: `${call.client_name || "A client"} needs ${who} for a ${MODES[call.mode] ?? "call"}`,
       data: { callId: call.id, kind: "incoming_call" },
       sound: "default",
       priority: "high",

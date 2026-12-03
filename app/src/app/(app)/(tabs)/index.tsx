@@ -22,6 +22,7 @@ export default function Home() {
   const [funding, setFunding] = useState<Funding[]>([]);
   const [next, setNext] = useState<any | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [support, setSupport] = useState<'interpreter' | 'csw'>('interpreter');
   const [refreshing, setRefreshing] = useState(false);
 
   const load = useCallback(async () => {
@@ -45,7 +46,7 @@ export default function Home() {
 
   async function connect(mode: string) {
     setBusy(mode);
-    const { data, error } = await supabase.rpc('request_call', { p_mode: mode });
+    const { data, error } = await supabase.rpc('request_call', { p_mode: mode, p_support: support });
     setBusy(null);
     if (error) { Alert.alert('Can’t connect yet', niceError(error)); return; }
     router.push({ pathname: '/call/[id]', params: { id: String(data) } });
@@ -57,11 +58,21 @@ export default function Home() {
       <Text style={st.hello}>Hi {person?.first_name || 'there'}</Text>
 
       <View style={st.hero}>
-        <Text style={st.heroTitle}>Connect to an interpreter now</Text>
+        <Text style={st.heroTitle}>Connect to {support === 'csw' ? 'a CSW' : 'an interpreter'} now</Text>
         <Text style={st.heroSub}>
           {onDemand.length ? `${mins(minutesLeft)} of on-demand time left` : 'On-demand minutes appear here once your plan is set up'}
         </Text>
       </View>
+
+      <View style={st.seg} accessibilityRole="radiogroup" accessibilityLabel="Who do you need?">
+        {([['interpreter', 'BSL interpreter'], ['csw', 'CSW']] as const).map(([v, l]) => (
+          <Pressable key={v} accessibilityRole="radio" accessibilityState={{ selected: support === v }} onPress={() => setSupport(v)}
+            style={[st.segBtn, support === v && st.segOn]}>
+            <Text style={[st.segTxt, support === v && { color: '#fff' }]}>{l}</Text>
+          </Pressable>
+        ))}
+      </View>
+      {support === 'csw' ? <P muted style={{ marginBottom: 10, fontSize: 14 }}>A Communication Support Worker helps with written English, emails, forms and meetings.</P> : null}
 
       <View style={st.grid}>
         {SERVICES.map((s) => (
@@ -111,6 +122,10 @@ const st = StyleSheet.create({
   heroTitle: { fontFamily: F.heavy, fontSize: 20, color: '#fff' },
   heroSub: { fontSize: 15, color: '#d6e4f5', marginTop: 4 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  seg: { flexDirection: 'row', backgroundColor: '#fff', borderRadius: 14, borderWidth: 1, borderColor: C.line, padding: 4, marginBottom: 10 },
+  segBtn: { flex: 1, paddingVertical: 10, borderRadius: 10, alignItems: 'center' },
+  segOn: { backgroundColor: C.blue },
+  segTxt: { fontFamily: F.bold, fontSize: 15, color: C.deep },
   tile: {
     width: '47.5%', backgroundColor: '#fff', borderRadius: 18, padding: 16, minHeight: 150,
     borderWidth: 1, borderColor: C.line, borderTopWidth: 5, borderTopColor: C.pink,

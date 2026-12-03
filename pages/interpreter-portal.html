@@ -150,6 +150,12 @@ function invoicesCard(list, info, title = 'Invoices') {
 
 const tile = (l, v, s = '', rag = '') => `<div class="tile ${rag ? 'rag-' + rag : ''}"><div class="l">${esc(l)}</div><div class="v">${v}</div><div class="s">${s}</div></div>`;
 const who = b => b.support_type === 'csw' ? 'CSW' : 'Interpreter';
+// Professional types (people.professions) and CSW skills (people.csw_skills)
+const PROFS = p => (p.professions && p.professions.length ? p.professions : ['interpreter']);
+const profLabel = p => PROFS(p).map(x => x === 'csw' ? 'CSW' : 'Interpreter').join(' + ');
+const CSW_LEVELS = ['BSL Level 2', 'BSL Level 3', 'BSL Level 4', 'BSL Level 6', 'Other'];
+const CSW_SKILLS = [['written_english', 'Written English support'], ['meetings', 'Meetings'], ['workplace_admin', 'Workplace admin & emails'], ['education', 'Education support'], ['notetaking', 'Notetaking'], ['deafblind', 'Deafblind support']];
+const cswSkill = k => (CSW_SKILLS.find(x => x[0] === k) || [k, label(k)])[1];
 const when = b => `${fdate(b.start_date)} · ${esc(b.start_time || '')}`;
 const where = b => b.service === 'onsite' ? esc([b.town, b.postcode].filter(Boolean).join(', ') || 'In person') : esc(label(b.platform || 'video'));
 const funded = f => f.award_amount ? Math.min(100, Math.round(100 * (f.amount_used || 0) / f.award_amount)) : (f.minutes_allowance ? Math.min(100, Math.round(100 * (f.minutes_used || 0) / f.minutes_allowance)) : 0);
@@ -329,7 +335,7 @@ function docUpload(D) {
   const list = D.docs || [];
   return `<h3 style="margin:16px 0 6px">Upload a renewed document</h3>
     <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px">
-      <label class="small">Document<br><select id="dc-kind">${DOC_KINDS.map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select></label>
+      <label class="small">Document<br><select id="dc-kind">${DOC_KINDS.filter(([k]) => k !== 'nrcpd' || !D.subj || PROFS(D.subj).includes('interpreter')).map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select></label>
       <label class="small">Number <span class="muted">(optional)</span><br><input id="dc-num" placeholder="Registration or certificate no."></label>
       <label class="small">New expiry date<br><input id="dc-exp" type="date"></label>
       <label class="small">File (PDF or photo, max 10 MB)<br><input id="dc-file" type="file" accept="application/pdf,image/*"></label>
@@ -368,10 +374,10 @@ function VIEW(D) {
   const monthMins = D.jobs.filter(b => startOf(b) && startOf(b) >= mStart && startOf(b) < mEnd).reduce((s, b) => s + (b.actual_minutes || b.duration_minutes || 0), 0);
   const sent = new Set((D.sheets || []).filter(t => t.status !== 'rejected').map(t => t.booking_id));
   const toSheet = D.jobs.filter(b => endOf(b) && endOf(b) < now && ['confirmed', 'in_progress', 'timesheet_in'].includes(b.status) && !sent.has(b.id));
-  const docs = [['NRCPD registration', me.nrcpd_expiry], ['DBS check', me.dbs_expiry], ['Insurance', me.insurance_expiry]];
+  const docs = [...(PROFS(me).includes('interpreter') ? [['NRCPD registration', me.nrcpd_expiry]] : []), ['DBS check', me.dbs_expiry], ['Insurance', me.insurance_expiry]];
   const docBad = docs.filter(([, d]) => docRag(d)[0] !== 'g').length;
 
-  return viewAsBar(D.V, 'interpreter') + `<div class="row" style="justify-content:space-between"><div><h1>Hi ${esc(me.first_name || '')}</h1><div class="muted">${now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</div></div>
+  return viewAsBar(D.V, 'interpreter') + `<div class="row" style="justify-content:space-between"><div><h1>Hi ${esc(me.first_name || '')}</h1><div class="muted">${now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })} · ${profLabel(me)}${PROFS(me).includes('csw') && me.csw_level ? ' (' + esc(me.csw_level) + ')' : ''}</div></div>
     <div class="toggle">On-demand: ${me.on_demand_online ? 'Online' : 'Offline'} <button class="sw ${me.on_demand_online ? 'on' : ''}" data-act="online" aria-label="Toggle on-demand availability"></button></div></div>
   <div class="tiles">
     ${tile('Job offers', D.offers.length, 'waiting for your answer', D.offers.length ? 'a' : '')}
@@ -400,7 +406,7 @@ function VIEW(D) {
       <td>${TS_BADGE(t)}${t.status === 'rejected' && t.reject_reason ? '<div class="small muted">' + esc(t.reject_reason) + '</div>' : ''}</td></tr>`).join('')}</table>
     <p class="muted small">Pay is an estimate from the current rate card until the bookings team approves it.</p></div>` : ''}
   <div class="grid g2" style="margin-top:16px">
-    <div class="card"><h2>Documents</h2><table>${docs.map(([k, d]) => { const [r, txt] = docRag(d); return `<tr><td><b>${k}</b></td><td><span class="b ${r}">${esc(txt)}</span></td></tr>`; }).join('')}</table>
+    <div class="card"><h2>Documents</h2>${PROFS(me).includes('csw') ? `<p class="small" style="margin:0 0 8px"><b>Works as:</b> ${profLabel(me)}${(me.csw_skills || []).length ? ' · CSW skills: ' + me.csw_skills.map(cswSkill).map(esc).join(', ') : ''}<br><span class="muted">To change these, ask the bookings team.</span></p>` : ''}<table>${docs.map(([k, d]) => { const [r, txt] = docRag(d); return `<tr><td><b>${k}</b></td><td><span class="b ${r}">${esc(txt)}</span></td></tr>`; }).join('')}</table>
       ${docUpload(D)}</div>
     <div class="card"><h2>Time off</h2>
       <div class="row" style="margin-bottom:10px"><label class="small">From <input id="av-from" type="date"></label><label class="small">To <input id="av-to" type="date"></label><input id="av-note" placeholder="Note (optional)" style="flex:1;min-width:120px"><button data-act="add-off">Add</button></div>

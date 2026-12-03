@@ -11,6 +11,7 @@ export type Person = {
   phone: string | null;
   roles: Role[];
   on_demand_online: boolean | null;
+  professions?: ('interpreter' | 'csw')[] | null;
 };
 
 type Ctx = {
@@ -33,7 +34,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
 
   const loadPerson = useCallback(async (s: Session | null) => {
     if (!s) { setPerson(null); return; }
-    const sel = 'id,first_name,last_name,email,phone,roles,on_demand_online';
+    const sel = 'id,first_name,last_name,email,phone,roles,on_demand_online,professions';
     let { data } = await supabase.from('people').select(sel).eq('auth_user_id', s.user.id).maybeSingle();
     if (!data) {
       // First sign-in: link an existing record by email, or create a client profile.
