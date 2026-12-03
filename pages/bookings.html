@@ -31,10 +31,11 @@ body{overflow-x:hidden}
 #cbsl table{width:100%;border-collapse:collapse}
 #cbsl .grid label>input:not([type=checkbox]):not([type=radio]),#cbsl .grid label>select{max-width:100%;box-sizing:border-box}
 #cbsl .tscroll{overflow-x:auto;-webkit-overflow-scrolling:touch;max-width:100%;background:linear-gradient(to right,#fff 30%,rgba(255,255,255,0)),linear-gradient(to right,rgba(255,255,255,0),#fff 70%) 100% 0,radial-gradient(farthest-side at 0 50%,rgba(4,25,63,.18),transparent),radial-gradient(farthest-side at 100% 50%,rgba(4,25,63,.18),transparent) 100% 0;background-repeat:no-repeat;background-size:40px 100%,40px 100%,14px 100%,14px 100%;background-attachment:local,local,scroll,scroll}
-#cbsl .tscroll.wide>table{min-width:600px}
-#cbsl .tscroll.wider>table{min-width:880px}
+@media (max-width:900px){#cbsl .tscroll.wide>table{min-width:600px}#cbsl .tscroll.wider>table{min-width:880px}}
 #cbsl th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:#5a6b86;padding:8px 10px;border-bottom:1px solid #e2e8f2;white-space:nowrap}
 #cbsl td{padding:9px 10px;border-bottom:1px solid #eef2f8;vertical-align:top}
+#cbsl table+*,#cbsl .tscroll+*{margin-top:14px}
+#cbsl table+p,#cbsl .tscroll+p,#cbsl table+.note,#cbsl .tscroll+.note{margin-bottom:0;line-height:1.5}
 #cbsl tr.sel td{background:#eaf1fb}
 #cbsl tr.click{cursor:pointer}#cbsl tr.click:hover td{background:#f6f9fd}
 #cbsl .b{display:inline-block;padding:2px 9px;border-radius:99px;font-size:11px;font-weight:700;background:#e9eef6;color:#04193f;white-space:nowrap}
