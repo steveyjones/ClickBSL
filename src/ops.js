@@ -12,13 +12,14 @@ async function LOAD() {
     q(sb.from('payment_events').select('*').order('received_at', { ascending: false }).limit(10)),
     q(sb.from('compliance_documents').select('*').eq('status', 'pending').order('submitted_at')),
   ]);
+  const messages = await sb.from('messages').select('id,booking_id,role,kind,hours_before,to_name,to_email,to_phone,send_at,status,sent_via,error,sent_at').gte('created_at', new Date(Date.now() - 14 * 864e5).toISOString()).order('send_at', { ascending: false }).limit(300).then(r => r.data || [], () => []);
   const paths = sheets.flatMap(t => (t.expenses || []).map(e => e.receipt_path).filter(Boolean));
   let urls = {};
   if (paths.length) { const { data } = await sb.storage.from('receipts').createSignedUrls(paths, 3600); (data || []).forEach(u => { if (u.signedUrl) urls[u.path] = u.signedUrl; }); }
   const cfg = Object.fromEntries((settings || []).map(r => [r.key, r.value]));
   const docUrls = {};
   if (docs.length) { const { data } = await sb.storage.from('compliance').createSignedUrls(docs.map(d => d.file_path), 3600); (data || []).forEach(u => { if (u.signedUrl) docUrls[u.path] = u.signedUrl; }); }
-  return { bookings, funding, interpreters: people, offers, avail, sheets, receiptUrls: urls, cfg, payments, docs, docUrls };
+  return { bookings, funding, interpreters: people, offers, avail, sheets, receiptUrls: urls, cfg, payments, docs, docUrls, messages };
 }
 
 // still needs someone: no lead interpreter, or a co-worked job with no co-worker yet
@@ -144,7 +145,7 @@ function VIEW(D) {
       </div>`; }).join('') + `<p class="muted small">Approving posts the client charge and interpreter pay to the ledger and takes the charge off the client's funding. Rates: ${esc(rc.version || 'rate card')}.</p>` : '<div class="empty">No timesheets waiting.</div>'}</div>
   </div>
   <div class="card" style="margin-top:16px"><h2>Confirmed, next 14 days</h2>${upcoming.length ? `<table><tr><th>When</th><th>Client</th><th>Interpreter</th><th>Type</th><th>Where</th><th>Status</th></tr>
-    ${upcoming.map(b => `<tr><td><b>${when(b)}</b><div class="muted small">${esc(b.reference)}</div></td><td>${esc(b.client_name || '')}</td><td>${esc(b.interpreter_name || '')}${b.coworker_name ? '<div class="muted small">+ ' + esc(b.coworker_name) + '</div>' : ''}</td><td>${svc(b.service)}</td><td>${where(b)}</td><td>${badge(b.status)}</td></tr>`).join('')}</table>` : '<div class="empty">Nothing confirmed in the next 14 days.</div>'}</div>  ${paymentsCard(D)}
+    ${upcoming.map(b => `<tr><td><b>${when(b)}</b><div class="muted small">${esc(b.reference)}</div></td><td>${esc(b.client_name || '')}</td><td>${esc(b.interpreter_name || '')}${b.coworker_name ? '<div class="muted small">+ ' + esc(b.coworker_name) + '</div>' : ''}</td><td>${svc(b.service)}</td><td>${where(b)}</td><td>${badge(b.status)}</td></tr>`).join('')}</table>` : '<div class="empty">Nothing confirmed in the next 14 days.</div>'}</div>  ${paymentsCard(D)}${messagesCard(D)}
   <div class="card" style="margin-top:16px"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Interpreters &amp; CSWs</h2><button class="sm" data-act="team-new">${S.ui.teamNew ? 'Close' : 'Add interpreter or CSW'}</button></div>
     ${docsCard(D)}
     ${S.ui.teamNew ? `${S.ui.editId ? `<h3 style="margin:14px 0 0">Editing ${esc([S.ui.pre.first_name, S.ui.pre.last_name].filter(Boolean).join(' '))}</h3>` : appPicker()}<div class="grid g3" style="margin:14px 0">
@@ -187,6 +188,15 @@ function appPicker() {
 }
 
 async function ACT(act, t) {
+  if (act === 'msg-retry') { const { error } = await sb.rpc('message_retry', { p_id: t.dataset.id }); if (error) return flash(error.message, true); await load(); return flash('Queued: it goes within 2 minutes.'); }
+  if (act === 'msg-mode') {
+    if (t.value === 'live' && !confirm('Send booking messages to everyone (clients, interpreters and CSWs)?')) { t.value = (D0().cfg.messages || {}).mode || 'test'; return; }
+    const { error } = await sb.rpc('set_messages_settings', { p: { mode: t.value } }); if (error) return flash(error.message, true); await load(); return flash('Messages: ' + t.value + '.');
+  }
+  if (act === 'msg-test-save') {
+    const list = root.querySelector('#msg-test').value.split(/[,\s]+/).map(x => x.trim().toLowerCase()).filter(x => /^\S+@\S+\.\S+$/.test(x));
+    const { error } = await sb.rpc('set_messages_settings', { p: { test_recipients: list } }); if (error) return flash(error.message, true); await load(); return flash('Test addresses saved.');
+  }
   if (act === 'pay-pick') { const f = D0().funding.find(x => x.id === t.dataset.id); root.querySelector('#pay-holder').value = f.holder_id; const it = PRODUCT_FOR(f); if (it) { root.querySelector('#pay-item').value = it; root.querySelector('#pay-amount').value = D0().cfg.products[it].price; } return; }
   if (act === 'pay-item') { const pr = D0().cfg.products[t.value]; if (pr) root.querySelector('#pay-amount').value = pr.price; return; }
   if (act === 'pay-go') {
@@ -306,6 +316,25 @@ async function ACT(act, t) {
     await load();
     return flash(`Offer sent to ${ids.length} interpreter${ids.length > 1 ? 's' : ''}.`);
   }
+}
+
+// ---- booking messages (email / SMS / WhatsApp / push) ----
+const MSG_KIND = { requested: 'Request received', confirmed: 'Confirmed', amended: 'Changed', cancelled: 'Cancelled', reminder: 'Reminder' };
+const VIA = { email: 'Email', sms: 'Text', whatsapp: 'WhatsApp', push: 'App' };
+function messagesCard(D) {
+  const M = D.cfg.messages || {}, list = D.messages || [], mode = M.mode || 'test';
+  const bad = list.filter(m => ['failed', 'held'].includes(m.status)), sent = list.filter(m => m.status === 'sent'), next = list.filter(m => m.status === 'scheduled').sort((a, b) => new Date(a.send_at) - new Date(b.send_at)).slice(0, 8);
+  const ref = id => (D.bookings.find(b => b.id === id) || {}).reference || '';
+  const row = m => `<tr><td class="small">${new Date(m.sent_at || m.send_at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</td><td><b>${esc(m.to_name || m.to_email || m.to_phone || '')}</b><div class="muted small">${esc(label(m.role))} · ${esc(ref(m.booking_id))}</div></td>
+    <td class="small">${esc(MSG_KIND[m.kind] || m.kind)}${m.kind === 'reminder' ? ' (' + m.hours_before + 'h)' : ''}</td><td class="small">${(m.sent_via || []).map(v => VIA[v] || v).join(' + ') || ''}${m.error && m.status !== 'sent' ? `<div class="muted small">${esc(m.error.slice(0, 160))}</div>` : ''}</td>
+    <td style="text-align:right">${m.status === 'failed' ? `<button class="sm" data-act="msg-retry" data-id="${m.id}">Send again</button>` : m.status === 'held' ? `<button class="sm sec" data-act="msg-retry" data-id="${m.id}">Send anyway</button>` : badge(m.status === 'scheduled' ? 'requested' : 'confirmed')}</td></tr>`;
+  return `<div class="card" style="margin-top:16px"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Booking messages</h2>
+    <label class="small">Sending: <select data-change="msg-mode">${[['live', 'Live: everyone'], ['test', 'Test: only test addresses'], ['off', 'Off']].map(([v, l]) => `<option value="${v}" ${mode === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label></div>
+    ${mode !== 'live' ? `<div class="msg small" style="margin-top:8px">${mode === 'test' ? `Test mode: only ${esc((M.test_recipients || []).join(', ') || 'nobody')} receive messages. Everyone else's are held below.` : 'Messages are switched off.'} <span class="muted">Test addresses:</span> <input id="msg-test" value="${esc((M.test_recipients || []).join(', '))}" style="width:260px"> <button class="sm sec" data-act="msg-test-save">Save</button></div>` : ''}
+    <p class="muted small">Sent by each person's choice of email, text or WhatsApp, falling back to text then email if one fails, plus the app. Reminders ${(M.reminder_hours || [24, 2]).join('h and ')}h before. ${sent.length} sent in the last 14 days.</p>
+    ${bad.length ? `<h3 class="small" style="margin:10px 0 4px">Not delivered or held (${bad.length})</h3><table>${bad.slice(0, 30).map(row).join('')}</table>` : '<p class="small"><span class="b g">All delivered</span></p>'}
+    ${next.length ? `<h3 class="small" style="margin:14px 0 4px">Coming up</h3><table>${next.map(row).join('')}</table>` : ''}
+    ${sent.length ? `<details style="margin-top:10px"><summary class="small">Recently sent</summary><table>${sent.slice(0, 30).map(row).join('')}</table></details>` : ''}</div>`;
 }
 
 // ---- payments (minutes packs / Home plans) ----

@@ -2,7 +2,7 @@ import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Alert, Linking, Text } from 'react-native';
 import { ClientInvoices, InterpreterMoney } from '@/components/money';
-import { Button, Card, Field, H1, H2, P, Pill, Row, Screen } from '@/components/ui';
+import { Button, Card, Choice, Field, H1, H2, P, Pill, Row, Screen } from '@/components/ui';
 import { mins } from '@/lib/format';
 import { fullName, useSession } from '@/lib/session';
 import { niceError, supabase } from '@/lib/supabase';
@@ -18,6 +18,7 @@ export default function Account() {
   const [first, setFirst] = useState(person?.first_name ?? '');
   const [last, setLast] = useState(person?.last_name ?? '');
   const [phone, setPhone] = useState(person?.phone ?? '');
+  const [pref, setPref] = useState<'email' | 'sms' | 'whatsapp'>(((person as any)?.contact_preference === 'whatsapp_video' ? 'whatsapp' : (person as any)?.contact_preference) || 'email');
   const [busy, setBusy] = useState(false);
 
   useFocusEffect(useCallback(() => {
@@ -28,7 +29,9 @@ export default function Account() {
 
   async function save() {
     setBusy(true);
-    const { error } = await supabase.rpc('ensure_profile', { p_first: first, p_last: last, p_phone: phone });
+    if (pref !== 'email' && !phone.trim()) { setBusy(false); Alert.alert('Add your mobile', 'Texts and WhatsApp need your mobile number.'); return; }
+    let { error } = await supabase.rpc('ensure_profile', { p_first: first, p_last: last, p_phone: phone });
+    if (!error && person) ({ error } = await supabase.from('people').update({ contact_preference: pref }).eq('id', person.id));
     setBusy(false);
     if (error) Alert.alert('Not saved', niceError(error)); else { await refresh(); Alert.alert('Saved'); }
   }
@@ -63,6 +66,9 @@ export default function Account() {
         <Field label="First name" value={first} onChangeText={setFirst} />
         <Field label="Last name" value={last} onChangeText={setLast} />
         <Field label="Mobile" value={phone} onChangeText={setPhone} keyboardType="phone-pad" />
+        <Choice label="How should we contact you?" value={pref} onChange={setPref}
+          options={[{ value: 'email', label: 'Email' }, { value: 'sms', label: 'Text' }, { value: 'whatsapp', label: 'WhatsApp' }]} />
+        <P muted style={{ fontSize: 13, marginTop: -6, marginBottom: 10 }}>Booking confirmations, changes and reminders come this way, and in the app.</P>
         <Button title="Save" onPress={save} busy={busy} />
       </Card>
 

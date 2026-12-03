@@ -155,6 +155,23 @@ const PROFS = p => (p.professions && p.professions.length ? p.professions : ['in
 const profLabel = p => PROFS(p).map(x => x === 'csw' ? 'CSW' : 'Interpreter').join(' + ');
 const CSW_LEVELS = ['BSL Level 2', 'BSL Level 3', 'BSL Level 4', 'BSL Level 6', 'Other'];
 const CSW_SKILLS = [['written_english', 'Written English support'], ['meetings', 'Meetings'], ['workplace_admin', 'Workplace admin & emails'], ['education', 'Education support'], ['notetaking', 'Notetaking'], ['deafblind', 'Deafblind support']];
+// How we contact someone (people.contact_preference + phone). Used in the client and professional portals.
+const PREF_LABEL = { email: 'Email', sms: 'Text message', whatsapp: 'WhatsApp', whatsapp_video: 'WhatsApp' };
+function contactPrefCard(p) {
+  if (!p) return '';
+  const cur = p.contact_preference === 'whatsapp_video' ? 'whatsapp' : (p.contact_preference || 'email');
+  return `<div class="card" style="margin-top:16px"><h2>How we contact you</h2>
+    <p class="muted small" style="margin-top:0">Booking confirmations, changes and reminders come this way. Confirmations, changes and cancellations also come by email so you have a record.</p>
+    <div class="row" style="flex-wrap:wrap;gap:10px">${[['email', 'Email'], ['sms', 'Text message'], ['whatsapp', 'WhatsApp']].map(([v, l]) => `<label class="small" style="display:flex;gap:6px;align-items:center"><input type="radio" name="cp-pref" value="${v}" ${cur === v ? 'checked' : ''}> ${l}</label>`).join('')}
+      <input id="cp-phone" type="tel" placeholder="Mobile number" value="${esc(p.phone || '')}" style="max-width:200px"><button class="sm" data-act="pref-save">Save</button></div></div>`;
+}
+async function savePref() {
+  const p = S.data.subj, pref = root.querySelector('input[name="cp-pref"]:checked')?.value || 'email', phone = root.querySelector('#cp-phone')?.value.trim() || null;
+  if (pref !== 'email' && !phone) return flash('Add your mobile number for texts or WhatsApp.', true);
+  if (phone && phone.replace(/\D/g, '').length < 10) return flash('Please check the mobile number.', true);
+  await q(sb.from('people').update({ contact_preference: pref, phone }).eq('id', p.id));
+  await load(); return flash('Saved. We\'ll contact you by ' + PREF_LABEL[pref].toLowerCase() + '.');
+}
 const cswSkill = k => (CSW_SKILLS.find(x => x[0] === k) || [k, label(k)])[1];
 const when = b => `${fdate(b.start_date)} · ${esc(b.start_time || '')}`;
 const where = b => b.service === 'onsite' ? esc([b.town, b.postcode].filter(Boolean).join(', ') || 'In person') : esc(label(b.platform || 'video'));
@@ -388,10 +405,11 @@ function VIEW(D) {
       ${a === 'overbooked' ? '<div class="msg small">Your booked sessions need more than your funding has left. We\'ll be in touch, or contact us to talk it through.</div>' : ''}
       ${a === 'ending' ? '<div class="msg small">Your award ends soon. Start your renewal with Access to Work now so support isn\'t interrupted.</div>' : a === 'low' ? '<div class="msg small">Your funding is running low. Talk to us or Access to Work about topping it up.</div>' : ''}</div>`; }).join('') : '<div class="empty">No funding on file.</div>'}</div>
     <div class="card"><h2>Past and cancelled</h2>${past.length ? `<table><tr><th>When</th><th>Support</th><th>Interpreter</th><th>Status</th><th></th></tr>${past.map(b => row(b, false)).join('')}</table>` : '<div class="empty">Nothing yet.</div>'}</div>
-  </div>${(D.invoices || []).length ? invoicesCard(D.invoices, D.info) : ''}`;
+  </div>${(D.invoices || []).length ? invoicesCard(D.invoices, D.info) : ''}${contactPrefCard(D.subj)}`;
 }
 
 async function ACT(act, t) {
+  if (act === 'pref-save') return savePref();
   if (act === 'ts-ok' || act === 'ts-query-go') {
     const ok = act === 'ts-ok';
     const { error } = await sb.rpc('confirm_timesheet', { p_ts: t.dataset.id, p_ok: ok, p_note: ok ? null : (root.querySelector('#q-note')?.value || '') });

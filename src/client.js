@@ -54,10 +54,11 @@ function VIEW(D) {
       ${a === 'overbooked' ? '<div class="msg small">Your booked sessions need more than your funding has left. We\'ll be in touch, or contact us to talk it through.</div>' : ''}
       ${a === 'ending' ? '<div class="msg small">Your award ends soon. Start your renewal with Access to Work now so support isn\'t interrupted.</div>' : a === 'low' ? '<div class="msg small">Your funding is running low. Talk to us or Access to Work about topping it up.</div>' : ''}</div>`; }).join('') : '<div class="empty">No funding on file.</div>'}</div>
     <div class="card"><h2>Past and cancelled</h2>${past.length ? `<table><tr><th>When</th><th>Support</th><th>Interpreter</th><th>Status</th><th></th></tr>${past.map(b => row(b, false)).join('')}</table>` : '<div class="empty">Nothing yet.</div>'}</div>
-  </div>${(D.invoices || []).length ? invoicesCard(D.invoices, D.info) : ''}`;
+  </div>${(D.invoices || []).length ? invoicesCard(D.invoices, D.info) : ''}${contactPrefCard(D.subj)}`;
 }
 
 async function ACT(act, t) {
+  if (act === 'pref-save') return savePref();
   if (act === 'ts-ok' || act === 'ts-query-go') {
     const ok = act === 'ts-ok';
     const { error } = await sb.rpc('confirm_timesheet', { p_ts: t.dataset.id, p_ok: ok, p_note: ok ? null : (root.querySelector('#q-note')?.value || '') });

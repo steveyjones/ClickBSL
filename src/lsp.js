@@ -122,10 +122,11 @@ function VIEW(D) {
     <div class="card"><h2>Time off</h2>
       <div class="row" style="margin-bottom:10px"><label class="small">From <input id="av-from" type="date"></label><label class="small">To <input id="av-to" type="date"></label><input id="av-note" placeholder="Note (optional)" style="flex:1;min-width:120px"><button data-act="add-off">Add</button></div>
       ${D.avail.length ? `<table>${D.avail.map(a => `<tr><td>${new Date(a.starts_at).toLocaleDateString('en-GB')} – ${new Date(new Date(a.ends_at) - 1).toLocaleDateString('en-GB')}</td><td>${a.kind === 'unavailable' ? '<span class="b r">Unavailable</span>' : '<span class="b g">Available</span>'}</td><td class="small muted">${esc(a.note || '')}</td><td><button class="sm sec" data-act="del-off" data-id="${a.id}">Remove</button></td></tr>`).join('')}</table>` : '<div class="empty">No time off booked.</div>'}</div>
-  </div>${payCard(D)}`;
+  </div>${payCard(D)}${contactPrefCard(D.subj)}`;
 }
 
 async function ACT(act, t) {
+  if (act === 'pref-save') return savePref();
   if (act === 'online') { await q(sb.from('people').update({ on_demand_online: !S.data.subj.on_demand_online }).eq('id', S.data.subj.id)); return load(); }
   if (act === 'offer') {
     const yes = t.dataset.yes === '1';
