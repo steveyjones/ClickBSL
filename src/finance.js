@@ -341,6 +341,7 @@ function settingsView(D) {
     <label class="small">Email the summary to <span class="muted">(comma-separated)</span><br><input id="fs-notify" style="width:100%" value="${esc((f.notify_emails || []).join(', '))}"></label>
     <label class="small">Funding renewal reminders (days before the end)<br><input id="fs-remind" value="${esc(((D.cfg.funding_rules || {}).reminder_days || [90, 60, 30]).join(', '))}" style="width:120px"></label>
     <label class="small"><input type="checkbox" id="fs-block" ${(D.cfg.funding_rules || {}).block_over_reservation !== false ? 'checked' : ''}> Stop clients booking more than their funding has free</label>
+    <label class="small" style="grid-column:1/-1">Bank holidays (for bank holiday premiums; YYYY-MM-DD, comma-separated — check against gov.uk/bank-holidays)<br><textarea id="fs-hols" rows="2" style="width:100%">${esc((D.cfg.bank_holidays || []).join(', '))}</textarea></label>
     <label class="small">Target margin for bookings (%)<br><input id="fs-minm" type="number" min="0" max="90" step="1" value="${esc(f.min_margin_pct ?? 20)}" style="width:90px"> <span class="muted">below this the Bookings page flags it</span></label>
     <label class="small" style="grid-column:1/-1">Bank details shown to clients <span class="muted">(leave blank to hide)</span><br><textarea id="fs-bank" rows="3" style="width:100%" placeholder="ClickBSL Ltd · sort code 00-00-00 · account 00000000">${esc(f.bank_details || '')}</textarea></label>
     <label class="small" style="grid-column:1/-1">Online payment link <span class="muted">(open any sent invoice in the CRM, copy its link, and replace the invoice id with {id}. Leave blank to hide the Pay button.)</span><br><input id="fs-paylink" style="width:100%" value="${esc(f.pay_link_template || '')}" placeholder="https://…/invoice/{id}"></label></div>
@@ -384,7 +385,8 @@ function cardsView(D) {
     <div class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Professional pay cards</h2><button class="sm" data-act="card-new" data-kind="professional">New card</button></div>${list('professional')}
       <p class="muted small">Employed interpreters are costed from an internal-cost card: it counts against margin but is never paid out or self-billed.</p></div></div>
   ${sel ? cardEditor(D, sel) : ''}
-  ${assignView(D)}`;
+  ${assignView(D)}
+  ${importView(D)}`;
 }
 function cardEditor(D, c) {
   const v = nextVersion(D, c.id) || curVersion(D, c.id) || (D.versions || []).find(x => x.card_id === c.id) || { prices: {} }, pr = v.prices || {}, L = pr.lines || {};
@@ -459,9 +461,76 @@ function assignView(D) {
       <div style="margin-top:10px"><button class="sm" data-act="pp-save">Save pay profiles</button></div>` : '<div class="empty">No professionals yet.</div>'}</div></div>`;
 }
 
+// ---------- 8c. Import rates (e.g. Sabrina's PSIM export) ----------
+const IMP_UNITS = ['hourly', 'half_day', 'full_day', 'appointment', 'per_minute', 'min_minutes'];
+function parseCsv(text) {
+  const rows = []; let row = [], cell = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (q) { if (ch === '"' && text[i + 1] === '"') { cell += '"'; i++; } else if (ch === '"') q = false; else cell += ch; }
+    else if (ch === '"') q = true; else if (ch === ',') { row.push(cell); cell = ''; }
+    else if (ch === '\n' || ch === '\r') { if (ch === '\r' && text[i + 1] === '\n') i++; row.push(cell); rows.push(row); row = []; cell = ''; }
+    else cell += ch;
+  }
+  if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
+  const head = (rows.shift() || []).map(h => h.trim().toLowerCase().replace(/\s+/g, '_'));
+  return rows.filter(r => r.some(c => c.trim() !== '')).map(r => Object.fromEntries(head.map((h, i) => [h, (r[i] || '').trim()])));
+}
+function impCheck(rows) {
+  const out = [], bad = [];
+  rows.forEach((r, i) => {
+    const line = (r.line || '').toLowerCase().replace(/\s+/g, ''), unit = (r.unit || '').toLowerCase().replace(/[\s-]+/g, '_'), amt = Number(String(r.amount || '').replace(/[£,]/g, ''));
+    const kind = (r.kind || 'customer').toLowerCase().startsWith('p') ? 'professional' : 'customer';
+    const why = !r.card ? 'no card name' : !LINES.some(([k]) => k === line) ? 'line must be one of ' + LINES.map(x => x[0]).join(', ') : !IMP_UNITS.includes(unit) ? 'unit must be one of ' + IMP_UNITS.join(', ') : !(amt >= 0) || r.amount === '' ? 'amount missing' : (r.effective_from && !/^\d{4}-\d{2}-\d{2}$/.test(r.effective_from)) ? 'date must be YYYY-MM-DD' : '';
+    if (why) bad.push(`Row ${i + 2}: ${why}`); else out.push({ card: r.card, kind, category: r.category || null, line, unit, amount: amt, from: r.effective_from || todayS() });
+  });
+  return { out, bad };
+}
+function importView(D) {
+  const I = S.ui.imp;
+  const groups = I ? Object.values(I.out.reduce((g, r) => { const k = r.kind + '|' + r.card + '|' + r.from; (g[k] = g[k] || { card: r.card, kind: r.kind, category: r.category, from: r.from, n: 0 }).n++; return g; }, {})) : [];
+  return `<div class="card" style="margin-top:16px"><h2>Import rates from a spreadsheet</h2>
+    <p class="muted small" style="margin-top:0">For bringing over existing rates (for example Sabrina's PSIM export). Save it as CSV with the columns <b>card, kind, line, unit, amount</b> and optionally <b>category, effective_from</b>. Cards that don't exist yet are created as drafts; existing cards get a new version. Nothing becomes active until you switch the card on.</p>
+    <div class="row" style="gap:10px"><input type="file" accept=".csv,text/csv" data-change="imp-file"> <button class="sm sec" data-act="imp-template">Download template</button></div>
+    ${I ? `${I.bad.length ? `<div class="msg small" style="margin-top:10px"><b>${I.bad.length} row${I.bad.length === 1 ? '' : 's'} can't be used:</b><br>${I.bad.slice(0, 8).map(esc).join('<br>')}${I.bad.length > 8 ? '<br>…' : ''}</div>` : ''}
+      ${groups.length ? `<table style="margin-top:10px"><tr><th>Card</th><th>Type</th><th>Prices from</th><th>Prices</th><th>Result</th></tr>${groups.map(g => { const ex = D.cards.find(c => c.name.toLowerCase() === g.card.toLowerCase() && c.kind === g.kind); return `<tr><td><b>${esc(g.card)}</b></td><td class="small">${g.kind === 'customer' ? 'Customer' : 'Professional pay'}</td><td class="small">${fdatey(g.from)}</td><td>${g.n}</td><td class="small">${ex ? 'new version of existing card' + (ex.status === 'active' ? ' <b>(active: prices apply from that date)</b>' : '') : 'new draft card'}</td></tr>`; }).join('')}</table>
+      <div style="margin-top:10px"><button class="sm" data-act="imp-go">Import ${I.out.length} price${I.out.length === 1 ? '' : 's'}</button> <button class="sm sec" data-act="imp-clear">Cancel</button></div>` : ''}` : ''}
+  </div>`;
+}
+
 async function ACT(act, t) {
   const D = S.data;
   if (act === 'ftab') { S.ui.ftab = t.dataset.t; return draw(); }
+  if (act === 'imp-file') {
+    const f = t.files && t.files[0]; if (!f) return;
+    if (f.size > 2e6) return flash('That file is too big (2 MB max).', true);
+    const rows = parseCsv(await f.text());
+    if (!rows.length) return flash('No rows found. Is the first line the column names?', true);
+    S.ui.imp = impCheck(rows); return draw();
+  }
+  if (act === 'imp-clear') { S.ui.imp = null; return draw(); }
+  if (act === 'imp-template') {
+    const rows = [['card', 'kind', 'category', 'line', 'unit', 'amount', 'effective_from']];
+    for (const c of D.cards) { const v = curVersion(D, c.id) || nextVersion(D, c.id); if (!v) continue;
+      for (const [k, o] of Object.entries(v.prices.lines || {})) for (const [u, a] of Object.entries(o)) if (IMP_UNITS.includes(u)) rows.push([c.name, c.kind, c.category || '', k, u, a, v.effective_from]); }
+    return csv('clickbsl-rate-cards.csv', rows);
+  }
+  if (act === 'imp-go') {
+    const I = S.ui.imp; if (!I || !I.out.length) return;
+    const groups = {}; I.out.forEach(r => { const k = r.kind + '|' + r.card.toLowerCase() + '|' + r.from; (groups[k] = groups[k] || []).push(r); });
+    let made = 0, vers = 0;
+    for (const rs of Object.values(groups)) {
+      const r0 = rs[0];
+      let card = D.cards.find(c => c.name.toLowerCase() === r0.card.toLowerCase() && c.kind === r0.kind);
+      if (!card) { const { data, error } = await sb.from('rate_cards').insert({ name: r0.card, kind: r0.kind, category: r0.category, status: 'draft', notes: 'Imported ' + todayS() }).select().single(); if (error || !data) return flash(error ? error.message : 'Could not create ' + r0.card, true); card = data; D.cards.push(card); made++; }
+      const base = JSON.parse(JSON.stringify((curVersion(D, card.id) || nextVersion(D, card.id) || {}).prices || { rounding_minutes: 15 }));
+      base.lines = base.lines || {};
+      rs.forEach(r => { base.lines[r.line] = { ...(base.lines[r.line] || {}), [r.unit]: r.amount }; });
+      const { error } = await sb.from('rate_card_versions').insert({ card_id: card.id, effective_from: r0.from, prices: base, note: 'Imported from spreadsheet' });
+      if (error) return flash(error.message, true); vers++;
+    }
+    S.ui.imp = null; await load(); return flash(`Imported: ${made} new draft card${made === 1 ? '' : 's'}, ${vers} price version${vers === 1 ? '' : 's'}. Check them, then make them active.`);
+  }
   if (act === 'card-open') { S.ui.card = t.dataset.id; draw(); return setTimeout(() => root.querySelector('#cd-name')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50); }
   if (act === 'card-close') { S.ui.card = null; return draw(); }
   if (act === 'card-new' || act === 'card-dup') {
@@ -715,7 +784,8 @@ async function ACT(act, t) {
       notify_emails: v('fs-notify').split(/[,;\s]+/).map(x => x.trim()).filter(x => /^\S+@\S+\.\S+$/.test(x)),
       bank_details: v('fs-bank') || null, pay_link_template: v('fs-paylink') || null, min_margin_pct: v('fs-minm') === '' ? 20 : Number(v('fs-minm')) };
     const days = v('fs-remind').split(/[,\s]+/).map(Number).filter(x => x > 0 && x < 400);
-    { const r = await sb.from('app_settings').upsert({ key: 'funding_rules', value: { ...(D.cfg.funding_rules || {}), reminder_days: days.length ? [...new Set(days)].sort((a, b) => b - a) : [90, 60, 30], block_over_reservation: root.querySelector('#fs-block').checked } }); if (r.error) return flash(r.error.message, true); }
+    { const r = await sb.from('app_settings').update({ value: { ...(D.cfg.funding_rules || {}), reminder_days: days.length ? [...new Set(days)].sort((a, b) => b - a) : [90, 60, 30], block_over_reservation: root.querySelector('#fs-block').checked } }).eq('key', 'funding_rules'); if (r.error) return flash(r.error.message, true); }
+    { const hols = v('fs-hols').split(/[,\s]+/).filter(x => /^\d{4}-\d{2}-\d{2}$/.test(x)); const r = await sb.from('app_settings').update({ value: [...new Set(hols)].sort() }).eq('key', 'bank_holidays'); if (r.error) return flash(r.error.message, true); }
     if (value.pay_link_template && !/^https:\/\/\S+\{id\}/.test(value.pay_link_template)) return flash('The payment link must start with https:// and contain {id}.', true);
     const { error } = await sb.from('app_settings').update({ value }).eq('key', 'finance');
     if (error) return flash(error.message, true);

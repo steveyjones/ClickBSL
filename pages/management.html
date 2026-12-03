@@ -285,19 +285,26 @@ async function LOAD() {
     q(sb.from('bookings').select('*').limit(5000)),
     q(sb.from('funding_accounts').select('*')),
     q(sb.from('ledger_entries').select('*').limit(5000)),
-    q(sb.from('people').select('id,first_name,last_name,nrcpd_expiry,dbs_expiry,insurance_expiry').contains('roles', ['interpreter'])),
+    q(sb.from('people').select('id,first_name,last_name,nrcpd_expiry,dbs_expiry,insurance_expiry,employment').contains('roles', ['interpreter'])),
     q(sb.from('meeting_actions').select('*').order('done').order('due_date', { nullsFirst: false })),
     q(sb.from('meeting_notes').select('*').order('created_at', { ascending: false }).limit(5)),
     q(sb.from('people').select('id,created_at').contains('roles', ['client'])),
     q(sb.from('timesheets').select('id,status,submitted_at').in('status', ['submitted', 'confirmed', 'disputed'])),
-    q(sb.from('app_settings').select('*').eq('key', 'kpi_targets')),
+    q(sb.from('app_settings').select('*').in('key', ['kpi_targets', 'directors', 'finance'])),
     q(sb.from('weekly_scorecards').select('*').order('week_start', { ascending: false }).limit(26)),
   ]);
   const [invoices, health] = await Promise.all([
     q(sb.from('invoices').select('id,status,total,amount_paid,due_date,issue_date,paid_at').in('status', ['sent', 'part_paid', 'paid'])),
     q(sb.from('system_health').select('*').order('checked_at', { ascending: false }).limit(14)),
   ]);
-  return { bookings, funding, ledger, interpreters, actions, notes, clients, timesheets, targets: settings[0]?.value || {}, cards, invoices, health };
+  const fin = (S.me?.roles || []).some(r => ['finance', 'admin'].includes(r));
+  const [opex, events, orgs] = fin ? await Promise.all([
+    q(sb.from('opex_entries').select('*').order('month', { ascending: false })),
+    q(sb.from('payment_events').select('received_at,amount,outcome,item').eq('outcome', 'ok').limit(10000)),
+    q(sb.from('organisations').select('id,name')),
+  ]) : [[], [], []];
+  const cfgS = Object.fromEntries((settings || []).map(r => [r.key, r.value]));
+  return { bookings, funding, ledger, interpreters, actions, notes, clients, timesheets, targets: cfgS.kpi_targets || {}, directors: cfgS.directors || {}, finance: cfgS.finance || {}, cards, invoices, health, opex, events, orgs, fin };
 }
 
 function period() {
@@ -390,9 +397,10 @@ function targetsView(D) {
 
 function VIEW(D) {
   const tab = S.ui.mtab || 'overview';
-  const tabs = `<div class="seg" style="margin-bottom:14px">${[['overview', 'Overview'], ['scorecard', 'Weekly scorecard'], ['targets', 'KPI targets']].map(([k, l]) => `<button data-act="mtab" data-t="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+  const tabs = `<div class="seg" style="margin-bottom:14px">${[['overview', 'Overview'], ['scorecard', 'Weekly scorecard'], ['targets', 'KPI targets'], ...(D.fin ? [['directors', 'Directors']] : [])].map(([k, l]) => `<button data-act="mtab" data-t="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
   if (tab === 'scorecard') return `${tabs}<h1>Management</h1>${scorecardView(D)}`;
   if (tab === 'targets') return `${tabs}<h1>Management</h1>${targetsView(D)}`;
+  if (tab === 'directors' && D.fin) return `${tabs}${directorsView(D)}`;
   return tabs + overviewView(D);
 }
 
@@ -484,8 +492,112 @@ function financeCard(D, P) {
   </div>`;
 }
 
+
+// ---------- Directors: strategic view (finance/admin only) ----------
+const OPEX_CATS = ['Management salaries', 'Administrative salaries', 'Marketing', 'HR', 'Accountancy', 'Software subscriptions', 'Technology development', 'Hosting', 'Insurance', 'Other overheads'];
+const ym = d => String(d || '').slice(0, 7);
+function dirMonth(D, m) {
+  const inM = d => ym(d) === m;
+  const led = D.ledger.filter(l => l.status !== 'void' && inM(l.entry_date));
+  const services = led.filter(l => ['charge', 'adjustment'].includes(l.entry_type)).reduce((s, l) => s + (l.direction === 'credit' ? -1 : 1) * Number(l.amount || 0), 0);
+  const plans = (D.events || []).filter(e => inM(e.received_at)).reduce((s, e) => s + Number(e.amount || 0), 0);
+  const pay = led.filter(l => l.entry_type === 'interpreter_payout').reduce((s, l) => s + (l.direction === 'debit' ? -1 : 1) * Number(l.amount || 0), 0);
+  const internal = D.bookings.filter(b => inM(b.start_date) && b.internal_cost).reduce((s, b) => s + Number(b.internal_cost), 0);
+  const revenue = services + plans, contribution = revenue - pay - internal;
+  const opex = (D.opex || []).filter(o => inM(o.month)).reduce((s, o) => s + Number(o.amount), 0);
+  const cash = (D.invoices || []).filter(i => i.paid_at && inM(i.paid_at)).reduce((s, i) => s + Number(i.amount_paid || 0), 0) + plans;
+  return { m, services, plans, revenue, pay, internal, contribution, pct: revenue ? Math.round(100 * contribution / revenue) : null, opex, profit: contribution - opex, cash };
+}
+function directorsView(D) {
+  const yr = Number(S.ui.dyear || new Date().getFullYear()), nowM = iso(today()).slice(0, 7);
+  const months = Array.from({ length: 12 }, (_, i) => `${yr}-${String(i + 1).padStart(2, '0')}`);
+  const rows = months.map(m => dirMonth(D, m)), past = rows.filter(r => r.m <= nowM);
+  const sum = k => past.reduce((s, r) => s + r[k], 0);
+  const T = D.directors || {}, bRev = Number(T.revenue_budget_monthly || 0), bOpex = Number(T.opex_budget_monthly || 0), tgt = Number(T.contribution_target_pct ?? 30);
+  const rev = sum('revenue'), con = sum('contribution'), opx = sum('opex'), cash = sum('cash');
+  const open = (D.invoices || []).filter(i => ['sent', 'part_paid'].includes(i.status)), owing = i => Number(i.total) - Number(i.amount_paid || 0);
+  const debt = open.reduce((s, i) => s + owing(i), 0), overdue = open.filter(i => i.due_date && daysTo(i.due_date) < 0);
+  const subs = D.funding.filter(f => f.funding_type === 'subscription' && ['active', 'low'].includes(f.status));
+  const subsByMonth = m => D.funding.filter(f => f.funding_type === 'subscription' && ym(f.start_date || f.created_at) <= m && (!f.end_date || ym(f.end_date) >= m)).length;
+  const newClients = m => D.clients.filter(c => ym(c.created_at) === m).length;
+  const ytd = b => b.start_date && b.start_date.slice(0, 4) === String(yr) && ['completed', 'invoiced', 'paid'].includes(b.status);
+  const done = D.bookings.filter(ytd);
+  const contrib = b => Number(b.charge_total || 0) - Number(b.interpreter_fee || 0) - Number(b.internal_cost || 0);
+  const orgRows = (D.orgs || []).map(o => { const bs = done.filter(b => b.organisation_id === o.id), r = bs.reduce((s, b) => s + Number(b.charge_total || 0), 0), c = bs.reduce((s, b) => s + contrib(b), 0);
+    return { o, n: bs.length, r, pct: r ? Math.round(100 * c / r) : null, debt: open.filter(i => i.organisation_id === o.id).reduce((s, i) => s + owing(i), 0) }; }).filter(x => x.n || x.debt).sort((a, b) => b.r - a.r);
+  const proRows = D.interpreters.map(p => { const bs = done.filter(b => b.interpreter_id === p.id || b.coworker_id === p.id); return { p, hrs: bs.reduce((s, b) => s + Number(b.actual_minutes || b.duration_minutes || 0), 0) / 60, r: bs.reduce((s, b) => s + Number(b.charge_total || 0), 0) }; }).filter(x => x.hrs).sort((a, b) => b.hrs - a.hrs);
+  const lowMargin = done.filter(b => Number(b.charge_total) > 0 && 100 * contrib(b) / Number(b.charge_total) < tgt);
+  const overbooked = D.funding.filter(f => fundAlert(f) === 'overbooked'), ending = D.funding.filter(f => ['active', 'low'].includes(f.status) && f.end_date && daysTo(f.end_date) >= 0 && daysTo(f.end_date) <= 30);
+  const docs = D.interpreters.filter(p => ['nrcpd_expiry', 'dbs_expiry', 'insurance_expiry'].some(k => p[k] && daysTo(p[k]) <= 30));
+  const h = (D.health || [])[0];
+  const risks = [
+    overdue.length && [`${overdue.length} overdue invoice${overdue.length === 1 ? '' : 's'}`, gbp(Math.round(overdue.reduce((s, i) => s + owing(i), 0))) + ' late'],
+    overbooked.length && [`${overbooked.length} funding account${overbooked.length === 1 ? '' : 's'} overbooked`, 'booked sessions need more than is left'],
+    ending.length && [`${ending.length} award${ending.length === 1 ? '' : 's'} ending within 30 days`, 'renewal needed to keep support going'],
+    lowMargin.length && [`${lowMargin.length} session${lowMargin.length === 1 ? '' : 's'} below the ${tgt}% target this year`, gbp(Math.round(lowMargin.reduce((s, b) => s + Number(b.charge_total), 0))) + ' of revenue'],
+    docs.length && [`${docs.length} interpreter${docs.length === 1 ? '' : 's'} with documents expiring within 30 days`, 'could block allocation'],
+    h && !h.ok && ['Overnight system check found problems', (h.problems || []).map(p => p.area).join(', ')],
+    bRev && rev < bRev * past.length * 0.9 && ['Revenue more than 10% behind budget', gbp(Math.round(rev - bRev * past.length)) + ' year to date'],
+  ].filter(Boolean);
+  const pctCls = p => p == null ? '' : p >= tgt ? 'g' : p >= tgt - 10 ? 'a' : 'r';
+  const money0 = v => gbp(Math.round(v));
+  return `<div class="row" style="justify-content:space-between;align-items:end"><div><h1 style="margin-bottom:0">Directors</h1><div class="muted">Strategic view for ${yr} · year to date to ${new Date().toLocaleDateString('en-GB', { month: 'long' })}</div></div>
+    <select data-change="dyear">${[yr - 1, yr, yr + 1].map(y => `<option ${y === yr ? 'selected' : ''}>${y}</option>`).join('')}</select></div>
+  <div class="tiles">
+    ${tile('Revenue', money0(rev), bRev ? `${Math.round(100 * rev / (bRev * past.length || 1))}% of budget (${money0(bRev * past.length)})` : 'set a budget below', bRev ? (rev >= bRev * past.length ? 'g' : rev >= bRev * past.length * 0.9 ? 'a' : 'r') : '')}
+    ${tile('Gross contribution', money0(con), (rev ? Math.round(100 * con / rev) + '%' : '–') + ' · target ' + tgt + '%', pctCls(rev ? Math.round(100 * con / rev) : null))}
+    ${tile('Operating costs', money0(opx), bOpex ? 'budget ' + money0(bOpex * past.length) : 'entered below', bOpex ? (opx <= bOpex * past.length ? 'g' : 'r') : '')}
+    ${tile('Operating profit', money0(con - opx), 'contribution less operating costs', con - opx >= 0 ? 'g' : 'r')}
+    ${tile('Cash in', money0(cash), 'invoices paid + minutes and plans')}
+    ${tile('Outstanding debt', money0(debt), overdue.length ? overdue.length + ' overdue' : 'nothing overdue', overdue.length ? 'r' : 'g')}
+    ${tile('Subscribers', subs.length, T.subscribers_target ? 'target ' + T.subscribers_target : 'active Home plans', T.subscribers_target ? (subs.length >= T.subscribers_target ? 'g' : 'a') : '')}
+  </div>
+  <div class="card"><h2>Financial risks</h2>${risks.length ? `<table>${risks.map(([a, b]) => `<tr><td><b>${esc(a)}</b></td><td class="muted small">${esc(b)}</td></tr>`).join('')}</table>` : '<div class="empty">Nothing flagged.</div>'}</div>
+  <div class="card" style="margin-top:16px"><h2>Month by month</h2><div class="tscroll wide"><table><tr><th>Month</th><th>Sessions</th><th>Minutes &amp; plans</th><th>Revenue</th><th>Budget</th><th>Direct costs</th><th>Contribution</th><th>Operating costs</th><th>Profit</th><th>Cash in</th></tr>
+    ${rows.map(r => `<tr${r.m > nowM ? ' class="muted"' : ''}><td>${new Date(r.m + '-15').toLocaleDateString('en-GB', { month: 'short' })}</td><td>${money0(r.services)}</td><td>${money0(r.plans)}</td><td><b>${money0(r.revenue)}</b></td><td class="muted">${bRev ? money0(bRev) : '–'}</td><td>${money0(r.pay + r.internal)}</td><td>${money0(r.contribution)} ${r.pct == null ? '' : `<span class="b ${pctCls(r.pct)}">${r.pct}%</span>`}</td><td>${money0(r.opex)}</td><td>${money0(r.profit)}</td><td>${money0(r.cash)}</td></tr>`).join('')}
+    <tr><td><b>Year to date</b></td><td><b>${money0(sum('services'))}</b></td><td><b>${money0(sum('plans'))}</b></td><td><b>${money0(rev)}</b></td><td>${bRev ? money0(bRev * past.length) : '–'}</td><td><b>${money0(sum('pay') + sum('internal'))}</b></td><td><b>${money0(con)}</b></td><td><b>${money0(opx)}</b></td><td><b>${money0(con - opx)}</b></td><td><b>${money0(cash)}</b></td></tr></table></div>
+    <p class="muted small">Direct costs are freelance pay plus employed interpreters' internal cost (from their pay card), so salaries aren't counted twice. Operating costs are what you enter below.</p></div>
+  <div class="grid g2" style="margin-top:16px">
+    <div class="card"><h2>Contract performance</h2>${orgRows.length ? `<table><tr><th>Organisation</th><th>Sessions</th><th>Revenue</th><th>Margin</th><th>Owed</th></tr>${orgRows.map(x => `<tr><td>${esc(x.o.name)}</td><td>${x.n}</td><td>${money0(x.r)}</td><td>${x.pct == null ? '–' : `<span class="b ${pctCls(x.pct)}">${x.pct}%</span>`}</td><td>${x.debt ? money0(x.debt) : '–'}</td></tr>`).join('')}</table>` : '<div class="empty">No organisation work yet this year.</div>'}</div>
+    <div class="card"><h2>Growth</h2><table><tr><th>Month</th><th>New clients</th><th>Subscribers</th></tr>${months.filter(m => m <= nowM).slice(-6).map(m => `<tr><td>${new Date(m + '-15').toLocaleDateString('en-GB', { month: 'short', year: 'numeric' })}</td><td>${newClients(m)}</td><td>${subsByMonth(m)}</td></tr>`).join('')}</table></div>
+    <div class="card"><h2>Professional utilisation</h2>${proRows.length ? `<table><tr><th>Professional</th><th>Hours delivered</th><th>Revenue</th></tr>${proRows.map(x => `<tr><td>${esc([x.p.first_name, x.p.last_name].filter(Boolean).join(' '))}${x.p.employment === 'employed' ? ' <span class="b">Employed</span>' : ''}</td><td>${x.hrs.toFixed(1)}</td><td>${money0(x.r)}</td></tr>`).join('')}</table>` : '<div class="empty">No completed sessions yet this year.</div>'}
+      <p class="muted small">Add contracted hours for employed interpreters to see utilisation %.</p></div>
+    <div class="card"><h2>Operating costs</h2>
+      <div class="row" style="gap:8px;flex-wrap:wrap;align-items:end">
+        <label class="small">Month<br><input id="ox-m" type="month" value="${nowM}"></label>
+        <label class="small">Category<br><select id="ox-c">${OPEX_CATS.map(c => `<option>${c}</option>`).join('')}</select></label>
+        <label class="small">Amount (£)<br><input id="ox-a" type="number" min="0" step="0.01" style="width:100px"></label>
+        <label class="small" style="flex:1">Note<br><input id="ox-n" style="width:100%"></label>
+        <button class="sm" data-act="ox-add">Add</button></div>
+      ${(() => { const yrO = (D.opex || []).filter(o => o.month.slice(0, 4) === String(yr)); const by = {}; yrO.forEach(o => { by[o.category] = (by[o.category] || 0) + Number(o.amount); });
+        return Object.keys(by).length ? `<table style="margin-top:10px">${Object.entries(by).sort((a, b) => b[1] - a[1]).map(([c, v]) => `<tr><td>${esc(c)}</td><td>${money0(v)}</td></tr>`).join('')}</table>` : '<div class="empty">No operating costs entered for ' + yr + '.</div>'; })()}</div>
+  </div>
+  <div class="card" style="margin-top:16px"><h2>Budget and targets</h2><div class="grid g3">
+    <label class="small">Monthly revenue budget (£)<br><input id="dt-rev" type="number" min="0" value="${esc(T.revenue_budget_monthly ?? '')}"></label>
+    <label class="small">Monthly operating cost budget (£)<br><input id="dt-opex" type="number" min="0" value="${esc(T.opex_budget_monthly ?? '')}"></label>
+    <label class="small">Contribution target (%)<br><input id="dt-pct" type="number" min="0" max="90" value="${esc(tgt)}"></label>
+    <label class="small">Subscriber target<br><input id="dt-subs" type="number" min="0" value="${esc(T.subscribers_target ?? '')}"></label></div>
+    <div style="margin-top:10px"><button class="sm" data-act="dt-save">Save targets</button></div></div>`;
+}
+
 async function ACT(act, t) {
   if (act === 'mtab') { S.ui.mtab = t.dataset.t; return draw(); }
+  if (act === 'dyear') { S.ui.dyear = t.value; return draw(); }
+  if (act === 'ox-add') {
+    const g = id => root.querySelector('#' + id), a = Number(g('ox-a').value);
+    if (!g('ox-m').value || !(a > 0)) return flash('Choose the month and enter an amount.', true);
+    const { error } = await sb.from('opex_entries').insert({ month: g('ox-m').value + '-01', category: g('ox-c').value, amount: a, note: g('ox-n').value.trim() || null });
+    if (error) return flash(error.message, true);
+    await load(); return flash('Operating cost added.');
+  }
+  if (act === 'dt-save') {
+    const nv = id => { const v = root.querySelector('#' + id).value; return v === '' ? null : Number(v); };
+    const value = { ...(S.data.directors || {}), revenue_budget_monthly: nv('dt-rev'), opex_budget_monthly: nv('dt-opex'), contribution_target_pct: nv('dt-pct') ?? 30, subscribers_target: nv('dt-subs') };
+    const { error } = await sb.from('app_settings').update({ value }).eq('key', 'directors');
+    if (error) return flash(error.message, true);
+    await load(); return flash('Targets saved.');
+  }
+
   if (act === 'wk') { S.ui.wk = Math.min(0, (S.ui.wk || 0) + Number(t.dataset.d)); return draw(); }
   if (act === 'wk-go') { S.ui.wk = Math.round((pd(t.dataset.w) - monday(today())) / 6048e5); return draw(); }
   if (act === 'sc-save') {
