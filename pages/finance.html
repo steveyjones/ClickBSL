@@ -287,7 +287,7 @@ async function LOAD() {
     q(sb.from('pay_runs').select('*').order('created_at', { ascending: false }).limit(200)),
     q(sb.from('pay_statements').select('*').limit(3000)),
     q(sb.from('funding_accounts').select('*').order('end_date')),
-    q(sb.from('people').select('id,first_name,last_name,email,roles,self_bill_agreed_at,vat_number,rate_card_id,pay_card_id,employment,hourly_rate,organisation_id')),
+    q(sb.from('people').select('id,first_name,last_name,email,roles,self_bill_agreed_at,vat_number,rate_card_id,pay_card_id,employment,hourly_rate,organisation_id,contracted_hours_week')),
     q(sb.from('app_settings').select('key, value')),
     sb.rpc('finance_uninvoiced', { p_to: null }).then(r => { if (r.error) throw r.error; return r.data || []; }),
     q(sb.from('payment_events').select('*').gte('received_at', sinceS).order('received_at', { ascending: false }).limit(5000)),
@@ -733,9 +733,10 @@ function assignView(D) {
       <div style="margin-top:10px"><button class="sm" data-act="as-save">Save customer cards</button></div></div>
     <div class="card"><h2>Professional pay profiles</h2>
       <p class="muted small" style="margin-top:0">Pay card, employed or freelance, and an optional agreed hourly rate that overrides the card's hourly lines.</p>
-      ${pros.length ? `<div class="tscroll wide"><table><tr><th>Professional</th><th>Pay card</th><th>Type</th><th>Agreed £/hr</th><th>VAT</th><th>Self-billing</th></tr>${pros.map(p => `<tr><td>${esc(pname(D, p.id))}</td>
+      ${pros.length ? `<div class="tscroll wide"><table><tr><th>Professional</th><th>Pay card</th><th>Type</th><th>Contracted hrs/week</th><th>Agreed £/hr</th><th>VAT</th><th>Self-billing</th></tr>${pros.map(p => `<tr><td>${esc(pname(D, p.id))}</td>
         <td><select class="pp-card" data-id="${p.id}">${opt(pc, p.pay_card_id, 'Standard')}</select></td>
         <td><select class="pp-emp" data-id="${p.id}"><option value="freelance" ${p.employment !== 'employed' ? 'selected' : ''}>Freelance</option><option value="employed" ${p.employment === 'employed' ? 'selected' : ''}>Employed</option></select></td>
+        <td><input class="pp-hrs" data-id="${p.id}" type="number" step="0.5" min="0" value="${esc(p.contracted_hours_week ?? '')}" style="width:70px" title="Employed only"></td>
         <td><input class="pp-rate" data-id="${p.id}" type="number" step="0.01" min="0" value="${esc(p.hourly_rate ?? '')}" style="width:80px"></td>
         <td class="small">${p.vat_number ? esc(p.vat_number) : '<span class="muted">not registered</span>'}</td><td class="small">${p.self_bill_agreed_at ? '<span class="b g">Agreed</span>' : '<span class="b a">Not yet</span>'}</td></tr>`).join('')}</table></div>
       <div style="margin-top:10px"><button class="sm" data-act="pp-save">Save pay profiles</button></div>` : '<div class="empty">No professionals yet.</div>'}</div></div>`;
@@ -867,9 +868,9 @@ async function ACT(act, t) {
     let n = 0;
     for (const p of D.people.filter(x => (x.roles || []).includes('interpreter'))) {
       const card = root.querySelector(`.pp-card[data-id="${p.id}"]`).value || null, emp = root.querySelector(`.pp-emp[data-id="${p.id}"]`).value, rv = root.querySelector(`.pp-rate[data-id="${p.id}"]`).value;
-      const rate = rv === '' ? null : Number(rv);
-      if ((p.pay_card_id || null) === card && (p.employment || 'freelance') === emp && (p.hourly_rate ?? null) === rate) continue;
-      const { error } = await sb.from('people').update({ pay_card_id: card, employment: emp, hourly_rate: rate }).eq('id', p.id);
+      const rate = rv === '' ? null : Number(rv), hv = root.querySelector(`.pp-hrs[data-id="${p.id}"]`).value, hrs = hv === '' ? null : Number(hv);
+      if ((p.pay_card_id || null) === card && (p.employment || 'freelance') === emp && (p.hourly_rate ?? null) === rate && (p.contracted_hours_week ?? null) === hrs) continue;
+      const { error } = await sb.from('people').update({ pay_card_id: card, employment: emp, hourly_rate: rate, contracted_hours_week: hrs }).eq('id', p.id);
       if (error) return flash(error.message, true); n++;
     }
     await load(); return flash(n ? `${n} pay profile${n === 1 ? '' : 's'} saved. Applies to timesheets approved from now on.` : 'Nothing changed.');

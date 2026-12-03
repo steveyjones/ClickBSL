@@ -285,7 +285,7 @@ async function LOAD() {
     q(sb.from('bookings').select('*').limit(5000)),
     q(sb.from('funding_accounts').select('*')),
     q(sb.from('ledger_entries').select('*').limit(5000)),
-    q(sb.from('people').select('id,first_name,last_name,nrcpd_expiry,dbs_expiry,insurance_expiry,employment').contains('roles', ['interpreter'])),
+    q(sb.from('people').select('id,first_name,last_name,nrcpd_expiry,dbs_expiry,insurance_expiry,employment,contracted_hours_week').contains('roles', ['interpreter'])),
     q(sb.from('meeting_actions').select('*').order('done').order('due_date', { nullsFirst: false })),
     q(sb.from('meeting_notes').select('*').order('created_at', { ascending: false }).limit(5)),
     q(sb.from('people').select('id,created_at').contains('roles', ['client'])),
@@ -525,7 +525,8 @@ function directorsView(D) {
   const contrib = b => Number(b.charge_total || 0) - Number(b.interpreter_fee || 0) - Number(b.internal_cost || 0);
   const orgRows = (D.orgs || []).map(o => { const bs = done.filter(b => b.organisation_id === o.id), r = bs.reduce((s, b) => s + Number(b.charge_total || 0), 0), c = bs.reduce((s, b) => s + contrib(b), 0);
     return { o, n: bs.length, r, pct: r ? Math.round(100 * c / r) : null, debt: open.filter(i => i.organisation_id === o.id).reduce((s, i) => s + owing(i), 0) }; }).filter(x => x.n || x.debt).sort((a, b) => b.r - a.r);
-  const proRows = D.interpreters.map(p => { const bs = done.filter(b => b.interpreter_id === p.id || b.coworker_id === p.id); return { p, hrs: bs.reduce((s, b) => s + Number(b.actual_minutes || b.duration_minutes || 0), 0) / 60, r: bs.reduce((s, b) => s + Number(b.charge_total || 0), 0) }; }).filter(x => x.hrs).sort((a, b) => b.hrs - a.hrs);
+  const weeksYtd = Math.max(1, ((yr < new Date().getFullYear() ? new Date(yr, 11, 31) : new Date()) - new Date(yr, 0, 1)) / 6048e5);
+  const proRows = D.interpreters.map(p => { const bs = done.filter(b => b.interpreter_id === p.id || b.coworker_id === p.id); return { p, hrs: bs.reduce((s, b) => s + Number(b.actual_minutes || b.duration_minutes || 0), 0) / 60, r: bs.reduce((s, b) => s + Number(b.charge_total || 0), 0) }; }).filter(x => x.hrs || (x.p.employment === 'employed' && x.p.contracted_hours_week)).sort((a, b) => b.hrs - a.hrs);
   const lowMargin = done.filter(b => Number(b.charge_total) > 0 && 100 * contrib(b) / Number(b.charge_total) < tgt);
   const overbooked = D.funding.filter(f => fundAlert(f) === 'overbooked'), ending = D.funding.filter(f => ['active', 'low'].includes(f.status) && f.end_date && daysTo(f.end_date) >= 0 && daysTo(f.end_date) <= 30);
   const docs = D.interpreters.filter(p => ['nrcpd_expiry', 'dbs_expiry', 'insurance_expiry'].some(k => p[k] && daysTo(p[k]) <= 30));
@@ -536,6 +537,7 @@ function directorsView(D) {
     ending.length && [`${ending.length} award${ending.length === 1 ? '' : 's'} ending within 30 days`, 'renewal needed to keep support going'],
     lowMargin.length && [`${lowMargin.length} session${lowMargin.length === 1 ? '' : 's'} below the ${tgt}% target this year`, gbp(Math.round(lowMargin.reduce((s, b) => s + Number(b.charge_total), 0))) + ' of revenue'],
     docs.length && [`${docs.length} interpreter${docs.length === 1 ? '' : 's'} with documents expiring within 30 days`, 'could block allocation'],
+    D.bookings.filter(b => b.margin_approved_at && b.margin_approved_at.slice(0, 4) === String(yr)).length && [`${D.bookings.filter(b => b.margin_approved_at && b.margin_approved_at.slice(0, 4) === String(yr)).length} booking(s) approved below the target margin`, 'reasons are on each booking and in the change history'],
     h && !h.ok && ['Overnight system check found problems', (h.problems || []).map(p => p.area).join(', ')],
     bRev && rev < bRev * past.length * 0.9 && ['Revenue more than 10% behind budget', gbp(Math.round(rev - bRev * past.length)) + ' year to date'],
   ].filter(Boolean);
@@ -560,8 +562,9 @@ function directorsView(D) {
   <div class="grid g2" style="margin-top:16px">
     <div class="card"><h2>Contract performance</h2>${orgRows.length ? `<table><tr><th>Organisation</th><th>Sessions</th><th>Revenue</th><th>Margin</th><th>Owed</th></tr>${orgRows.map(x => `<tr><td>${esc(x.o.name)}</td><td>${x.n}</td><td>${money0(x.r)}</td><td>${x.pct == null ? '–' : `<span class="b ${pctCls(x.pct)}">${x.pct}%</span>`}</td><td>${x.debt ? money0(x.debt) : '–'}</td></tr>`).join('')}</table>` : '<div class="empty">No organisation work yet this year.</div>'}</div>
     <div class="card"><h2>Growth</h2><table><tr><th>Month</th><th>New clients</th><th>Subscribers</th></tr>${months.filter(m => m <= nowM).slice(-6).map(m => `<tr><td>${new Date(m + '-15').toLocaleDateString('en-GB', { month: 'short', year: 'numeric' })}</td><td>${newClients(m)}</td><td>${subsByMonth(m)}</td></tr>`).join('')}</table></div>
-    <div class="card"><h2>Professional utilisation</h2>${proRows.length ? `<table><tr><th>Professional</th><th>Hours delivered</th><th>Revenue</th></tr>${proRows.map(x => `<tr><td>${esc([x.p.first_name, x.p.last_name].filter(Boolean).join(' '))}${x.p.employment === 'employed' ? ' <span class="b">Employed</span>' : ''}</td><td>${x.hrs.toFixed(1)}</td><td>${money0(x.r)}</td></tr>`).join('')}</table>` : '<div class="empty">No completed sessions yet this year.</div>'}
-      <p class="muted small">Add contracted hours for employed interpreters to see utilisation %.</p></div>
+    <div class="card"><h2>Professional utilisation</h2>${proRows.length ? `<table><tr><th>Professional</th><th>Hours delivered</th><th>Contracted</th><th>Utilisation</th><th>Revenue</th></tr>${proRows.map(x => { const c = x.p.employment === 'employed' && Number(x.p.contracted_hours_week) ? Number(x.p.contracted_hours_week) * weeksYtd : null, u = c ? Math.round(100 * x.hrs / c) : null;
+        return `<tr><td>${esc([x.p.first_name, x.p.last_name].filter(Boolean).join(' '))}${x.p.employment === 'employed' ? ' <span class="b">Employed</span>' : ''}</td><td>${x.hrs.toFixed(1)}</td><td>${c ? c.toFixed(0) : '–'}</td><td>${u == null ? '–' : `<span class="b ${u >= 70 ? 'g' : u >= 50 ? 'a' : 'r'}">${u}%</span>`}</td><td>${money0(x.r)}</td></tr>`; }).join('')}</table>` : '<div class="empty">No completed sessions yet this year.</div>'}
+      <p class="muted small">Utilisation = hours delivered ÷ contracted hours so far this year (employed interpreters; set contracted hours in Finance → Rate cards &amp; pay). Annual leave and training aren't deducted yet.</p></div>
     <div class="card"><h2>Operating costs</h2>
       <div class="row" style="gap:8px;flex-wrap:wrap;align-items:end">
         <label class="small">Month<br><input id="ox-m" type="month" value="${nowM}"></label>

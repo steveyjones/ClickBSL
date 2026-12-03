@@ -373,6 +373,11 @@ function VIEW(D) {
       <button class="mag" data-act="send-offers" ${Object.values(S.ui.pick).some(Boolean) ? '' : 'disabled'}>Send offers</button></div>
       ${sel.notes ? `<div class="msg small">${esc(sel.notes)}</div>` : ''}
       ${(() => { const f = D.funding.find(x => x.id === sel.funding_id) || D.funding.find(x => x.holder_id && x.holder_id === sel.client_id && ['active', 'low'].includes(x.status)); return f && fundAvail(f) != null && fundAvail(f) < 0 ? `<div class="msg small" style="border-color:#d43b3b">Funding ${esc(f.reference)} is overbooked: upcoming sessions need more than is left (${f.award_amount != null ? gbp(f.amount_remaining) + ' left, ' + gbp(f.amount_reserved) + ' held' : num(f.minutes_remaining) + ' min left, ' + num(f.minutes_reserved) + ' held'}). Check with the client before confirming.</div>` : ''; })()}
+      ${(() => { const low = r.filter(m => !m.blocked && E[m.p.id] && E[m.p.id].margin != null && E[m.p.id].margin < minM);
+        if (sel.margin_approved_at) return `<div class="small" style="margin-top:6px"><span class="b g">Margin approved</span> ${esc(sel.margin_approval_reason || '')} <span class="muted">· ${new Date(sel.margin_approved_at).toLocaleDateString('en-GB')}</span></div>`;
+        if (!low.length) return '';
+        const fin = (S.me?.roles || []).some(x => ['finance', 'admin'].includes(x));
+        return `<div class="msg small" style="margin-top:8px"><b>${low.length} candidate${low.length === 1 ? ' is' : 's are'} below the ${minM}% target margin.</b> ${fin ? `Approve to allow offers to them: <input id="mg-reason" placeholder="Reason (e.g. long-standing client, only qualified interpreter)" style="width:320px"> <button class="sm" data-act="mg-approve">Approve margin</button>` : 'Offers to them need finance approval first: ask finance to open this booking and approve it.'}</div>`; })()}
       ${e0 ? `<div class="small" style="margin-top:6px">Customer charge <b>${gbp2(e0.charge)}</b> <span class="muted">(${esc(e0.customer_card || 'no card')}, ${esc(e0.customer_unit || '')}${e0.premium ? ', ' + esc(e0.premium) + ' premium' : ''})</span> · the same whoever is allocated</div>` : ''}
       ${r.length ? `<table style="margin-top:10px"><tr><th></th><th>Interpreter</th><th>Score</th><th>Why</th><th>Pay · margin</th><th>Offer</th></tr>
       ${r.map(m => `<tr><td>${m.blocked || m.offer ? '' : `<input type="checkbox" data-act="pick" data-id="${m.p.id}" ${S.ui.pick[m.p.id] ? 'checked' : ''}>`}</td>
@@ -555,6 +560,13 @@ async function ACT(act, t) {
   }
   if (act === 'sel') { S.ui.sel = t.dataset.id; S.ui.pick = {}; return draw(); }
   if (act === 'pick') { S.ui.pick[t.dataset.id] = t.checked; return draw(); }
+  if (act === 'mg-approve') {
+    const reason = (root.querySelector('#mg-reason')?.value || '').trim();
+    if (reason.length < 5) return flash('Give a reason: it goes in the audit trail.', true);
+    const { error } = await sb.rpc('approve_margin', { p_booking: S.ui.sel, p_reason: reason });
+    if (error) return flash(error.message, true);
+    await load(); return flash('Margin approved. You can send offers now.');
+  }
   if (act === 'send-offers') {
     const ids = Object.keys(S.ui.pick).filter(k => S.ui.pick[k]);
     if (!ids.length) return;
