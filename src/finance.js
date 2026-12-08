@@ -132,7 +132,7 @@ function invoicesView(D) {
       <td>${invBadge(i)}${i.crm_error ? `<div class="small" style="color:#9b1f1f;max-width:220px">CRM: ${esc(i.crm_error.slice(0, 140))}</div>` : !i.crm_invoice_id && i.status !== 'void' ? '<div class="muted small">Not in CRM yet</div>' : ''}</td>
       <td style="white-space:nowrap;text-align:right">
         ${i.status === 'void' ? '' : !i.crm_invoice_id ? `<button class="sm" data-act="inv-push" data-id="${i.id}">Put in CRM</button>` : ''}
-        ${i.crm_invoice_id && i.status === 'draft' ? `<button class="sm" data-act="inv-send" data-id="${i.id}">Send</button>` : ''}
+        ${atwHeld(i) ? `<button class="sm sec" data-act="ftab" data-t="atw">Needs fixing</button>` : i.crm_invoice_id && i.status === 'draft' ? `<button class="sm" data-act="inv-send" data-id="${i.id}">Send</button>` : ''}
         ${i.crm_invoice_id && ['draft', 'sent', 'part_paid'].includes(i.status) ? `<button class="sm sec" data-act="inv-paid" data-id="${i.id}">Mark paid</button>` : ''}
         ${['draft', 'sent'].includes(i.status) ? `<button class="sm sec" data-act="inv-void" data-id="${i.id}">Void</button>` : ''}
         <button class="sm ghost" data-act="inv-view" data-id="${i.id}">Lines</button></td></tr>
@@ -179,18 +179,47 @@ function statementHtml(D, s) {
 }
 
 // ---------- 4. Access to Work ----------
+// AtW invoices go out fortnightly (cron, alternate Mondays from finance.atw_anchor). Each is checked before it can be sent
+// (private.atw_invoice_issues); finance can override with a reason. Sending emails the award's manager a heads-up.
+const atwHeld = i => i.payer_kind === 'atw' && i.status === 'draft' && (i.check_issues || []).length && !i.check_override;
+function atwNextRun() {
+  const f = FIN(), anchor = new Date((f.atw_anchor || '2026-12-14') + 'T12:00:00'), d = new Date(); d.setHours(12, 0, 0, 0);
+  if (d <= anchor) return ymd(anchor);
+  const days = Math.round((d - anchor) / 864e5), add = (14 - days % 14) % 14; d.setDate(d.getDate() + add); return ymd(d);
+}
+function atwInvoicesCard(D) {
+  const drafts = D.invoices.filter(i => i.payer_kind === 'atw' && i.status === 'draft');
+  const held = drafts.filter(atwHeld), ready = drafts.filter(i => !atwHeld(i));
+  const sent = D.invoices.filter(i => i.payer_kind === 'atw' && ['sent', 'part_paid', 'paid'].includes(i.status)).slice(0, 8);
+  const row = i => `<tr><td><b>${esc(i.payer_name)}</b><div class="muted small">${esc(i.atw_reference ? 'ATW ' + i.atw_reference : 'no ATW reference')} · ${esc(i.payer_email || 'no email')}</div></td>
+    <td class="small">${fdatey(i.period_start)} – ${fdatey(i.period_end)}<div class="muted">${(i.lines || []).length} session${(i.lines || []).length === 1 ? '' : 's'}</div></td><td>${money(i.total)}</td>
+    <td style="max-width:340px">${atwHeld(i) ? `<span class="b r">Needs fixing</span><ul class="small" style="margin:6px 0 0 16px;padding:0">${i.check_issues.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`
+      : i.check_override ? `<span class="b a">Sent anyway</span><div class="muted small">${esc(i.check_override)}</div>` : '<span class="b g">Ready</span>'}</td>
+    <td style="white-space:nowrap;text-align:right">${atwHeld(i) ? `<button class="sm sec" data-act="atw-recheck" data-id="${i.id}">Re-check</button><button class="sm ghost" data-act="atw-override" data-id="${i.id}">Send anyway…</button>`
+      : `<button class="sm" data-act="inv-send" data-id="${i.id}">Send</button>`}</td></tr>`;
+  return `<div class="card" style="margin-top:12px"><div class="row" style="justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:8px">
+    <div><h2 style="margin:0">Invoices to send</h2><div class="muted small">${FIN().atw_cycle === 'monthly' ? 'Access to Work invoices go out with the monthly run.' : `Created every other Monday for sessions up to the day before. Next run: <b>${fdatey(atwNextRun())}</b>.`}</div></div>
+    <button class="sm sec" data-act="atw-run">Create AtW invoices now</button></div>
+  ${drafts.length ? `<table style="margin-top:10px"><tr><th>Client</th><th>Sessions</th><th>Total</th><th>Check</th><th></th></tr>${[...held, ...ready].map(row).join('')}</table>`
+    : '<div class="empty">No Access to Work invoices waiting to go.</div>'}
+  ${sent.length ? `<h3 style="margin:16px 0 6px">Recently sent</h3><table>${sent.map(i => `<tr><td>${esc(i.payer_name)}<div class="muted small">${esc(i.invoice_number ? 'INV ' + i.invoice_number : '')}</div></td><td class="small">${i.sent_at ? 'Sent ' + fdatey(i.sent_at.slice(0, 10)) : ''}</td><td class="small">${i.manager_notified_at ? 'Manager told ' + fdatey(i.manager_notified_at.slice(0, 10)) : '<span class="muted">Manager not emailed</span>'}</td><td>${invBadge(i)}</td></tr>`).join('')}</table>` : ''}
+  <p class="muted small">Before an invoice can go, it's checked for: an award reference, sessions inside the award dates, the award not overspent, every booking priced on the award's rate card, an approved timesheet for each session, nothing already invoiced, and a client and manager email. When you send, the manager gets a short email saying Access to Work will ask them to confirm the claim.</p></div>`;
+}
 function atwView(D) {
   const m = S.ui.amonth || lastMonth(), a = monthStart(m), z = monthEnd(m);
   const accts = D.funding.filter(f => f.funding_type === 'atw');
   const rowsFor = f => D.ledger.filter(l => l.entry_type === 'charge' && l.funding_id === f.id && l.status !== 'void' && l.entry_date >= a && l.entry_date <= z).sort((x, y) => x.entry_date < y.entry_date ? -1 : 1);
   return `<div class="row" style="justify-content:space-between;align-items:flex-end"><h1 style="margin:0">Access to Work</h1>
     <div class="row"><label class="small">Claim month <input type="month" value="${m}" data-change="amonth"></label><button class="sm sec" data-act="atw-csv">Export month CSV</button></div></div>
-  <div class="card" style="margin-top:12px">${accts.length ? `<table><tr><th>Client</th><th>Award</th><th>Used</th><th>End date</th><th>${monthName(m)}</th><th></th></tr>
+  ${atwInvoicesCard(D)}
+  <div class="card" style="margin-top:16px"><h2>Awards</h2>${accts.length ? `<table><tr><th>Client</th><th>Award</th><th>Used</th><th>End date</th><th>Manager <span class="muted small">(confirms the claim)</span></th><th>${monthName(m)}</th><th></th></tr>
     ${accts.map(f => { const rs = rowsFor(f), al = fundAlert(f); return `<tr><td><b>${esc(f.holder_name || '')}</b><div class="muted small">${esc(f.atw_reference ? 'ATW ' + f.atw_reference : f.reference)}</div></td>
       <td>${money(f.award_amount)}</td><td style="min-width:140px"><div class="bar"><i style="width:${funded(f)}%;background:${funded(f) >= 90 ? '#d43b3b' : '#004899'}"></i></div><div class="small muted">${money(f.amount_remaining)} left</div></td>
       <td>${fdatey(f.end_date)}${al ? `<div>${badge(al === 'ending' ? 'pending' : al).replace('Pending', 'Ending soon')}</div>` : ''}</td>
+      <td style="min-width:220px"><input class="mg-name" data-id="${f.id}" placeholder="Name" value="${esc(f.manager_name || '')}" style="width:100%;margin-bottom:4px"><input class="mg-email" data-id="${f.id}" type="email" placeholder="Email" value="${esc(f.manager_email || '')}" style="width:100%">${f.manager_email ? '' : '<div class="small" style="color:#9b1f1f">Needed before invoices can go</div>'}</td>
       <td>${rs.length} session${rs.length === 1 ? '' : 's'}<div class="muted small">${money(rs.reduce((s, l) => s + Number(l.amount), 0))}</div></td>
-      <td style="text-align:right">${rs.length ? `<button class="sm" data-act="atw-sheet" data-id="${f.id}">Claim sheet</button>` : ''}</td></tr>`; }).join('')}</table>`
+      <td style="text-align:right">${rs.length ? `<button class="sm" data-act="atw-sheet" data-id="${f.id}">Claim sheet</button>` : ''}</td></tr>`; }).join('')}</table>
+    <div class="row" style="margin-top:10px"><button class="sm" data-act="mg-save">Save managers</button><span class="muted small">Unsent invoices on that award are checked again when you save.</span></div>`
     : '<div class="empty">No Access to Work accounts yet.</div>'}
   <p class="muted small">The claim sheet lists each session's date, times, hours and cost for the client's Access to Work claim form. Amounts are before VAT; the invoice shows the VAT.</p></div>`;
 }
@@ -632,8 +661,44 @@ async function ACT(act, t) {
     try {
       const r = await fn(act === 'inv-refresh' ? { action: 'refresh' } : { action: act === 'inv-push' ? 'push' : 'send', invoice_id: t.dataset.id });
       await load();
-      return flash(act === 'inv-refresh' ? `Checked ${r.checked} invoice${r.checked === 1 ? '' : 's'}: ${r.changed} changed.` : act === 'inv-push' ? 'Invoice created in the CRM as a draft.' : 'Invoice sent.');
+      const mg = r && r.manager;
+      return flash(act === 'inv-refresh' ? `Checked ${r.checked} invoice${r.checked === 1 ? '' : 's'}: ${r.changed} changed.` : act === 'inv-push' ? 'Invoice created in the CRM as a draft.'
+        : 'Invoice sent.' + (mg && mg.notified ? ` Heads-up emailed to the manager (${mg.notified}).` : mg && mg.error ? ` The manager's heads-up didn't send: ${mg.error}` : ''), !!(mg && mg.error));
     } catch (e) { t.disabled = false; await load(); return flash(e.message, true); }
+  }
+  if (act === 'atw-run') {
+    if (!confirm('Create Access to Work invoices now for every approved session up to yesterday? Nothing is sent to clients until you press Send.')) return;
+    t.disabled = true;
+    const { data: n, error } = await sb.rpc('run_atw_invoices');
+    if (error) { t.disabled = false; return flash(error.message, true); }
+    await load(); return flash(n ? `${n} Access to Work invoice${n === 1 ? '' : 's'} created. Check them below, then send.` : 'Nothing new to invoice for Access to Work.');
+  }
+  if (act === 'atw-recheck') {
+    const { data, error } = await sb.rpc('atw_check_invoice', { p_id: t.dataset.id });
+    if (error) return flash(error.message, true);
+    await load(); return flash((data || []).length ? `Still ${data.length} thing${data.length === 1 ? '' : 's'} to fix.` : 'All checks pass. It can be sent.', !!(data || []).length);
+  }
+  if (act === 'atw-override') {
+    const i = D.invoices.find(x => x.id === t.dataset.id);
+    const why = prompt(`Send ${i.payer_name}'s invoice even though it failed:\n• ${(i.check_issues || []).join('\n• ')}\n\nWhy is it OK to send? (This is logged.)`);
+    if (why === null) return;
+    if (!why.trim()) return flash('Give a reason to send it anyway.', true);
+    const { error } = await sb.rpc('atw_override_check', { p_id: i.id, p_reason: why.trim() });
+    if (error) return flash(error.message, true);
+    await load(); return flash('Override saved. Press Send when ready.');
+  }
+  if (act === 'mg-save') {
+    let n = 0;
+    for (const f of D.funding.filter(x => x.funding_type === 'atw')) {
+      const nm = root.querySelector(`.mg-name[data-id="${f.id}"]`), em = root.querySelector(`.mg-email[data-id="${f.id}"]`);
+      if (!nm || !em) continue;
+      const name = nm.value.trim(), email = em.value.trim().toLowerCase();
+      if ((f.manager_name || '') === name && (f.manager_email || '') === email) continue;
+      const { error } = await sb.rpc('set_funding_manager', { p_funding: f.id, p_name: name, p_email: email });
+      if (error) return flash(`${f.holder_name || f.reference}: ${error.message}`, true);
+      n++;
+    }
+    await load(); return flash(n ? `${n} manager${n === 1 ? '' : 's'} saved.` : 'Nothing changed.');
   }
   if (act === 'inv-paid') {
     const i = D.invoices.find(x => x.id === t.dataset.id);

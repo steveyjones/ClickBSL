@@ -7,6 +7,9 @@
 //   { action: "monthly_run" }            (cron, 1st of the month) put new drafts in the CRM and email finance a summary; at most once every 6 hours
 //   { action: "health_alert" }           (nightly health check) email the latest problems to finance, once per check; reads them from the database, never from the request
 //   { action: "sync_products" }          make each CRM product's price match the Finance → Prices tab (creates the price if missing)
+//   { action: "atw_run" }                (cron, alternate Mondays) put new Access to Work drafts in the CRM and email finance which are ready and which are held; at most once every 6 hours
+// Access to Work invoices: "send" re-runs the check (atw_check_invoice) and refuses while it finds problems, unless finance overrode it with a reason.
+// After a successful send, the award's manager gets a one-off heads-up that Access to Work will email them to confirm the claim.
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type" };
@@ -158,6 +161,60 @@ async function healthAlert() {
   return { notified: await emailStaff("ClickBSL: overnight check found something to look at", html) };
 }
 
+const esc = (x: unknown) => String(x ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]!));
+
+async function contactByEmail(email: string, extra: Record<string, unknown> = {}) {
+  let id = (await crm("GET", `/contacts/search/duplicate?locationId=${LOC}&email=${encodeURIComponent(email)}`).catch(() => ({})))?.contact?.id;
+  if (!id) id = (await crm("POST", "/contacts/upsert", { locationId: LOC, email, ...extra }))?.contact?.id;
+  if (!id) throw new Error("Couldn't find or create the CRM contact for " + email);
+  return id as string;
+}
+
+// One heads-up per invoice to the manager Access to Work will ask to confirm the claim
+async function managerHeadsUp(inv: any) {
+  if (inv.payer_kind !== "atw" || inv.manager_notified_at || !inv.funding_id) return { skipped: true };
+  const { data: f } = await db.from("funding_accounts").select("manager_name, manager_email").eq("id", inv.funding_id).maybeSingle();
+  if (!f?.manager_email) return { skipped: "no manager email" };
+  const first = String(f.manager_name || "").trim().split(/\s+/)[0] || "there";
+  const lines = (inv.lines || []).filter((l: any) => !l.adjustment);
+  const mins = lines.reduce((s: number, l: any) => s + Number(l.minutes || 0), 0);
+  const hours = mins ? `${hm(mins)}, ` : "";
+  const client = esc(inv.payer_name);
+  const html = `<p>Hi ${esc(first)},</p>
+    <p>${client} is submitting an Access to Work claim for BSL support from ClickBSL, covering ${dt(inv.period_start)} to ${dt(inv.period_end)} (${hours}£${Number(inv.total).toFixed(2)}).</p>
+    <p>Access to Work will email you to confirm the support took place. Please approve it when it arrives — it takes about 2 minutes, and the claim can't be paid until you do.</p>
+    <p>Any questions, reply here.</p><p>ClickBSL</p>`;
+  const id = await contactByEmail(f.manager_email, { name: f.manager_name || undefined, source: "ClickBSL Access to Work manager", tags: ["atw-manager"] });
+  await crm("POST", "/conversations/messages", { type: "Email", contactId: id, subject: `Access to Work will email you about ${inv.payer_name}'s claim`, html });
+  await db.from("invoices").update({ manager_notified_at: new Date().toISOString() }).eq("id", inv.id);
+  return { notified: f.manager_email };
+}
+
+async function atwRun() {
+  const cfg = await finance();
+  if (cfg.last_atw_run && Date.now() - new Date(cfg.last_atw_run).getTime() < 6 * 3600e3) return { skipped: "ran recently" };
+  await db.from("app_settings").update({ value: { ...cfg, last_atw_run: new Date().toISOString() } }).eq("key", "finance");
+  const { data: drafts } = await db.from("invoices").select("*").eq("status", "draft").eq("payer_kind", "atw");
+  const ready: string[] = [], held: string[] = [], fails: string[] = [];
+  for (const inv of drafts ?? []) {
+    const { data: iss } = await db.rpc("atw_check_invoice", { p_id: inv.id });
+    const n = (iss ?? []) as string[];
+    if (n.length && !inv.check_override) held.push(`<li><b>${esc(inv.payer_name)}</b> (£${Number(inv.total).toFixed(2)}): ${n.map(esc).join("; ")}</li>`);
+    else ready.push(`<li>${esc(inv.payer_name)}: £${Number(inv.total).toFixed(2)}</li>`);
+    if (!inv.crm_invoice_id) {
+      try { await push(inv); } catch (e) { fails.push(`<li>${esc(inv.payer_name)}: ${esc((e as Error).message)}</li>`); await db.from("invoices").update({ crm_error: String((e as Error).message).slice(0, 500) }).eq("id", inv.id); }
+    }
+  }
+  if (!(drafts ?? []).length) return { drafts: 0 };
+  const html = `<p>Hi,</p><p>This fortnight's Access to Work invoices are in <b>Finance → Access to Work</b>.</p>
+    ${ready.length ? `<p><b>Ready to send (${ready.length}):</b></p><ul>${ready.join("")}</ul>` : ""}
+    ${held.length ? `<p><b>Needs fixing before it can go (${held.length}):</b></p><ul>${held.join("")}</ul>` : ""}
+    ${fails.length ? `<p><b>Couldn't put these in the CRM:</b></p><ul>${fails.join("")}</ul>` : ""}
+    <p>Nothing has been sent to clients. Check each one, then press Send. Managers get their heads-up email when you send.</p><p>— ClickBSL</p>`;
+  const notified = await emailStaff(`ClickBSL: ${ready.length} Access to Work invoice${ready.length === 1 ? "" : "s"} ready${held.length ? `, ${held.length} need fixing` : ""}`, html);
+  return { drafts: (drafts ?? []).length, ready: ready.length, held: held.length, failed: fails.length, notified };
+}
+
 async function refresh(inv: any) {
   if (!inv.crm_invoice_id || inv.status === "void") return { skipped: true };
   const r = await crm("GET", `/invoices/${inv.crm_invoice_id}?altId=${LOC}&altType=location`);
@@ -172,7 +229,7 @@ Deno.serve(async (req) => {
   try { b = await req.json(); } catch (_) { /* empty */ }
   try {
     // refresh (reads the CRM) and monthly_run (cron; rate-limited, only acts on existing drafts) don't need a user; everything else needs finance/admin
-    if (!["refresh", "monthly_run", "health_alert"].includes(b.action)) {
+    if (!["refresh", "monthly_run", "health_alert", "atw_run"].includes(b.action)) {
       const jwt = (req.headers.get("Authorization") ?? "").replace("Bearer ", "");
       const { data: u } = await db.auth.getUser(jwt);
       if (!u?.user) return json({ error: "Please sign in again." }, 401);
@@ -195,12 +252,19 @@ Deno.serve(async (req) => {
     }
     if (b.action === "send") {
       const inv = await one(); const cfg = await finance();
+      if (inv.payer_kind === "atw") {
+        const { data: iss, error } = await db.rpc("atw_check_invoice", { p_id: inv.id });
+        if (error) throw error;
+        if ((iss ?? []).length && !inv.check_override) return json({ error: "This Access to Work invoice needs fixing first: " + (iss as string[]).join("; "), issues: iss }, 409);
+      }
       if (!inv.crm_invoice_id) await push(inv);
       const fresh = await one();
       if (!cfg.crm_user_id) return json({ error: "Sending from here needs a CRM user on the ClickBSL sub-account. Until then, open the invoice in the CRM (Payments → Invoices) and press Send." }, 409);
       await crm("POST", `/invoices/${fresh.crm_invoice_id}/send`, { altId: LOC, altType: "location", userId: cfg.crm_user_id, action: "email", liveMode: true });
       await refresh(fresh);
-      return json({ sent: true });
+      let manager: unknown = null;
+      try { manager = await managerHeadsUp(fresh); } catch (e) { manager = { error: (e as Error).message }; console.error("manager heads-up", (e as Error).message); }
+      return json({ sent: true, manager });
     }
     if (b.action === "mark_paid") {
       const inv = await one();
@@ -221,6 +285,7 @@ Deno.serve(async (req) => {
     if (b.action === "sync_products") return json({ products: await syncProducts() });
     if (b.action === "monthly_run") return json(await monthlyRun());
     if (b.action === "health_alert") return json(await healthAlert());
+    if (b.action === "atw_run") return json(await atwRun());
     if (b.action === "refresh") {
       let q = db.from("invoices").select("*").not("crm_invoice_id", "is", null).in("status", ["draft", "sent", "part_paid"]);
       if (b.invoice_id) q = q.eq("id", String(b.invoice_id));
