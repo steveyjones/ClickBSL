@@ -488,7 +488,7 @@ function invoicesView(D) {
         ${i.crm_invoice_id && ['draft', 'sent', 'part_paid'].includes(i.status) ? `<button class="sm sec" data-act="inv-paid" data-id="${i.id}">Mark paid</button>` : ''}
         ${['draft', 'sent'].includes(i.status) ? `<button class="sm sec" data-act="inv-void" data-id="${i.id}">Void</button>` : ''}
         <button class="sm ghost" data-act="inv-view" data-id="${i.id}">Lines</button></td></tr>
-      ${S.ui.ivopen === i.id ? `<tr><td colspan="7" style="background:#f6f8fc"><table>${(i.lines || []).map(l => `<tr><td class="small">${fdatey(l.date)}</td><td class="small">${esc(l.reference || '')} · ${esc(svc(l.service))}${l.start_time ? ' · ' + esc(l.start_time) : ''} · ${hmin(l.minutes)}${l.deaf_person ? ' · ' + esc(l.deaf_person) : ''}</td><td class="small">${money(l.amount)}</td></tr>`).join('')}</table></td></tr>` : ''}`).join('')}</table>`
+      ${S.ui.ivopen === i.id ? `<tr><td colspan="7" style="background:#f6f8fc"><table>${(i.lines || []).map(l => `<tr><td class="small">${fdatey(l.date)}</td><td class="small">${l.worker ? esc(l.worker) + ' · ' : ''}${esc(l.reference || '')} · ${esc(svc(l.service))}${l.start_time ? ' · ' + esc(l.start_time) : ''} · ${hmin(l.minutes)}${l.deaf_person ? ' · ' + esc(l.deaf_person) : ''}</td><td class="small">${money(l.amount)}</td></tr>`).join('')}</table></td></tr>` : ''}`).join('')}</table>`
     : '<div class="empty">No invoices here.</div>'}
   <p class="muted small">Invoices are created in the CRM and flow into Xero. Card payments through the invoice link update automatically (checked hourly). For bank transfers, use <b>Mark paid</b> here so the CRM, Xero and this page all agree. Never mark it paid only in Xero: that doesn't flow back.</p></div>`;
 }
@@ -548,14 +548,58 @@ function atwInvoicesCard(D) {
     <td style="max-width:340px">${atwHeld(i) ? `<span class="b r">Needs fixing</span><ul class="small" style="margin:6px 0 0 16px;padding:0">${i.check_issues.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`
       : i.check_override ? `<span class="b a">Sent anyway</span><div class="muted small">${esc(i.check_override)}</div>` : '<span class="b g">Ready</span>'}</td>
     <td style="white-space:nowrap;text-align:right">${atwHeld(i) ? `<button class="sm sec" data-act="atw-recheck" data-id="${i.id}">Re-check</button><button class="sm ghost" data-act="atw-override" data-id="${i.id}">Send anyway…</button>`
-      : `<button class="sm" data-act="inv-send" data-id="${i.id}">Send</button>`}</td></tr>`;
+      : `<button class="sm" data-act="inv-send" data-id="${i.id}">Send</button>`}<button class="sm ghost" data-act="atw-form" data-id="${i.id}">Claim form</button></td></tr>`;
   return `<div class="card" style="margin-top:12px"><div class="row" style="justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:8px">
     <div><h2 style="margin:0">Invoices to send</h2><div class="muted small">${FIN().atw_cycle === 'monthly' ? 'Access to Work invoices go out with the monthly run.' : `Created every other Monday for sessions up to the day before. Next run: <b>${fdatey(atwNextRun())}</b>.`}</div></div>
     <button class="sm sec" data-act="atw-run">Create AtW invoices now</button></div>
   ${drafts.length ? `<table style="margin-top:10px"><tr><th>Client</th><th>Sessions</th><th>Total</th><th>Check</th><th></th></tr>${[...held, ...ready].map(row).join('')}</table>`
     : '<div class="empty">No Access to Work invoices waiting to go.</div>'}
-  ${sent.length ? `<h3 style="margin:16px 0 6px">Recently sent</h3><table>${sent.map(i => `<tr><td>${esc(i.payer_name)}<div class="muted small">${esc(i.invoice_number ? 'INV ' + i.invoice_number : '')}</div></td><td class="small">${i.sent_at ? 'Sent ' + fdatey(i.sent_at.slice(0, 10)) : ''}</td><td class="small">${i.manager_notified_at ? 'Manager told ' + fdatey(i.manager_notified_at.slice(0, 10)) : '<span class="muted">Manager not emailed</span>'}</td><td>${invBadge(i)}</td></tr>`).join('')}</table>` : ''}
-  <p class="muted small">Before an invoice can go, it's checked for: an award reference, sessions inside the award dates, the award not overspent, every booking priced on the award's rate card, an approved timesheet for each session, nothing already invoiced, and a client and manager email. When you send, the manager gets a short email saying Access to Work will ask them to confirm the claim.</p></div>`;
+  ${sent.length ? `<h3 style="margin:16px 0 6px">Recently sent</h3><table>${sent.map(i => `<tr><td>${esc(i.payer_name)}<div class="muted small">${esc(i.invoice_number ? 'INV ' + i.invoice_number : '')}</div></td><td class="small">${i.sent_at ? 'Sent ' + fdatey(i.sent_at.slice(0, 10)) : ''}${i.crm_send_alert_at ? '<div style="color:#9b1f1f">Sent from the CRM</div>' : ''}</td>
+    <td class="small">${i.manager_notified_at ? 'Manager told ' + fdatey(i.manager_notified_at.slice(0, 10)) : `<span class="muted">Manager not emailed</span> <button class="sm ghost" data-act="atw-mgr" data-id="${i.id}">Email manager</button>`}</td><td>${invBadge(i)}</td>
+    <td style="text-align:right"><button class="sm ghost" data-act="atw-form" data-id="${i.id}">Claim form</button></td></tr>`).join('')}</table>` : ''}
+  <p class="muted small">Before an invoice can go, it's checked for: an award reference, sessions inside the award dates, the award not overspent, every booking priced on the award's rate card, an approved timesheet for each session, nothing already invoiced, and a client and manager email. When you send, the manager gets a short email saying Access to Work will ask them to confirm the claim. <b>Always send Access to Work invoices from here, not from the CRM</b>: a CRM send skips the check and the manager email, and finance gets an alert.</p></div>`;
+}
+// Working days from a to b (a excluded), less bank holidays: matches private.working_days
+function workDays(a, b) {
+  const hol = new Set(D_bh()), d = new Date(a + 'T12:00:00'), z = new Date(b + 'T12:00:00'); let n = 0;
+  while (d < z) { d.setDate(d.getDate() + 1); const w = d.getDay(); if (w && w < 6 && !hol.has(ymd(d))) n++; }
+  return n;
+}
+const D_bh = () => (S.data && S.data.cfg && S.data.cfg.bank_holidays) || [];
+function atwMoneyCard(D) {
+  const chaseDays = Number(FIN().atw_chase_days || 25), today = todayS();
+  const unpaid = D.invoices.filter(i => i.payer_kind === 'atw' && ['sent', 'part_paid'].includes(i.status)).map(i => ({ i, wd: i.sent_at ? workDays(i.sent_at.slice(0, 10), today) : 0 })).sort((a, b) => b.wd - a.wd);
+  const chase = unpaid.filter(x => x.wd >= chaseDays);
+  S.ui.rem = S.ui.rem || {};
+  const ticked = unpaid.filter(x => S.ui.rem[x.i.id]), tickedTot = ticked.reduce((s, x) => s + owing(x.i), 0);
+  return `<div class="grid g2" style="margin-top:16px">
+    <div class="card"><h2>To chase</h2><div class="muted small">Sent and unpaid for ${chaseDays}+ working days. Access to Work doesn't say when it rejects a claim, so call them about these.</div>
+      ${chase.length ? `<table style="margin-top:8px">${chase.map(({ i, wd }) => `<tr><td><b>${esc(i.payer_name)}</b><div class="muted small">${esc(i.invoice_number ? 'INV ' + i.invoice_number : '')} · ATW ${esc(i.atw_reference || '—')}</div></td><td class="small">${wd} working days<div class="muted">sent ${fdatey(i.sent_at.slice(0, 10))}</div></td><td>${money(owing(i))}</td></tr>`).join('')}</table>`
+        : '<div class="empty">Nothing overdue with Access to Work.</div>'}
+      ${unpaid.length > chase.length ? `<p class="muted small">${unpaid.length - chase.length} more waiting, sent under ${chaseDays} working days ago.</p>` : ''}</div>
+    <div class="card"><h2>Record an Access to Work payment</h2><div class="muted small">Access to Work pays several invoices in one go. Tick the ones on the remittance, then record it: each is marked paid in the CRM and Xero.</div>
+      ${unpaid.length ? `<table style="margin-top:8px">${unpaid.map(({ i }) => `<tr><td><input type="checkbox" data-change="rem-tick" data-id="${i.id}" ${S.ui.rem[i.id] ? 'checked' : ''}></td><td>${esc(i.payer_name)}<div class="muted small">${esc(i.invoice_number ? 'INV ' + i.invoice_number : '')}</div></td><td>${money(owing(i))}</td></tr>`).join('')}</table>
+        <div class="row" style="margin-top:10px;flex-wrap:wrap;gap:8px"><label class="small">Amount received <input id="rem-amt" type="number" step="0.01" style="width:110px" placeholder="${tickedTot.toFixed(2)}"></label>
+          <label class="small">Remittance ref <input id="rem-ref" style="width:140px"></label>
+          <button class="sm" data-act="rem-go" ${ticked.length ? '' : 'disabled'}>Record ${ticked.length || ''} paid${ticked.length ? ' · ' + money(tickedTot) : ''}</button></div>`
+        : '<div class="empty">No unpaid Access to Work invoices.</div>'}</div>
+  </div>`;
+}
+function claimFormHtml(i) {
+  const lines = (i.lines || []).filter(l => !l.adjustment), mins = lines.reduce((s, l) => s + Number(l.minutes || 0), 0);
+  const sig = who => `<div style="flex:1;border:1px solid #cfd8e6;border-radius:8px;padding:12px"><b>${who}</b>
+    <div style="margin-top:18px;border-bottom:1px solid #9aa8bf">Name</div><div style="margin-top:18px;border-bottom:1px solid #9aa8bf">${who.startsWith('Manager') ? 'Job title' : 'Signature'}</div>
+    ${who.startsWith('Manager') ? '<div style="margin-top:18px;border-bottom:1px solid #9aa8bf">Signature</div>' : ''}<div style="margin-top:18px;border-bottom:1px solid #9aa8bf">Date</div></div>`;
+  return `<img src="${LOGO}" alt="ClickBSL"><h1>Access to Work: record of support</h1>
+    <div class="muted">${esc(i.invoice_number ? 'Invoice ' + i.invoice_number : 'Draft invoice')} · ${fdatey(i.period_start)} to ${fdatey(i.period_end)} · supplier ClickBSL</div>
+    <div class="box"><div><b>Client</b><br>${esc(i.payer_name)}<br>Access to Work reference <b>${esc(i.atw_reference || '—')}</b></div><div><b>Total claimed</b><br>${money(i.total)}${Number(i.vat) ? ` incl. VAT ${money(i.vat)}` : ''}<br>${hmin(mins)} of support</div></div>
+    <table><tr><th>Date</th><th>Support worker</th><th>Service</th><th>Start</th><th>Finish</th><th>Hours</th><th class="r">Cost (net)</th></tr>
+    ${lines.map(l => `<tr><td>${fdatey(l.date)}</td><td>${esc(l.worker || '')}${l.late_cancel ? ' <span class="muted">(late cancellation)</span>' : ''}</td><td>${l.support_type === 'csw' ? 'Communication support' : 'BSL interpreting'} · ${esc(svc(l.service))}</td>
+      <td>${esc(l.ts_start || l.start_time || '')}</td><td>${esc(l.ts_end || '')}</td><td>${(Number(l.minutes || 0) / 60).toFixed(2)}</td><td class="r">${money(l.amount)}</td></tr>`).join('')}
+    <tr class="tot"><td colspan="6">Net</td><td class="r">${money(i.subtotal)}</td></tr>${Number(i.vat) ? `<tr class="tot"><td colspan="6">VAT</td><td class="r">${money(i.vat)}</td></tr>` : ''}<tr class="tot"><td colspan="6">Total</td><td class="r">${money(i.total)}</td></tr></table>
+    <h2>Confirmation</h2><p>We confirm the support above was provided on the dates and times shown.</p>
+    <div style="display:flex;gap:16px;margin-top:8px">${sig('Client')}${sig('Manager or workplace contact')}</div>
+    <div class="note">Claim online: upload the ClickBSL invoice to your Access to Work claim; Access to Work then emails your manager to approve it. Claim on paper: sign this sheet with your manager and send it with your claim form and the invoice.</div>`;
 }
 function atwView(D) {
   const m = S.ui.amonth || lastMonth(), a = monthStart(m), z = monthEnd(m);
@@ -564,6 +608,7 @@ function atwView(D) {
   return `<div class="row" style="justify-content:space-between;align-items:flex-end"><h1 style="margin:0">Access to Work</h1>
     <div class="row"><label class="small">Claim month <input type="month" value="${m}" data-change="amonth"></label><button class="sm sec" data-act="atw-csv">Export month CSV</button></div></div>
   ${atwInvoicesCard(D)}
+  ${atwMoneyCard(D)}
   <div class="card" style="margin-top:16px"><h2>Awards</h2>${accts.length ? `<table><tr><th>Client</th><th>Award</th><th>Used</th><th>End date</th><th>Manager <span class="muted small">(confirms the claim)</span></th><th>${monthName(m)}</th><th></th></tr>
     ${accts.map(f => { const rs = rowsFor(f), al = fundAlert(f); return `<tr><td><b>${esc(f.holder_name || '')}</b><div class="muted small">${esc(f.atw_reference ? 'ATW ' + f.atw_reference : f.reference)}</div></td>
       <td>${money(f.award_amount)}</td><td style="min-width:140px"><div class="bar"><i style="width:${funded(f)}%;background:${funded(f) >= 90 ? '#d43b3b' : '#004899'}"></i></div><div class="small muted">${money(f.amount_remaining)} left</div></td>
@@ -1024,6 +1069,26 @@ async function ACT(act, t) {
     const { data: n, error } = await sb.rpc('run_atw_invoices');
     if (error) { t.disabled = false; return flash(error.message, true); }
     await load(); return flash(n ? `${n} Access to Work invoice${n === 1 ? '' : 's'} created. Check them below, then send.` : 'Nothing new to invoice for Access to Work.');
+  }
+  if (act === 'atw-form') { const i = D.invoices.find(x => x.id === t.dataset.id); return printDoc('Access to Work record ' + (i.invoice_number || i.payer_name), claimFormHtml(i)); }
+  if (act === 'atw-mgr') {
+    t.disabled = true;
+    try { const r = await fn({ action: 'manager_headsup', invoice_id: t.dataset.id }); await load(); return flash(`Heads-up emailed to the manager (${r.notified}).`); }
+    catch (e) { t.disabled = false; return flash(e.message, true); }
+  }
+  if (act === 'rem-tick') { S.ui.rem = S.ui.rem || {}; S.ui.rem[t.dataset.id] = t.checked; return draw(); }
+  if (act === 'rem-go') {
+    const ids = Object.keys(S.ui.rem || {}).filter(k => S.ui.rem[k]), invs = D.invoices.filter(i => ids.includes(i.id) && ['sent', 'part_paid'].includes(i.status));
+    if (!invs.length) return flash('Tick the invoices on the remittance.', true);
+    const due = invs.reduce((s, i) => s + owing(i), 0), amtV = root.querySelector('#rem-amt').value, ref = root.querySelector('#rem-ref').value.trim();
+    const amt = amtV === '' ? due : Number(amtV);
+    if (Math.abs(amt - due) > 0.005 && !confirm(`The remittance is ${money(amt)} but the ticked invoices come to ${money(due)}. Each ticked invoice will be marked paid in full. Carry on?`)) return;
+    if (!confirm(`Mark ${invs.length} invoice${invs.length === 1 ? '' : 's'} paid (${money(due)})${ref ? ' for remittance ' + ref : ''}?`)) return;
+    t.disabled = true; let ok = 0; const fails = [];
+    const note = `Access to Work remittance${ref ? ' ' + ref : ''}, recorded by ${[S.me.first_name, S.me.last_name].filter(Boolean).join(' ')}`;
+    for (const i of invs) { try { await fn({ action: 'mark_paid', invoice_id: i.id, mode: 'bank_transfer', note }); ok++; } catch (e) { fails.push(`${i.payer_name}: ${e.message}`); } }
+    S.ui.rem = {}; await load();
+    return flash(fails.length ? `${ok} marked paid. ${fails.length} failed: ${fails[0]}` : `${ok} invoice${ok === 1 ? '' : 's'} marked paid. Match the payment to them in Xero.`, !!fails.length);
   }
   if (act === 'atw-recheck') {
     const { data, error } = await sb.rpc('atw_check_invoice', { p_id: t.dataset.id });

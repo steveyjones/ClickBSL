@@ -10,6 +10,8 @@
 //   { action: "atw_run" }                (cron, alternate Mondays) put new Access to Work drafts in the CRM and email finance which are ready and which are held; at most once every 6 hours
 // Access to Work invoices: "send" re-runs the check (atw_check_invoice) and refuses while it finds problems, unless finance overrode it with a reason.
 // After a successful send, the award's manager gets a one-off heads-up that Access to Work will email them to confirm the claim.
+//   { action: "manager_headsup", invoice_id }  send that heads-up by hand (for an AtW invoice sent another way)
+// Finance sends set invoices.sent_from_finance; the hourly refresh emails finance if an AtW invoice turns up sent without it.
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type" };
@@ -29,6 +31,36 @@ const SVC: Record<string, string> = { onsite: "In-person", remote: "Remote video
 const hm = (m: number) => !m ? "" : m < 60 ? `${m}m` : `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ""}`;
 const dt = (d: string) => new Date(d + "T12:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 const month = (d: string) => new Date(d + "T12:00:00Z").toLocaleDateString("en-GB", { month: "long", year: "numeric" });
+
+// One invoice line per session in the layout Access to Work expects: who did it, the day, hours at the rate.
+// Mileage, travel time and expenses go on their own lines. Every item is qty 1 so totals always match the ledger.
+const UNIT: Record<string, string> = { half_day: "half day", full_day: "full day", appointment: "appointment" };
+const money2 = (n: number) => `£${n.toFixed(2)}`;
+const hrsTxt = (m: number) => { const h = Math.round(m / 60 * 100) / 100; return `${h} hr${h === 1 ? "" : "s"}`; };
+function lineItems(l: any): { name: string; description: string; amount: number }[] {
+  const role = l.support_type === "csw" ? "Communication support worker" : "BSL interpreter";
+  const who = l.worker ? ` – ${l.worker}` : "";
+  const when = [l.ts_start && l.ts_end ? `${l.ts_start}–${l.ts_end}` : l.start_time, SVC[l.service]].filter(Boolean).join(" · ");
+  const tail = [l.reference, l.deaf_person && `for ${l.deaf_person}`].filter(Boolean).join(" · ");
+  const amount = Number(l.amount);
+  if (l.adjustment) return [{ name: `Adjustment · ${dt(l.date)}`, description: [l.description, l.reference].filter(Boolean).join(" · "), amount }];
+  if (l.late_cancel) return [{ name: `Late cancellation${who} · ${dt(l.date)}`, description: [when, tail].filter(Boolean).join(" · "), amount }];
+  const q = l.quote;
+  const fallback = [{ name: `${role}${who} · ${dt(l.date)}`,
+    description: [when, hm(l.minutes) && `${hm(l.minutes)} billed`, tail, l.description && !/^Charge: \d+ min$/.test(l.description) ? l.description.replace(/^Charge: \d+ min,?\s*/, "incl. ") : ""].filter(Boolean).join(" · "), amount }];
+  if (!q) return fallback;
+  const time = Number(q.client_time || 0), rate = Number(q.client_rate || 0), unit = q.client_unit || "hourly", mins = Number(q.billable ?? l.minutes ?? 0);
+  const prem = q.client_premium ? ` incl. ${q.client_premium_pct ? `+${q.client_premium_pct}% ` : ""}${String(q.client_premium).replace(/_/g, " ")}` : "";
+  const basis = unit === "per_minute" ? `${mins} min${rate ? ` at £${rate}/min` : ""}`
+    : UNIT[unit] ? `${UNIT[unit]} (${hrsTxt(mins)})` : `${hrsTxt(mins)}${rate ? ` at ${money2(rate)}/hr` : ""}`;
+  const out = [{ name: `${role}${who} · ${dt(l.date)}`, description: [`${basis}${prem}`, when, tail].filter(Boolean).join(" · "), amount: time }];
+  for (const [k, label] of [["client_mileage", "Mileage"], ["client_travel", "Travel time"], ["client_expenses", "Expenses"]]) {
+    const v = Number(q[k] || 0);
+    if (v) out.push({ name: `${label} · ${dt(l.date)}`, description: [l.worker, l.reference].filter(Boolean).join(" · "), amount: v });
+  }
+  const sum = out.reduce((s, x) => s + x.amount, 0);
+  return Math.abs(sum - amount) < 0.005 ? out : fallback;
+}
 
 async function finance() { const { data } = await db.from("app_settings").select("value").eq("key", "finance").maybeSingle(); return data?.value ?? {}; }
 
@@ -59,14 +91,10 @@ async function push(inv: any) {
   const c = await contactFor(inv);
   const vat = Number(cfg.vat_rate || 0);
   const taxes = vat > 0 ? [{ _id: "uk-vat-" + vat, name: "VAT", rate: vat, calculation: "exclusive", description: `VAT ${vat}%` }] : undefined;
-  const items = (inv.lines || []).map((l: any) => ({
-    name: `${SVC[l.service] || "BSL interpreting"} · ${dt(l.date)}`,
-    description: [l.reference, l.start_time, hm(l.minutes) && `${hm(l.minutes)} billed`, l.deaf_person && `for ${l.deaf_person}`, l.description && !/^Charge: \d+ min$/.test(l.description) ? l.description.replace(/^Charge: \d+ min,?\s*/, "incl. ") : ""].filter(Boolean).join(" · "),
-    amount: Number(l.amount), qty: 1, currency: "GBP", type: "one_time", ...(taxes ? { taxes } : {}),
-  }));
+  const items = (inv.lines || []).flatMap((l: any) => lineItems(l)).map((it: any) => ({ ...it, qty: 1, currency: "GBP", type: "one_time", ...(taxes ? { taxes } : {}) }));
   const notes = [cfg.invoice_note, inv.po_number && `PO number: ${inv.po_number}`, inv.atw_reference && `Access to Work reference: ${inv.atw_reference}`, `Sessions ${dt(inv.period_start)} – ${dt(inv.period_end)}.`].filter(Boolean).join("<br>");
   const body = {
-    altId: LOC, altType: "location", name: `ClickBSL – ${inv.payer_name} – ${month(inv.period_end)}`, title: "INVOICE",
+    altId: LOC, altType: "location", name: inv.payer_kind === "atw" ? `ClickBSL – ${inv.payer_name} – ${dt(inv.period_start)} to ${dt(inv.period_end)}` : `ClickBSL – ${inv.payer_name} – ${month(inv.period_end)}`, title: "INVOICE",
     businessDetails: settings.businessDetails, currency: "GBP", items, discount: { type: "percentage", value: 0 },
     termsNotes: `<p>${notes}</p>`,
     contactDetails: { id: c.id, name: c.name, email: c.email, phoneNo: c.phone, ...(c.company ? { companyName: c.company } : {}) },
@@ -261,6 +289,7 @@ Deno.serve(async (req) => {
       const fresh = await one();
       if (!cfg.crm_user_id) return json({ error: "Sending from here needs a CRM user on the ClickBSL sub-account. Until then, open the invoice in the CRM (Payments → Invoices) and press Send." }, 409);
       await crm("POST", `/invoices/${fresh.crm_invoice_id}/send`, { altId: LOC, altType: "location", userId: cfg.crm_user_id, action: "email", liveMode: true });
+      await db.from("invoices").update({ sent_from_finance: new Date().toISOString() }).eq("id", fresh.id);
       await refresh(fresh);
       let manager: unknown = null;
       try { manager = await managerHeadsUp(fresh); } catch (e) { manager = { error: (e as Error).message }; console.error("manager heads-up", (e as Error).message); }
@@ -282,6 +311,14 @@ Deno.serve(async (req) => {
       if (inv.crm_invoice_id) await crm("POST", `/invoices/${inv.crm_invoice_id}/void`, { altId: LOC, altType: "location" }).catch((e) => console.error("crm void", e.message));
       return json({ void: true });
     }
+    if (b.action === "manager_headsup") {
+      const inv = await one();
+      if (inv.payer_kind !== "atw" || !["sent", "part_paid", "paid"].includes(inv.status)) throw new Error("Only for Access to Work invoices that have been sent");
+      if (inv.manager_notified_at) throw new Error("The manager has already been emailed about this invoice");
+      const r: any = await managerHeadsUp(inv);
+      if (r.skipped) throw new Error(r.skipped === "no manager email" ? "Add the manager's email in the Awards table first" : "Couldn't email the manager");
+      return json(r);
+    }
     if (b.action === "sync_products") return json({ products: await syncProducts() });
     if (b.action === "monthly_run") return json(await monthlyRun());
     if (b.action === "health_alert") return json(await healthAlert());
@@ -290,11 +327,24 @@ Deno.serve(async (req) => {
       let q = db.from("invoices").select("*").not("crm_invoice_id", "is", null).in("status", ["draft", "sent", "part_paid"]);
       if (b.invoice_id) q = q.eq("id", String(b.invoice_id));
       const { data } = await q;
-      let changed = 0, errors = 0;
+      let changed = 0, errors = 0; const viaCrm: any[] = [];
       for (const inv of data ?? []) {
-        try { const r: any = await refresh(inv); if (r.status && r.status !== inv.status) changed++; } catch (e) { errors++; console.error(inv.id, (e as Error).message); }
+        try {
+          const r: any = await refresh(inv); if (r.status && r.status !== inv.status) changed++;
+          // safety net: an AtW invoice sent with the CRM's own Send button skipped the check and the manager heads-up
+          if (inv.payer_kind === "atw" && inv.status === "draft" && r.status && !["draft", "void"].includes(r.status) && !inv.sent_from_finance && !inv.crm_send_alert_at) {
+            viaCrm.push(inv);
+            await db.from("invoices").update({ crm_send_alert_at: new Date().toISOString() }).eq("id", inv.id);
+          }
+        } catch (e) { errors++; console.error(inv.id, (e as Error).message); }
       }
-      return json({ checked: (data ?? []).length, changed, errors });
+      if (viaCrm.length) {
+        const li = viaCrm.map((i) => `<li><b>${esc(i.payer_name)}</b> (£${Number(i.total).toFixed(2)})${(i.check_issues || []).length && !i.check_override ? ` — it had problems: ${(i.check_issues as string[]).map(esc).join("; ")}` : ""}</li>`).join("");
+        await emailStaff(`ClickBSL: ${viaCrm.length} Access to Work invoice${viaCrm.length === 1 ? " was" : "s were"} sent from the CRM`,
+          `<p>Hi,</p><p>These Access to Work invoices were sent with the Send button in the CRM, not from <b>Finance → Access to Work</b>, so they skipped the check and the manager wasn't emailed:</p><ul>${li}</ul>
+          <p>Check them. If they're right, open Finance → Access to Work and press <b>Email manager</b> on each one under Recently sent. Next time, send Access to Work invoices from Finance.</p><p>— ClickBSL</p>`).catch((e) => console.error("crm-send alert", e.message));
+      }
+      return json({ checked: (data ?? []).length, changed, errors, sent_from_crm: viaCrm.length });
     }
     return json({ error: "Unknown action" }, 400);
   } catch (e) {
