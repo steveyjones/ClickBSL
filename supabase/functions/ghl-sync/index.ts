@@ -143,7 +143,7 @@ function ghlClient(token, locationId = GHL_LOCATION_ID) {
       if (res.status === 429 || res.status >= 500) { await new Promise((r) => setTimeout(r, 500 * 2 ** attempt)); continue; }
       const text = await res.text();
       const json = text ? JSON.parse(text) : {};
-      if (!res.ok) throw new Error(`GHL ${method} ${path} -> ${res.status}: ${text.slice(0, 300)}`);
+      if (!res.ok) throw new Error(`GHL ${method} ${path} -> ${res.status}: ${text.slice(0, 600)}`);
       return json;
     }
     throw new Error(`GHL ${method} ${path} -> rate limited`);
@@ -162,6 +162,9 @@ function ghlClient(token, locationId = GHL_LOCATION_ID) {
       } catch (e) {
         // Two syncs of a brand-new row can race (insert + immediate update): the loser finds the record and updates it instead
         if (!/same value/i.test(String(e))) throw e;
+        // the CRM names the existing record in the error: use it straight away (its search can lag behind a create by several seconds)
+        const named = String(e).match(/"conflictingRecordId"\s*:\s*"([A-Za-z0-9]+)"/)?.[1];
+        if (named) { await this.updateRecord(object, named, row, fields); return { id: named }; }
         await new Promise((r) => setTimeout(r, 1500));
         const again = await call("POST", `/objects/${key}/records/search`, { locationId, page: 1, pageLimit: 100, query: String(ref) });
         const twin = (again.records || []).find((r) => String(r.properties?.[uniqueKey]).toLowerCase() === String(ref).toLowerCase());
