@@ -95,7 +95,7 @@ async function push(inv: any) {
   const bank = String(cfg.bank_details || "").trim();
   const notes = [cfg.invoice_note, inv.po_number && `PO number: ${inv.po_number}`, inv.atw_reference && `Access to Work reference: ${inv.atw_reference}`, `Sessions ${dt(inv.period_start)} – ${dt(inv.period_end)}.`,
     bank && `<br><b>Pay by bank transfer</b><br>${bank.split(/\r?\n/).map((x) => x.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]!))).join("<br>")}`,
-    cfg.company_number && `<br><small>Click BSL Limited · Registered in England and Wales · Company number ${String(cfg.company_number).replace(/[^0-9A-Za-z]/g, "")}</small>`].filter(Boolean).join("<br>");
+    cfg.company_number && `<br><small>${esc(cfg.legal_name || "ClickBSL Limited")} · Registered in England and Wales · Company number ${String(cfg.company_number).replace(/[^0-9A-Za-z]/g, "")}</small>`].filter(Boolean).join("<br>");
   const body = {
     altId: LOC, altType: "location", name: inv.payer_kind === "atw" ? `ClickBSL – ${inv.payer_name} – ${dt(inv.period_start)} to ${dt(inv.period_end)}` : `ClickBSL – ${inv.payer_name} – ${month(inv.period_end)}`, title: "INVOICE",
     businessDetails: settings.businessDetails, currency: "GBP", items, discount: { type: "percentage", value: 0 },
