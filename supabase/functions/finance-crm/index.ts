@@ -149,11 +149,19 @@ async function atwRenumber(inv: any) {
   const r = await crm("GET", `/invoices/${inv.crm_invoice_id}?altId=${LOC}&altType=location`);
   if (r.status !== "draft") return { skipped: "not a draft in the CRM" };
   const cur = String(r.invoiceNumber ?? "");
-  if (/-A-[12]-[A-Z][a-z]{2}$/.test(cur)) {
+  // The CRM's own counter can repeat a number already used by an AtW invoice (they were renumbered), so the 3-digit part must be unused
+  const { data: others } = await db.from("invoices").select("id, invoice_number, created_at").not("invoice_number", "is", null).neq("id", inv.id);
+  const seqOf = (s: unknown) => { const m = String(s ?? "").match(/^\D*(\d+)/); return m ? parseInt(m[1], 10) : NaN; };
+  const used = new Set((others ?? []).map((o: any) => seqOf(o.invoice_number)).filter((n: number) => Number.isFinite(n)));
+  // an already-numbered invoice keeps its number unless an older invoice has it
+  const usedBefore = new Set((others ?? []).filter((o: any) => o.created_at < inv.created_at).map((o: any) => seqOf(o.invoice_number)));
+  if (/-A-[12]-[A-Z][a-z]{2}$/.test(cur) && !usedBefore.has(seqOf(cur))) {
     if (inv.invoice_number !== cur) await db.from("invoices").update({ invoice_number: cur }).eq("id", inv.id);
     return { invoice_number: cur, already: true };
   }
-  const num = atwNumberFor(inv, cur);
+  let seq = seqOf(cur);
+  if (!Number.isFinite(seq) || used.has(seq)) seq = Math.max(0, ...used) + 1;
+  const num = atwNumberFor(inv, seq);
   if (!num) return { skipped: "no number" };
   const cd = r.contactDetails || {};
   const body: any = {
