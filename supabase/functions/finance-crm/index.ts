@@ -11,6 +11,7 @@
 // Access to Work invoices: "send" re-runs the check (atw_check_invoice) and refuses while it finds problems, unless finance overrode it with a reason.
 // After a successful send, the award's manager gets a one-off heads-up that Access to Work will email them to confirm the claim.
 //   { action: "atw_renumber" }           (finance) give Access to Work drafts already in the CRM George's number, e.g. INV-034-A-1-Dec
+//   { action: "atw_relayout" }           re-save Access to Work drafts in the CRM with lines as hourly rate x billed hours (totals unchanged; drafts only)
 //   { action: "manager_headsup", invoice_id }  send that heads-up by hand (for an AtW invoice sent another way)
 // Finance sends set invoices.sent_from_finance; the hourly refresh emails finance if an AtW invoice turns up sent without it.
 import { createClient } from "npm:@supabase/supabase-js@2";
@@ -34,11 +35,26 @@ const dt = (d: string) => new Date(d + "T12:00:00Z").toLocaleDateString("en-GB",
 const month = (d: string) => new Date(d + "T12:00:00Z").toLocaleDateString("en-GB", { month: "long", year: "numeric" });
 
 // One invoice line per session in the layout Access to Work expects: who did it, the day, hours at the rate.
-// Mileage, travel time and expenses go on their own lines. Every item is qty 1 so totals always match the ledger.
+// Mileage, travel time and expenses go on their own lines. Sessions show as rate x billed hours where that gives the exact charge, else qty 1, so totals always match the ledger.
 const UNIT: Record<string, string> = { half_day: "half day", full_day: "full day", appointment: "appointment" };
 const money2 = (n: number) => `£${n.toFixed(2)}`;
 const hrsTxt = (m: number) => { const h = Math.round(m / 60 * 100) / 100; return `${h} hr${h === 1 ? "" : "s"}`; };
-function lineItems(l: any): { name: string; description: string; amount: number }[] {
+// Show a session as hourly rate x billed hours (price = rate, quantity = hours) when that reproduces the charge exactly;
+// otherwise (flat charges, odd amounts) keep it as one line at quantity 1.
+function perHour(it: { name: string; description: string; amount: number }, rate: number, hours: number) {
+  const q = Math.round(hours * 100) / 100;
+  if (rate > 0 && q > 0 && Math.abs(Math.round(rate * q * 100) / 100 - it.amount) < 0.005) return { ...it, amount: rate, qty: q };
+  return it;
+}
+function sessionAsRate(l: any, it: { name: string; description: string; amount: number }) {
+  const mins = Number(l.minutes || 0);
+  if (!mins) return it;
+  const m = String(l.description || "").match(/at £([\d.]+)\/hr(?:\s*x\s*(\d+)\s*interpreters?)?/i);
+  const n = m && m[2] ? Number(m[2]) : 1;
+  if (m) return perHour(it, Number(m[1]), mins / 60 * n);
+  return perHour(it, Math.round(it.amount / (mins / 60) * 100) / 100, mins / 60);
+}
+function lineItems(l: any): { name: string; description: string; amount: number; qty?: number }[] {
   const role = l.support_type === "csw" ? "Communication support worker" : "BSL interpreter";
   const who = l.worker ? ` – ${l.worker}` : "";
   const when = [l.ts_start && l.ts_end ? `${l.ts_start}–${l.ts_end}` : l.start_time, SVC[l.service]].filter(Boolean).join(" · ");
@@ -49,18 +65,20 @@ function lineItems(l: any): { name: string; description: string; amount: number 
   const q = l.quote;
   const fallback = [{ name: `${role}${who} · ${dt(l.date)}`,
     description: [when, hm(l.minutes) && `${hm(l.minutes)} billed`, tail, l.description && !/^Charge: \d+ min$/.test(l.description) ? l.description.replace(/^Charge: \d+ min,?\s*/, "incl. ") : ""].filter(Boolean).join(" · "), amount }];
-  if (!q) return fallback;
+  if (!q) return fallback.map((it) => sessionAsRate(l, it));
   const time = Number(q.client_time || 0), rate = Number(q.client_rate || 0), unit = q.client_unit || "hourly", mins = Number(q.billable ?? l.minutes ?? 0);
   const prem = q.client_premium ? ` incl. ${q.client_premium_pct ? `+${q.client_premium_pct}% ` : ""}${String(q.client_premium).replace(/_/g, " ")}` : "";
   const basis = unit === "per_minute" ? `${mins} min${rate ? ` at £${rate}/min` : ""}`
     : UNIT[unit] ? `${UNIT[unit]} (${hrsTxt(mins)})` : `${hrsTxt(mins)}${rate ? ` at ${money2(rate)}/hr` : ""}`;
-  const out = [{ name: `${role}${who} · ${dt(l.date)}`, description: [`${basis}${prem}`, when, tail].filter(Boolean).join(" · "), amount: time }];
+  const out: { name: string; description: string; amount: number; qty?: number }[] = [{ name: `${role}${who} · ${dt(l.date)}`, description: [`${basis}${prem}`, when, tail].filter(Boolean).join(" · "), amount: time }];
   for (const [k, label] of [["client_mileage", "Mileage"], ["client_travel", "Travel time"], ["client_expenses", "Expenses"]]) {
     const v = Number(q[k] || 0);
     if (v) out.push({ name: `${label} · ${dt(l.date)}`, description: [l.worker, l.reference].filter(Boolean).join(" · "), amount: v });
   }
   const sum = out.reduce((s, x) => s + x.amount, 0);
-  return Math.abs(sum - amount) < 0.005 ? out : fallback;
+  if (Math.abs(sum - amount) >= 0.005) return fallback.map((it) => sessionAsRate(l, it));
+  if (unit === "hourly" && rate && !prem) out[0] = perHour(out[0], rate, mins / 60);
+  return out;
 }
 
 async function finance() { const { data } = await db.from("app_settings").select("value").eq("key", "finance").maybeSingle(); return data?.value ?? {}; }
@@ -109,7 +127,7 @@ async function push(inv: any) {
   const c = await contactFor(inv);
   const vat = Number(cfg.vat_rate || 0);
   const taxes = vat > 0 ? [{ _id: "uk-vat-" + vat, name: "VAT", rate: vat, calculation: "exclusive", description: `VAT ${vat}%` }] : undefined;
-  const items = (inv.lines || []).flatMap((l: any) => lineItems(l)).map((it: any) => ({ ...it, qty: 1, currency: "GBP", type: "one_time", ...(taxes ? { taxes } : {}) }));
+  const items = (inv.lines || []).flatMap((l: any) => lineItems(l)).map((it: any) => ({ ...it, qty: it.qty ?? 1, currency: "GBP", type: "one_time", ...(taxes ? { taxes } : {}) }));
   const bank = String(cfg.bank_details || "").trim();
   const notes = [cfg.invoice_note, inv.po_number && `PO number: ${inv.po_number}`, inv.atw_reference && `Access to Work reference: ${inv.atw_reference}`, `Sessions ${dt(inv.period_start)} – ${dt(inv.period_end)}.`,
     bank && `<br><b>Pay by bank transfer</b><br>${bank.split(/\r?\n/).map((x) => x.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]!))).join("<br>")}`,
@@ -332,7 +350,7 @@ Deno.serve(async (req) => {
   try { b = await req.json(); } catch (_) { /* empty */ }
   try {
     // refresh (reads the CRM) and monthly_run (cron; rate-limited, only acts on existing drafts) don't need a user; everything else needs finance/admin
-    if (!["refresh", "monthly_run", "health_alert", "atw_run"].includes(b.action)) {
+    if (!["refresh", "monthly_run", "health_alert", "atw_run", "atw_relayout"].includes(b.action)) {
       const jwt = (req.headers.get("Authorization") ?? "").replace("Bearer ", "");
       const { data: u } = await db.auth.getUser(jwt);
       if (!u?.user) return json({ error: "Please sign in again." }, 401);
@@ -403,6 +421,34 @@ Deno.serve(async (req) => {
         catch (e) { out.push({ payer: inv.payer_name, error: (e as Error).message }); }
       }
       return json({ renumbered: out });
+    }
+    if (b.action === "atw_relayout") {
+      // re-save Access to Work drafts already in the CRM with the rate x hours lines; number, notes and total stay the same
+      const { data } = await db.from("invoices").select("*").eq("status", "draft").eq("payer_kind", "atw").not("crm_invoice_id", "is", null);
+      const out: any[] = [];
+      for (const inv of data ?? []) {
+        try {
+          const r = await crm("GET", `/invoices/${inv.crm_invoice_id}?altId=${LOC}&altType=location`);
+          if (r.status !== "draft") { out.push({ payer: inv.payer_name, skipped: "not a draft in the CRM" }); continue; }
+          const cfg = await finance(); const vat = Number(cfg.vat_rate || 0);
+          const taxes = vat > 0 ? [{ _id: "uk-vat-" + vat, name: "VAT", rate: vat, calculation: "exclusive", description: `VAT ${vat}%` }] : undefined;
+          const items = (inv.lines || []).flatMap((l: any) => lineItems(l)).map((it: any) => ({ name: it.name, description: it.description, amount: it.amount, qty: it.qty ?? 1, currency: "GBP", type: "one_time", ...(taxes ? { taxes } : {}) }));
+          const sum = Math.round(items.reduce((s: number, it: any) => s + it.amount * it.qty, 0) * 100) / 100;
+          if (Math.abs(sum - Number(r.total)) > 0.005) { out.push({ payer: inv.payer_name, skipped: `lines come to ${sum}, CRM total ${r.total}` }); continue; }
+          const cd = r.contactDetails || {};
+          const u = await crm("PUT", `/invoices/${inv.crm_invoice_id}`, {
+            altId: LOC, altType: "location", name: r.name, title: r.title || "INVOICE", currency: r.currency || "GBP",
+            invoiceNumber: r.invoiceNumber, invoiceNumberPrefix: r.invoiceNumberPrefix || "INV-",
+            businessDetails: r.businessDetails, termsNotes: r.termsNotes, discount: r.discount || { type: "percentage", value: 0 },
+            contactDetails: { id: cd.id, name: cd.name, email: cd.email, ...(toE164(cd.phoneNo) ? { phoneNo: toE164(cd.phoneNo) } : {}), ...(cd.companyName ? { companyName: cd.companyName } : {}) },
+            invoiceItems: items, issueDate: String(r.issueDate).slice(0, 10), dueDate: String(r.dueDate).slice(0, 10), liveMode: r.liveMode ?? true,
+          });
+          if (Math.abs(Number(u.total) - Number(r.total)) > 0.005) throw new Error(`Total changed (${r.total} → ${u.total})`);
+          await db.from("invoices").update({ synced_at: new Date().toISOString() }).eq("id", inv.id);
+          out.push({ payer: inv.payer_name, number: u.invoiceNumber, total: u.total, per_hour: items.filter((i: any) => i.qty !== 1).length, lines: items.length });
+        } catch (e) { out.push({ payer: inv.payer_name, error: (e as Error).message }); }
+      }
+      return json({ relayout: out });
     }
     if (b.action === "sync_products") return json({ products: await syncProducts() });
     if (b.action === "monthly_run") return json(await monthlyRun());
