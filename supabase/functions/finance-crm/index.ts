@@ -10,6 +10,7 @@
 //   { action: "atw_run" }                (cron, alternate Mondays) put new Access to Work drafts in the CRM and email finance which are ready and which are held; at most once every 6 hours
 // Access to Work invoices: "send" re-runs the check (atw_check_invoice) and refuses while it finds problems, unless finance overrode it with a reason.
 // After a successful send, the award's manager gets a one-off heads-up that Access to Work will email them to confirm the claim.
+//   { action: "atw_renumber" }           (finance) give Access to Work drafts already in the CRM George's number, e.g. INV-034-A-1-Dec
 //   { action: "manager_headsup", invoice_id }  send that heads-up by hand (for an AtW invoice sent another way)
 // Finance sends set invoices.sent_from_finance; the hourly refresh emails finance if an AtW invoice turns up sent without it.
 import { createClient } from "npm:@supabase/supabase-js@2";
@@ -64,6 +65,23 @@ function lineItems(l: any): { name: string; description: string; amount: number 
 
 async function finance() { const { data } = await db.from("app_settings").select("value").eq("key", "finance").maybeSingle(); return data?.value ?? {}; }
 
+// The CRM only takes phone numbers in international (E.164) form, e.g. +447700900123.
+// UK numbers are usually typed as 07700 900123 or 020 8064 0192, so turn those into +44 form.
+// Anything we can't make sense of is left off the invoice rather than failing it.
+function toE164(raw: unknown): string {
+  let d = String(raw ?? "").trim();
+  if (!d) return "";
+  const plus = d.startsWith("+");
+  d = d.replace(/\(0\)/g, "").replace(/\D/g, "");
+  if (!d) return "";
+  if (plus) return /^[1-9]\d{7,14}$/.test(d) ? "+" + d : "";
+  if (d.startsWith("00")) { d = d.slice(2); return /^[1-9]\d{7,14}$/.test(d) ? "+" + d : ""; }
+  if (d.startsWith("44") && d.length >= 12 && d.length <= 13) return "+" + d;
+  if (d.startsWith("0") && (d.length === 11 || d.length === 10)) return "+44" + d.slice(1);
+  if (/^7\d{9}$/.test(d)) return "+44" + d;
+  return "";
+}
+
 async function contactFor(inv: any): Promise<{ id: string; name: string; email: string; phone: string; company?: string }> {
   let p: any = null;
   if (inv.person_id) ({ data: p } = await db.from("people").select("*").eq("id", inv.person_id).maybeSingle());
@@ -80,7 +98,7 @@ async function contactFor(inv: any): Promise<{ id: string; name: string; email: 
   }
   if (!id) throw new Error("Couldn't find or create the CRM contact for " + email);
   const name = inv.payer_kind === "organisation" || inv.payer_kind === "contract" ? inv.payer_name : (p ? `${p.first_name || ""} ${p.last_name || ""}`.trim() : inv.payer_name);
-  return { id, name: name || inv.payer_name || email, email, phone: p?.phone || "", company: inv.payer_kind === "organisation" || inv.payer_kind === "contract" ? inv.payer_name : undefined };
+  return { id, name: name || inv.payer_name || email, email, phone: toE164(p?.phone), company: inv.payer_kind === "organisation" || inv.payer_kind === "contract" ? inv.payer_name : undefined };
 }
 
 async function push(inv: any) {
@@ -100,12 +118,56 @@ async function push(inv: any) {
     altId: LOC, altType: "location", name: inv.payer_kind === "atw" ? `ClickBSL – ${inv.payer_name} – ${dt(inv.period_start)} to ${dt(inv.period_end)}` : `ClickBSL – ${inv.payer_name} – ${month(inv.period_end)}`, title: "INVOICE",
     businessDetails: settings.businessDetails, currency: "GBP", items, discount: { type: "percentage", value: 0 },
     termsNotes: `<p>${notes}</p>`,
-    contactDetails: { id: c.id, name: c.name, email: c.email, phoneNo: c.phone, ...(c.company ? { companyName: c.company } : {}) },
+    contactDetails: { id: c.id, name: c.name, email: c.email, ...(c.phone ? { phoneNo: c.phone } : {}), ...(c.company ? { companyName: c.company } : {}) },
     issueDate: inv.issue_date, dueDate: inv.due_date, sentTo: { email: [c.email] }, liveMode: true,
   };
   const r = await crm("POST", "/invoices/", body);
   await db.from("invoices").update({ crm_invoice_id: r._id, invoice_number: r.invoiceNumber ? String(r.invoiceNumber) : null, crm_error: null, synced_at: new Date().toISOString() }).eq("id", inv.id);
-  return { crm_invoice_id: r._id, invoice_number: r.invoiceNumber, total: r.total };
+  let number = r.invoiceNumber;
+  if (inv.payer_kind === "atw") {
+    try { number = (await atwRenumber({ ...inv, crm_invoice_id: r._id })).invoice_number ?? number; }
+    catch (e) { console.error("atw renumber", inv.id, (e as Error).message); }
+  }
+  return { crm_invoice_id: r._id, invoice_number: number, total: r.total };
+}
+
+// Access to Work invoice numbers in George's layout: INV-034-A-1-Dec, INV-044-A-2-Dec.
+// 034 = the CRM's own running number (3 digits), A = Access to Work,
+// 1 or 2 = first or second half of the month (by the last session date), Dec = month of the last session.
+function atwNumberFor(inv: any, seq: unknown): string | null {
+  const n = parseInt(String(seq ?? "").replace(/^\D*/, ""), 10);
+  if (!Number.isFinite(n) || !inv.period_end) return null;
+  const end = new Date(inv.period_end + "T12:00:00Z");
+  const half = end.getUTCDate() <= 15 ? 1 : 2;
+  const mon = end.toLocaleDateString("en-GB", { month: "short", timeZone: "UTC" }).slice(0, 3);
+  return `${String(n).padStart(3, "0")}-A-${half}-${mon}`;
+}
+
+// Re-save a draft CRM invoice with its Access to Work number (the CRM shows it with its INV- prefix).
+async function atwRenumber(inv: any) {
+  if (inv.payer_kind !== "atw" || !inv.crm_invoice_id) return { skipped: true };
+  const r = await crm("GET", `/invoices/${inv.crm_invoice_id}?altId=${LOC}&altType=location`);
+  if (r.status !== "draft") return { skipped: "not a draft in the CRM" };
+  const cur = String(r.invoiceNumber ?? "");
+  if (/-A-[12]-[A-Z][a-z]{2}$/.test(cur)) {
+    if (inv.invoice_number !== cur) await db.from("invoices").update({ invoice_number: cur }).eq("id", inv.id);
+    return { invoice_number: cur, already: true };
+  }
+  const num = atwNumberFor(inv, cur);
+  if (!num) return { skipped: "no number" };
+  const cd = r.contactDetails || {};
+  const body: any = {
+    altId: LOC, altType: "location", name: r.name, title: r.title || "INVOICE", currency: r.currency || "GBP",
+    invoiceNumber: num, invoiceNumberPrefix: r.invoiceNumberPrefix || "INV-",
+    businessDetails: r.businessDetails, termsNotes: r.termsNotes, discount: r.discount || { type: "percentage", value: 0 },
+    contactDetails: { id: cd.id, name: cd.name, email: cd.email, ...(toE164(cd.phoneNo) ? { phoneNo: toE164(cd.phoneNo) } : {}), ...(cd.companyName ? { companyName: cd.companyName } : {}) },
+    invoiceItems: (r.invoiceItems || []).map((it: any) => ({ name: it.name, description: it.description, currency: it.currency || "GBP", amount: it.amount, qty: it.qty, type: "one_time", ...(it.taxes?.length ? { taxes: it.taxes } : {}) })),
+    issueDate: String(r.issueDate).slice(0, 10), dueDate: String(r.dueDate).slice(0, 10), liveMode: r.liveMode ?? true,
+  };
+  const u = await crm("PUT", `/invoices/${inv.crm_invoice_id}`, body);
+  if (Math.abs(Number(u.total) - Number(r.total)) > 0.005) throw new Error(`Total changed while renumbering (${r.total} → ${u.total})`);
+  await db.from("invoices").update({ invoice_number: String(u.invoiceNumber ?? num), synced_at: new Date().toISOString() }).eq("id", inv.id);
+  return { invoice_number: String(u.invoiceNumber ?? num) };
 }
 
 async function syncProducts() {
@@ -234,6 +296,8 @@ async function atwRun() {
     else ready.push(`<li>${esc(inv.payer_name)}: £${Number(inv.total).toFixed(2)}</li>`);
     if (!inv.crm_invoice_id) {
       try { await push(inv); } catch (e) { fails.push(`<li>${esc(inv.payer_name)}: ${esc((e as Error).message)}</li>`); await db.from("invoices").update({ crm_error: String((e as Error).message).slice(0, 500) }).eq("id", inv.id); }
+    } else {
+      try { await atwRenumber(inv); } catch (e) { console.error("atw renumber", inv.id, (e as Error).message); }
     }
   }
   if (!(drafts ?? []).length) return { drafts: 0 };
@@ -321,6 +385,16 @@ Deno.serve(async (req) => {
       const r: any = await managerHeadsUp(inv);
       if (r.skipped) throw new Error(r.skipped === "no manager email" ? "Add the manager's email in the Awards table first" : "Couldn't email the manager");
       return json(r);
+    }
+    if (b.action === "atw_renumber") {
+      // put George's number on every Access to Work draft already in the CRM
+      const { data } = await db.from("invoices").select("*").eq("status", "draft").eq("payer_kind", "atw").not("crm_invoice_id", "is", null);
+      const out: any[] = [];
+      for (const inv of data ?? []) {
+        try { out.push({ payer: inv.payer_name, ...(await atwRenumber(inv)) }); }
+        catch (e) { out.push({ payer: inv.payer_name, error: (e as Error).message }); }
+      }
+      return json({ renumbered: out });
     }
     if (b.action === "sync_products") return json({ products: await syncProducts() });
     if (b.action === "monthly_run") return json(await monthlyRun());

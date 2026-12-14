@@ -92,7 +92,8 @@ var FUNDING_FIELDS = [
   { db: "xero_contact_id", ghl: "xero_contact_id", kind: "text" },
   { db: "notes", ghl: "notes", kind: "text" },
   { db: "amount_reserved", ghl: "amount_reserved", kind: "money" },
-  { db: "renewal_reminder_days", ghl: "renewal_reminder_days", kind: "number" }
+  { db: "renewal_reminder_days", ghl: "renewal_reminder_days", kind: "number" },
+  { db: "manager_email", ghl: "manager_email", kind: "email" }
 ];
 var LEDGER_FIELDS = [
   { db: "reference", ghl: "entry_reference", kind: "text" },
