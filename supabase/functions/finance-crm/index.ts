@@ -11,7 +11,7 @@
 // Access to Work invoices: "send" re-runs the check (atw_check_invoice) and refuses while it finds problems, unless finance overrode it with a reason.
 // After a successful send, the award's manager gets a one-off heads-up that Access to Work will email them to confirm the claim.
 //   { action: "atw_renumber" }           (finance) give Access to Work drafts already in the CRM George's number, e.g. INV-034-A-1-Dec
-//   { action: "atw_relayout" }           re-save Access to Work drafts in the CRM with lines as hourly rate x billed hours (totals unchanged; drafts only)
+//   { action: "atw_relayout" }           re-save Access to Work drafts in the CRM from their lines (hourly rate x billed hours; picks up sessions added to a draft; drafts only)
 //   { action: "manager_headsup", invoice_id }  send that heads-up by hand (for an AtW invoice sent another way)
 // Finance sends set invoices.sent_from_finance; the hourly refresh emails finance if an AtW invoice turns up sent without it.
 import { createClient } from "npm:@supabase/supabase-js@2";
@@ -423,7 +423,7 @@ Deno.serve(async (req) => {
       return json({ renumbered: out });
     }
     if (b.action === "atw_relayout") {
-      // re-save Access to Work drafts already in the CRM with the rate x hours lines; number, notes and total stay the same
+      // re-save Access to Work drafts already in the CRM from their lines (rate x hours); the number stays, the period and total follow the lines
       const { data } = await db.from("invoices").select("*").eq("status", "draft").eq("payer_kind", "atw").not("crm_invoice_id", "is", null);
       const out: any[] = [];
       for (const inv of data ?? []) {
@@ -434,18 +434,20 @@ Deno.serve(async (req) => {
           const taxes = vat > 0 ? [{ _id: "uk-vat-" + vat, name: "VAT", rate: vat, calculation: "exclusive", description: `VAT ${vat}%` }] : undefined;
           const items = (inv.lines || []).flatMap((l: any) => lineItems(l)).map((it: any) => ({ name: it.name, description: it.description, amount: it.amount, qty: it.qty ?? 1, currency: "GBP", type: "one_time", ...(taxes ? { taxes } : {}) }));
           const sum = Math.round(items.reduce((s: number, it: any) => s + it.amount * it.qty, 0) * 100) / 100;
-          if (Math.abs(sum - Number(r.total)) > 0.005) { out.push({ payer: inv.payer_name, skipped: `lines come to ${sum}, CRM total ${r.total}` }); continue; }
+          // the lines must come to the invoice's own total (sessions can be added to a draft, so the CRM total may be out of date)
+          if (Math.abs(sum - Number(inv.subtotal)) > 0.005) { out.push({ payer: inv.payer_name, skipped: `lines come to ${sum}, invoice subtotal ${inv.subtotal}` }); continue; }
           const cd = r.contactDetails || {};
+          const period = `${dt(inv.period_start)} – ${dt(inv.period_end)}`;
           const u = await crm("PUT", `/invoices/${inv.crm_invoice_id}`, {
-            altId: LOC, altType: "location", name: r.name, title: r.title || "INVOICE", currency: r.currency || "GBP",
+            altId: LOC, altType: "location", name: `ClickBSL – ${inv.payer_name} – ${dt(inv.period_start)} to ${dt(inv.period_end)}`, title: r.title || "INVOICE", currency: r.currency || "GBP",
             invoiceNumber: r.invoiceNumber, invoiceNumberPrefix: r.invoiceNumberPrefix || "INV-",
-            businessDetails: r.businessDetails, termsNotes: r.termsNotes, discount: r.discount || { type: "percentage", value: 0 },
+            businessDetails: r.businessDetails, termsNotes: String(r.termsNotes || "").replace(/Sessions [^<]*? – [^<]*?\./, `Sessions ${period}.`), discount: r.discount || { type: "percentage", value: 0 },
             contactDetails: { id: cd.id, name: cd.name, email: cd.email, ...(toE164(cd.phoneNo) ? { phoneNo: toE164(cd.phoneNo) } : {}), ...(cd.companyName ? { companyName: cd.companyName } : {}) },
             invoiceItems: items, issueDate: String(r.issueDate).slice(0, 10), dueDate: String(r.dueDate).slice(0, 10), liveMode: r.liveMode ?? true,
           });
-          if (Math.abs(Number(u.total) - Number(r.total)) > 0.005) throw new Error(`Total changed (${r.total} → ${u.total})`);
+          if (Math.abs(Number(u.total) - Number(inv.total)) > 0.005) throw new Error(`CRM total ${u.total} doesn't match the invoice (${inv.total})`);
           await db.from("invoices").update({ synced_at: new Date().toISOString() }).eq("id", inv.id);
-          out.push({ payer: inv.payer_name, number: u.invoiceNumber, total: u.total, per_hour: items.filter((i: any) => i.qty !== 1).length, lines: items.length });
+          out.push({ payer: inv.payer_name, number: u.invoiceNumber, total: u.total, was: r.total, per_hour: items.filter((i: any) => i.qty !== 1).length, lines: items.length });
         } catch (e) { out.push({ payer: inv.payer_name, error: (e as Error).message }); }
       }
       return json({ relayout: out });
