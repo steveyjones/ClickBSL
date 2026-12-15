@@ -503,12 +503,14 @@ function VIEW(D) {
         <td>${m.blocked ? '<span class="b r">No</span>' : `<b>${m.score}</b>`}</td>
         <td class="small">${esc(m.blocked || m.reasons.join(' · '))}</td>
         <td class="small">${E[m.p.id] ? `${E[m.p.id].internal_cost > 0 ? 'Employed · cost ' + gbp2(E[m.p.id].internal_cost) : gbp2(E[m.p.id].pay)}<div><span class="b ${E[m.p.id].margin == null ? '' : E[m.p.id].margin < 0 ? 'r' : E[m.p.id].margin < minM ? 'a' : 'g'}">${E[m.p.id].margin == null ? '–' : E[m.p.id].margin + '%'}</span>${E[m.p.id].margin != null && E[m.p.id].margin < 0 ? ' below cost' : E[m.p.id].margin != null && E[m.p.id].margin < minM ? ' below target' : ''}</div>` : m.blocked ? '' : '<span class="muted">…</span>'}</td>
-        <td>${m.offer ? badge(m.offer.status) : ''}</td></tr>`).join('')}</table>`
+        <td style="white-space:nowrap">${m.offer ? badge(m.offer.status) + ' ' : ''}${!m.blocked && (!m.offer || m.offer.status === 'sent') ? `<button class="sm sec" data-act="assign" data-id="${m.p.id}" title="They've agreed (e.g. by phone): book them now, no offer needed">Assign now</button>` : ''}</td></tr>`).join('')}</table>`
       : '<div class="empty">No interpreters on file yet. Add people with the interpreter role in Supabase.</div>'}
-      <p class="muted small">Offers are recorded here and shown in the interpreter's portal. The first to accept gets the job.</p></div>`;
+      <p class="muted small">Offers are recorded here and shown in the interpreter's portal. The first to accept gets the job. If someone has already agreed (for example on the phone), use <b>Assign now</b> to book them straight away.</p></div>`;
   }
 
-  return `<h1>Bookings</h1><div class="muted">${now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</div>
+  return `<div class="row" style="justify-content:space-between"><div><h1>Bookings</h1><div class="muted">${now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</div></div>
+    <button class="mag" data-act="nb-open">${S.ui.nb ? 'Close new booking' : '+ New booking'}</button></div>
+  ${S.ui.nb ? nbCard(D) : ''}
   <div class="tiles">
     ${tile('New requests', requests.length, 'waiting to be worked', requests.length ? 'a' : 'g')}
     ${tile('Unfilled next 7 days', urgent.length, unfilled.length + ' unfilled in total', urgent.length ? 'r' : 'g')}
@@ -582,6 +584,8 @@ function appPicker() {
 }
 
 async function ACT(act, t) {
+  if (S.ui.nb && act !== 'nb-open') nbKeep();
+  if (act.startsWith('nb-') || act === 'assign') return NB_ACT(act, t);
   if (act === 'msg-retry') { const { error } = await sb.rpc('message_retry', { p_id: t.dataset.id }); if (error) return flash(error.message, true); await load(); return flash('Queued: it goes within 2 minutes.'); }
   if (act === 'msg-mode') {
     if (t.value === 'live' && !confirm('Send booking messages to everyone (clients, interpreters and CSWs)?')) { t.value = (D0().cfg.messages || {}).mode || 'test'; return; }
@@ -754,6 +758,122 @@ function paymentsCard(D) {
     <div class="row" style="margin-top:8px"><input id="pay-ref" placeholder="Payment reference (stops double entry)" style="flex:1"><button data-act="pay-go">Record</button></div>
     ${unset.length ? `<p class="small" style="margin-top:10px"><span class="b a">Note</span> Monthly minutes not set yet for ${esc(unset.join(', '))}. Payments still activate the plan; minutes are added once set.</p>` : ''}
   </div></div></div>`;
+}
+
+// ---- New booking (phone / email bookings) and Assign now ----
+const NB_LEN = [[30, '30 min'], [60, '1 hour'], [90, '1.5 hours'], [120, '2 hours'], [150, '2.5 hours'], [180, '3 hours'], [240, '4 hours'], [300, '5 hours'], [360, '6 hours'], [420, '7 hours'], [480, '8 hours']];
+const nv = k => (S.ui.nb && S.ui.nb.vals && S.ui.nb.vals[k] != null ? S.ui.nb.vals[k] : '');
+function nbKeep() { const N = S.ui.nb; if (!N) return; N.vals = N.vals || {}; root.querySelectorAll('#nb-card [id^="nb-"]').forEach(x => { if ('value' in x && x.tagName !== 'DATALIST') N.vals[x.id] = x.value; }); }
+const nbPerson = p => [p.first_name, p.last_name].filter(Boolean).join(' ');
+const nbKey = p => `${nbPerson(p) || '(no name)'} · ${p.email || p.phone || 'no contact'}`;
+function nbClient() { const N = S.ui.nb; return Array.isArray(N.clients) ? N.clients.find(p => nbKey(p) === nv('nb-client')) : null; }
+function nbDraft() {
+  const date = nv('nb-date'), time = nv('nb-time');
+  return { id: 'new', service: nv('nb-service') || 'remote', support_type: nv('nb-support') || 'interpreter', appointment_type: nv('nb-appt') || 'other',
+    start_date: date || null, start_time: time || null, starts_at: date && /^\d{1,2}:\d{2}$/.test(time) ? new Date(date + 'T' + time.padStart(5, '0')).toISOString() : null,
+    duration_minutes: Number(nv('nb-len') || 60), interpreter_preference: nv('nb-pref') || 'any', preferred_interpreter: null };
+}
+function nbCard(D) {
+  const N = S.ui.nb;
+  if (N.clients === 'loading') return '<div class="card" id="nb-card" style="margin-top:16px"><p class="muted">Loading clients…</p></div>';
+  const c = nbClient(), b = nbDraft(), f3 = 'display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));margin:8px 0 14px';
+  const sel = (id, opts, cur) => `<select id="${id}" data-change="nb-recalc">${opts.map(([v, l]) => `<option value="${v}" ${String(cur) === String(v) ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
+  const fund = c ? D.funding.filter(x => x.holder_id === c.id || (c.organisation_id && x.organisation_id === c.organisation_id)) : [];
+  const fundDefault = nv('nb-funding');
+  const r = rank(b, D);
+  const whoOpts = [['', 'Not yet: leave it in the Unfilled queue to send offers']].concat(r.map(m => [m.p.id, `${m.name}${m.blocked ? ' (' + m.blocked + ')' : ' · score ' + m.score}`, m.blocked]));
+  const cur = nv('nb-who');
+  return `<div class="card" id="nb-card" style="margin-top:16px">
+    <div class="row" style="justify-content:space-between"><h2 style="margin:0">New booking</h2><button class="sm sec" data-act="nb-close">Cancel</button></div>
+    <p class="muted small" style="margin:4px 0 0">For bookings taken by phone or email. It gets a CBSL reference, goes to the CRM, and the client gets the usual messages.</p>
+    <h3 style="font-size:14px;margin:14px 0 0">Who is it for?</h3>
+    <div style="${f3}">
+      <label class="small" style="grid-column:1/-1">Client on file<br><input id="nb-client" list="nb-clients" data-change="nb-recalc" placeholder="Start typing a name or email, or leave empty for a new caller" value="${esc(nv('nb-client'))}" style="width:100%;max-width:560px">
+        <datalist id="nb-clients">${(N.clients || []).map(p => `<option value="${esc(nbKey(p))}">${esc(p.organisation || '')}</option>`).join('')}</datalist></label>
+      ${c ? `<div class="small" style="grid-column:1/-1"><span class="b g">On file</span> ${esc(nbPerson(c))} · ${esc(c.email || '')}${c.phone ? ' · ' + esc(c.phone) : ''}${c.organisation ? ' · ' + esc(c.organisation) : ''}</div>`
+        : `<input id="nb-first" placeholder="First name (new caller)" value="${esc(nv('nb-first'))}"><input id="nb-last" placeholder="Last name" value="${esc(nv('nb-last'))}">
+           <input id="nb-email" type="email" placeholder="Email" value="${esc(nv('nb-email'))}"><input id="nb-phone" type="tel" placeholder="Mobile" value="${esc(nv('nb-phone'))}">
+           <input id="nb-org" placeholder="Organisation (optional)" value="${esc(nv('nb-org'))}">
+           ${sel('nb-contact', [['email', 'Messages by email'], ['sms', 'Messages by text'], ['whatsapp', 'Messages by WhatsApp']], nv('nb-contact') || 'email')}`}
+      <label class="small">Funding<br>${sel('nb-funding', [['', c ? (fund.length ? 'None: self-pay or sort out later' : 'No funding on file (self-pay)') : 'New caller: no funding yet']].concat(fund.map(x => [x.id, `${x.reference} · ${label(x.funding_type)} · ${label(x.status)}`])), fundDefault)}</label>
+      <label class="small">Deaf person, if not the client<br><input id="nb-deaf" placeholder="Name" value="${esc(nv('nb-deaf'))}"></label>
+      <label class="small">PO number (optional)<br><input id="nb-po" value="${esc(nv('nb-po'))}"></label>
+    </div>
+    <h3 style="font-size:14px;margin:6px 0 0">The session</h3>
+    <div style="${f3}">
+      <label class="small">Support<br>${sel('nb-support', [['interpreter', 'BSL interpreter'], ['csw', 'CSW']], b.support_type)}</label>
+      <label class="small">Where<br>${sel('nb-service', [['remote', 'Remote (video)'], ['onsite', 'In person']], b.service)}</label>
+      <label class="small">Type<br>${sel('nb-appt', ['medical', 'work', 'education', 'legal', 'social_care', 'other'].map(v => [v, label(v)]), b.appointment_type)}</label>
+      <label class="small">Date<br><input id="nb-date" type="date" data-change="nb-recalc" value="${esc(nv('nb-date'))}"></label>
+      <label class="small">Start time<br><input id="nb-time" type="time" step="300" data-change="nb-recalc" value="${esc(nv('nb-time'))}"></label>
+      <label class="small">Length<br>${sel('nb-len', NB_LEN, b.duration_minutes)}</label>
+      <label class="small">Interpreters needed<br>${sel('nb-needed', [[1, 'One'], [2, 'Two (co-worked)']], nv('nb-needed') || 1)}</label>
+      <label class="small">Preference<br>${sel('nb-pref', [['any', 'No preference'], ['female', 'Female'], ['male', 'Male']], b.interpreter_preference)}</label>
+      ${b.service === 'onsite' ? `<input id="nb-address" placeholder="Address" value="${esc(nv('nb-address'))}"><input id="nb-town" placeholder="Town" value="${esc(nv('nb-town'))}"><input id="nb-postcode" placeholder="Postcode" value="${esc(nv('nb-postcode'))}"><input id="nb-askfor" placeholder="Ask for (on arrival)" value="${esc(nv('nb-askfor'))}">`
+        : `<label class="small">Platform<br>${sel('nb-platform', [['clickbsl_video', 'ClickBSL video'], ['zoom', 'Zoom'], ['teams', 'Microsoft Teams'], ['google_meet', 'Google Meet'], ['phone', 'Phone call']], nv('nb-platform') || 'clickbsl_video')}</label><label class="small" style="grid-column:span 2">Meeting link (if they have one)<br><input id="nb-link" value="${esc(nv('nb-link'))}" style="width:100%"></label>`}
+      <label class="small" style="grid-column:1/-1">Notes for the team and interpreter<br><textarea id="nb-notes">${esc(nv('nb-notes'))}</textarea></label>
+    </div>
+    <h3 style="font-size:14px;margin:6px 0 0">Interpreter</h3>
+    <div style="${f3}">
+      <label class="small" style="grid-column:1/-1">Assign now (only if they've already agreed)<br><select id="nb-who" data-change="nb-recalc" style="max-width:560px">${whoOpts.map(([v, l, bl]) => `<option value="${v}" ${bl ? 'disabled' : ''} ${cur === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
+      ${cur ? `<label class="small" style="grid-column:1/-1">How they agreed (kept on the record)<br><input id="nb-note" placeholder="e.g. rang Sam, she said yes" value="${esc(nv('nb-note'))}" style="width:100%;max-width:560px"></label>` : ''}
+    </div>
+    ${!b.starts_at ? '<p class="muted small">Add the date and start time to see who is free.</p>' : ''}
+    <div class="row"><button class="mag" data-act="nb-save" ${N.busy ? 'disabled' : ''}>${N.busy ? 'Saving…' : cur ? 'Create and confirm' : 'Create booking'}</button>
+      <span class="muted small">${cur ? 'The booking is confirmed now. The client and the interpreter both get a confirmation.' : 'It goes into the Unfilled queue, and the client gets a "request received" message.'}</span></div>
+  </div>`;
+}
+async function NB_ACT(act, t) {
+  if (act === 'nb-open') {
+    if (S.ui.nb) { S.ui.nb = null; return draw(); }
+    S.ui.nb = { clients: 'loading', vals: {} }; draw();
+    const { data, error } = await sb.from('people').select('id,first_name,last_name,email,phone,organisation,organisation_id,contact_preference,roles').overlaps('roles', ['client', 'booker']).order('first_name').limit(5000);
+    if (!S.ui.nb) return;
+    S.ui.nb.clients = error ? [] : data || [];
+    if (error) flash("Couldn't load clients: " + error.message, true);
+    draw(); root.querySelector('#nb-client')?.focus(); return;
+  }
+  if (act === 'nb-close') { S.ui.nb = null; return draw(); }
+  if (act === 'nb-recalc') {
+    if (t.id === 'nb-client') { const c = nbClient(), D = D0(); S.ui.nb.vals['nb-funding'] = c ? (D.funding.find(x => (x.holder_id === c.id || (c.organisation_id && x.organisation_id === c.organisation_id)) && ['active', 'low'].includes(x.status)) || {}).id || '' : ''; }
+    if (t.id !== 'nb-who' && t.id !== 'nb-funding' && S.ui.nb.vals['nb-who']) { const m = rank(nbDraft(), D0()).find(x => x.p.id === S.ui.nb.vals['nb-who']); if (!m || m.blocked) S.ui.nb.vals['nb-who'] = ''; }
+    return draw();
+  }
+  if (act === 'nb-save') {
+    const N = S.ui.nb, c = nbClient(), b = nbDraft();
+    if (!c && !nv('nb-first')) return flash("Choose a client on file, or type the new caller's first name.", true);
+    if (!c && !nv('nb-email') && !nv('nb-phone')) return flash('Add an email or mobile for the new caller, for the confirmation.', true);
+    if (!b.start_date || !b.start_time) return flash('Add the date and start time.', true);
+    if (b.service === 'onsite' && !nv('nb-postcode') && !nv('nb-address')) return flash('Add the address for an in-person booking.', true);
+    const who = nv('nb-who'), whoName = who ? (rank(b, D0()).find(x => x.p.id === who) || {}).name : '';
+    if (who && !confirm(`Book ${whoName} now? Only do this if they have agreed. The client and ${whoName} will both get a confirmation.`)) return;
+    const p = { client_id: c ? c.id : null, first_name: nv('nb-first'), last_name: nv('nb-last'), email: nv('nb-email'), phone: nv('nb-phone'), organisation: nv('nb-org'), contact_preference: c ? null : nv('nb-contact'),
+      funding_id: c ? nv('nb-funding') || null : null,
+      deaf_person_name: nv('nb-deaf'), po_number: nv('nb-po'), support_type: b.support_type, service: b.service, appointment_type: b.appointment_type,
+      start_date: b.start_date, start_time: b.start_time, duration_minutes: b.duration_minutes, interpreters_needed: Number(nv('nb-needed') || 1), interpreter_preference: b.interpreter_preference,
+      address: nv('nb-address'), town: nv('nb-town'), postcode: nv('nb-postcode'), ask_for: nv('nb-askfor'), platform: b.service === 'remote' ? nv('nb-platform') || 'clickbsl_video' : null, meeting_link: nv('nb-link'),
+      notes: nv('nb-notes'), interpreter_id: who || null, assign_note: nv('nb-note') };
+    N.busy = true; draw();
+    const { data, error } = await sb.rpc('staff_create_booking', { p });
+    if (!S.ui.nb) return;
+    S.ui.nb.busy = false;
+    if (error) { draw(); return flash(error.message, true); }
+    S.ui.nb = null;
+    if (data.status !== 'confirmed') S.ui.sel = data.id;
+    await load();
+    if (data.assign_error) return flash(`${data.reference} created, but ${whoName || 'the interpreter'} couldn't be assigned: ${data.assign_error}. It's in the Unfilled queue.`, true);
+    return flash(data.status === 'confirmed' ? `${data.reference} booked and confirmed with ${whoName}.` : `${data.reference} created. ${who ? 'It still needs a co-worker' : 'Pick interpreters on the right to send offers'}.`);
+  }
+  if (act === 'assign') {
+    const b = D0().bookings.find(x => x.id === S.ui.sel), m = b && rank(b, D0()).find(x => x.p.id === t.dataset.id);
+    if (!b || !m) return;
+    const note = prompt(`Book ${m.name} on ${b.reference} now, with no offer? Only do this if they have agreed: they and the client will get a confirmation.\n\nHow did they agree? (kept on the record)`, 'Agreed by phone');
+    if (note === null) return;
+    const { error } = await sb.rpc('staff_assign', { p_booking: b.id, p_person: m.p.id, p_note: note });
+    if (error) return flash(error.message, true);
+    S.ui.pick = {}; await load();
+    return flash(`${m.name} is booked on ${b.reference}.`);
+  }
 }
 
 

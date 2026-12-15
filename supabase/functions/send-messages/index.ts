@@ -50,6 +50,12 @@ function content(m: any, b: any, cfg: any) {
       sms = `ClickBSL: we've got your request for a ${pro} on ${when} (ref ${b.reference}). We'll confirm once it's booked.`;
       break;
     case "confirmed":
+      if (isPro) { // an interpreter / CSW put straight on a job by the bookings team (Assign now)
+        subject = `Job confirmed: ${date}`;
+        lead = `You're booked for this job with ${who} on ${when}. Thank you.`;
+        sms = `ClickBSL: you're booked for job ${b.reference} with ${who}, ${when}, ${where}.${link ? ` Join: ${link}` : ""}${b.ask_for ? ` Ask for ${b.ask_for}.` : ""}`;
+        break;
+      }
       subject = `Booked: your ${pro} on ${date}`;
       lead = `Your ${pro} is booked for ${when}${who ? `. ${who} will be with you` : ""}.`;
       sms = `ClickBSL: your ${pro} is booked for ${when}, ${where}${who ? ` with ${who}` : ""}.${link ? ` Join: ${link}` : ""} Ref ${b.reference}`;
