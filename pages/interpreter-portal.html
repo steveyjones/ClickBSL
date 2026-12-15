@@ -223,12 +223,21 @@ function frame(body) {
     + (S.user ? `<div class="who">${esc(S.me ? [S.me.first_name, S.me.last_name].filter(Boolean).join(' ') : S.user.email)}</div><button class="ghost sm" data-act="refresh">Refresh</button><button class="ghost sm" data-act="signout">Sign out</button>` : '')
     + `</div>${guideBar()}<div class="wrap">${flashHtml()}${body}</div>`;
 }
+// Staff portals open on the password screen: password, then the authenticator code (two steps)
+const STAFF_PORTAL = ['ops', 'mgmt', 'finance'].includes(PORTAL);
 function loginView() {
-  const L = S.ui.login || (S.ui.login = { step: 'email' });
-  const body = L.step === 'email'
+  const L = S.ui.login || (S.ui.login = { step: STAFF_PORTAL ? 'password' : 'email' });
+  const body = L.step === 'password'
+    ? `<h1>Staff sign in</h1><p class="muted">Enter your email and password. Next you'll enter the code from your authenticator app.</p>
+       <input id="cb-email" type="email" placeholder="you@example.com" value="${esc(L.email || '')}" autocomplete="username">
+       <input id="cb-pass" type="password" placeholder="Password" autocomplete="current-password">
+       <button data-act="pw-signin" ${L.busy ? 'disabled' : ''}>${L.busy ? 'Signing in…' : 'Sign in'}</button>
+       <p class="muted small">No password yet, or forgotten it? <a href="#" data-act="use-code">Email me a sign-in code instead</a>.</p>`
+    : L.step === 'email'
     ? `<h1>Sign in</h1><p class="muted">Enter your email and we'll send you a sign-in code.</p>
        <input id="cb-email" type="email" placeholder="you@example.com" value="${esc(L.email || '')}" autocomplete="email">
-       <button data-act="send-code" ${L.busy ? 'disabled' : ''}>${L.busy ? 'Sending…' : 'Email me a code'}</button>`
+       <button data-act="send-code" ${L.busy ? 'disabled' : ''}>${L.busy ? 'Sending…' : 'Email me a code'}</button>
+       <p class="muted small"><a href="#" data-act="use-password">ClickBSL staff: sign in with your password</a></p>`
     : `<h1>Check your email</h1><p class="muted">We sent a code to <b>${esc(L.email)}</b>. Enter it below, or click the link in the email.</p>
        <input id="cb-code" inputmode="numeric" autocomplete="one-time-code" placeholder="Code">
        <div class="row"><button data-act="verify" ${L.busy ? 'disabled' : ''}>${L.busy ? 'Checking…' : 'Sign in'}</button><button class="sec" data-act="restart">Use a different email</button></div>`;
@@ -254,8 +263,18 @@ async function boot() {
       S.mfa = ok.length ? { step: 'check', factorId: ok[0].id } : { step: 'intro' };
       return draw();
     }
+    if (!S.user.user_metadata?.staff_password && !sessionStorage.getItem('cbsl-pw-later')) { S.pw = {}; return draw(); }
   }
+  S.pw = null;
   await load();
+}
+function pwView() {
+  const P = S.pw;
+  return frame(`<div class="login"><img src="${LOGO}" alt="" style="height:34px;margin-bottom:18px;filter:none">${P.err ? `<div class="msg err">${esc(P.err)}</div>` : ''}
+    <h1>Set a staff password</h1><p class="muted">Next time you'll sign in with your email and this password, then your authenticator code. No more waiting for an email.</p>
+    <input id="cb-newpass" type="password" placeholder="New password (at least 10 characters)" autocomplete="new-password">
+    <input id="cb-newpass2" type="password" placeholder="Type it again" autocomplete="new-password">
+    <div class="row"><button data-act="pw-save" ${P.busy ? 'disabled' : ''}>${P.busy ? 'Saving…' : 'Save password'}</button><button class="sec" data-act="pw-later">Not now</button></div></div>`);
 }
 function mfaView() {
   const M = S.mfa, codeBox = `<input id="cb-mfa" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6-digit code" style="max-width:200px">`;
@@ -284,6 +303,7 @@ function draw() {
     return;
   }
   if (S.mfa) { root.innerHTML = mfaView(); root.querySelector('#cb-mfa')?.focus(); return; }
+  if (S.pw) { root.innerHTML = pwView(); root.querySelector('#cb-newpass')?.focus(); return; }
   if (S.err) { root.innerHTML = frame(`<div class="msg err">Couldn't load data: ${esc(S.err)}</div>`); return; }
   if (!S.data) { root.innerHTML = frame('<p class="muted">Loading…</p>'); return; }
   const y = root.scrollTop;
@@ -315,6 +335,26 @@ root.addEventListener('click', async e => {
       return boot();
     }
     if (act === 'restart') { S.ui.login = { step: 'email' }; return draw(); }
+    if (act === 'use-code' || act === 'use-password') { e.preventDefault(); S.ui.login = { step: act === 'use-code' ? 'email' : 'password', email: root.querySelector('#cb-email')?.value.trim() || L.email }; return draw(); }
+    if (act === 'pw-signin') {
+      const email = root.querySelector('#cb-email').value.trim().toLowerCase(), password = root.querySelector('#cb-pass').value;
+      if (!/^\S+@\S+\.\S+$/.test(email) || !password) { Object.assign(L, { email, err: 'Enter your email and password.' }); return draw(); }
+      Object.assign(L, { email, busy: true, err: null }); draw();
+      const { error } = await sb.auth.signInWithPassword({ email, password });
+      L.busy = false;
+      if (error) { L.err = /invalid/i.test(error.message) ? "That email and password don't match. If you haven't set a password yet, use an email code instead." : error.message; return draw(); }
+      return boot();
+    }
+    if (act === 'pw-later') { sessionStorage.setItem('cbsl-pw-later', '1'); S.pw = null; return boot(); }
+    if (act === 'pw-save') {
+      const a = root.querySelector('#cb-newpass').value, b = root.querySelector('#cb-newpass2').value;
+      if (a.length < 10) { S.pw.err = 'Use at least 10 characters.'; return draw(); }
+      if (a !== b) { S.pw.err = "The two passwords don't match."; return draw(); }
+      S.pw.busy = true; S.pw.err = null; draw();
+      const { data, error } = await sb.auth.updateUser({ password: a, data: { staff_password: true } });
+      if (error) { S.pw = { err: error.message }; return draw(); }
+      S.user = data.user; S.pw = null; flash('Password saved. Next time: email and password, then your authenticator code.'); return boot();
+    }
     if (act === 'mfa-start') {
       S.mfa.busy = true; S.mfa.err = null; draw();
       const { data: f } = await sb.auth.mfa.listFactors();
@@ -331,7 +371,7 @@ root.addEventListener('click', async e => {
       if (error) { S.mfa.busy = false; S.mfa.err = 'That code didn\'t work. Codes change every 30 seconds, so try the current one.'; return draw(); }
       S.mfa = null; return boot();
     }
-    if (act === 'signout') { await sb.auth.signOut(); S.user = S.me = S.data = S.mfa = null; S.ui = {}; return draw(); }
+    if (act === 'signout') { await sb.auth.signOut(); S.user = S.me = S.data = S.mfa = S.pw = null; S.ui = {}; return draw(); }
     if (act === 'refresh') { return load(); }
     if (READONLY() && !['sel', 'pick', 'period', 'cancel', 'keep', 'tab', 'svc', 'book-for'].includes(act)) return flash('Staff view is read-only. Sign in as the person to make changes.', true);
     await ACT(act, t, e);
@@ -344,6 +384,8 @@ root.addEventListener('change', e => {
 root.addEventListener('keydown', e => {
   if (e.key !== 'Enter') return;
   if (e.target.id === 'cb-email') root.querySelector('[data-act="send-code"]')?.click();
+  if (e.target.id === 'cb-email' || e.target.id === 'cb-pass') root.querySelector('[data-act="pw-signin"]')?.click();
+  if (e.target.id === 'cb-newpass2') root.querySelector('[data-act="pw-save"]')?.click();
   if (e.target.id === 'cb-code') root.querySelector('[data-act="verify"]')?.click();
   if (e.target.id === 'cb-mfa') root.querySelector('[data-act="mfa-verify"]')?.click();
 });
