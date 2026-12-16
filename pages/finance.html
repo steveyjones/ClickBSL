@@ -809,7 +809,9 @@ async function LOAD() {
     q(sb.from('rate_card_versions').select('*').order('effective_from', { ascending: false }).order('created_at', { ascending: false })),
     q(sb.from('organisations').select('id,name,rate_card_id').order('name')),
   ]);
-  return { ledger, invoices, runs, statements, funding, people, cfg, ready, events, history, cards, versions, orgs };
+  // bank details for pay (interpreters, CSWs, note-takers), masked; full numbers are only fetched for the Revolut file
+  const bank = await sb.rpc('finance_bank_details_list').then(r => r.error ? null : (r.data || []));
+  return { ledger, invoices, runs, statements, funding, people, cfg, ready, events, history, cards, versions, orgs, bank };
 }
 
 const FIN = () => S.data.cfg.finance || {};
@@ -947,12 +949,36 @@ function payView(D) {
       <div><h2 style="margin:0">Pay run ${fdatey(r.period_start)} – ${fdatey(r.period_end)}</h2><div class="muted small">${st.length} interpreter${st.length === 1 ? '' : 's'} · ${money(r.total)} · ${badge(r.status === 'approved' ? 'sent' : r.status === 'draft' ? 'pending' : 'paid').replace('Sent', 'Approved').replace('Pending', 'Draft')}</div></div>
       <div class="row">${r.status === 'draft' ? `<button class="sm" data-act="pr-approve" data-id="${r.id}">Approve &amp; issue statements</button><button class="sm sec" data-act="pr-delete" data-id="${r.id}">Delete draft</button>` : ''}
         ${r.status === 'approved' ? `<button class="sm" data-act="pr-paid" data-id="${r.id}">Mark all paid</button>` : ''}
-        <button class="sm sec" data-act="pr-xero" data-id="${r.id}">Xero bills CSV</button><button class="sm sec" data-act="pr-bank" data-id="${r.id}">Payments list CSV</button>
+        <button class="sm sec" data-act="pr-xero" data-id="${r.id}">Xero bills CSV</button><button class="sm sec" data-act="pr-bank" data-id="${r.id}">Payments list CSV</button><button class="sm sec" data-act="pr-revolut" data-id="${r.id}">Revolut bulk payment CSV</button>
         <button class="sm ghost" data-act="pr-toggle" data-id="${r.id}">${open ? 'Hide' : 'Show'}</button></div></div>
       ${open ? `<table style="margin-top:10px"><tr><th>Interpreter</th><th>Statement</th><th>Sessions</th><th>Net</th><th>VAT</th><th>Total</th><th></th></tr>
-        ${st.map(s => { const p = D.people.find(x => x.id === s.interpreter_id) || {}; return `<tr><td><b>${esc(pname(D, s.interpreter_id))}</b><div class="muted small">${p.self_bill_agreed_at ? 'Self-billing agreed ' + fdatey(p.self_bill_agreed_at.slice(0, 10)) : '<span style="color:#9b1f1f">No self-billing agreement</span>'}${s.vat_number ? ' · VAT ' + esc(s.vat_number) : ''}</div></td>
+        ${st.map(s => { const p = D.people.find(x => x.id === s.interpreter_id) || {}; return `<tr><td><b>${esc(pname(D, s.interpreter_id))}</b><div class="muted small">${p.self_bill_agreed_at ? 'Self-billing agreed ' + fdatey(p.self_bill_agreed_at.slice(0, 10)) : '<span style="color:#9b1f1f">No self-billing agreement</span>'}${s.vat_number ? ' · VAT ' + esc(s.vat_number) : ''}</div>${bankCell(D, s.interpreter_id)}</td>
           <td>${esc(s.statement_no || 'Not issued')}${s.paid_at ? `<div class="muted small">paid ${fdatey(s.paid_at.slice(0, 10))}</div>` : ''}</td><td>${(s.lines || []).length}</td><td>${money(s.subtotal)}</td><td>${Number(s.vat) ? money(s.vat) : '–'}</td><td><b>${money(s.total)}</b></td>
-          <td style="text-align:right"><button class="sm ghost" data-act="st-view" data-id="${s.id}">View</button></td></tr>`; }).join('')}</table>` : ''}</div>`; }).join('') || ''}`;
+          <td style="text-align:right"><button class="sm ghost" data-act="st-view" data-id="${s.id}">View</button></td></tr>`; }).join('')}</table>` : ''}</div>`; }).join('') || ''}${bankCard(D)}`;
+}
+// ---------- bank details for pay ----------
+const bankOf = (D, id) => (D.bank || []).find(b => b.person_id === id);
+const bankRecent = b => b && (Date.now() - new Date(b.updated_at)) < 14 * 864e5;
+function bankCell(D, id) {
+  if (!D.bank) return '';
+  const b = bankOf(D, id);
+  if (!b) return '<div class="small" style="color:#9b1f1f">No bank details yet</div>';
+  return `<div class="muted small">${esc(b.sort)} · ${esc(b.account)}${bankRecent(b) ? ` <span class="b a">changed ${fdatey(b.updated_at.slice(0, 10))}</span>` : ''}</div>`;
+}
+function bankCard(D) {
+  if (!D.bank) return `<div class="card" style="margin-top:16px"><h2>Bank details</h2><div class="empty small">Bank details aren't set up yet, or this sign-in can't see them (finance only, with the authenticator step).</div></div>`;
+  const workers = D.people.filter(p => (p.roles || []).includes('interpreter')).sort((a, b) => pname(D, a.id).localeCompare(pname(D, b.id)));
+  const missing = workers.filter(p => !bankOf(D, p.id)).length;
+  return `<div class="card" style="margin-top:16px"><h2>Bank details</h2>
+    <p class="muted small" style="margin-top:0">Interpreters, CSWs and note-takers add and change these in their portal. Every change emails finance and the person. Only the last few numbers show here; the full numbers go into the Revolut file. ${missing ? `<b>${missing} without bank details.</b>` : ''}</p>
+    <table><tr><th>Name</th><th>Account</th><th>Last changed</th><th></th></tr>${workers.map(p => { const b = bankOf(D, p.id); return `<tr><td><b>${esc(pname(D, p.id))}</b><div class="muted small">${esc(p.email || '')}</div></td>
+      <td>${b ? `${esc(b.account_name)}<div class="muted small">${esc(b.sort)} · ${esc(b.account)}</div>` : '<span class="muted small">Not added</span>'}</td>
+      <td class="small">${b ? fdatey(b.updated_at.slice(0, 10)) + (b.updated_by_name ? ' by ' + esc(b.updated_by_name) : '') + (bankRecent(b) ? ' <span class="b a">recent</span>' : '') + (b.changes_90d > 1 ? `<div class="muted">${b.changes_90d} changes in 90 days</div>` : '') : ''}</td>
+      <td style="text-align:right"><button class="sm ghost" data-act="bk-edit" data-id="${p.id}">${b ? 'Change' : 'Add'}</button></td></tr>
+      ${S.ui.bkedit === p.id ? `<tr><td colspan="4" style="background:#f6f8fc"><div class="row" style="flex-wrap:wrap;gap:8px">
+        <input id="fbk-name" placeholder="Name on account" autocomplete="off"><input id="fbk-sort" placeholder="Sort code" inputmode="numeric" maxlength="8" style="width:110px" autocomplete="off"><input id="fbk-acc" placeholder="Account number" inputmode="numeric" maxlength="8" style="width:140px" autocomplete="off">
+        <button class="sm" data-act="bk-save" data-id="${p.id}">Save</button><button class="sm sec" data-act="bk-edit" data-id="">Cancel</button></div>
+        <div class="muted small" style="margin-top:6px">Only enter details the person gave you directly. They'll get an email saying finance changed them.</div></td></tr>` : ''}`; }).join('')}</table></div>`;
 }
 function statementHtml(D, s) {
   const p = D.people.find(x => x.id === s.interpreter_id) || {}, run = D.runs.find(r => r.id === s.pay_run_id) || {};
@@ -969,13 +995,13 @@ function statementHtml(D, s) {
 }
 
 // ---------- 4. Access to Work ----------
-// AtW invoices go out fortnightly (cron, alternate Mondays from finance.atw_anchor). Each is checked before it can be sent
+// AtW invoices cover half a month (1st–14th, 15th–end); the cron makes them on the 1st and the 15th. Each is checked before it can be sent
 // (private.atw_invoice_issues); finance can override with a reason. Sending emails the award's manager a heads-up.
 const atwHeld = i => i.payer_kind === 'atw' && i.status === 'draft' && (i.check_issues || []).length && !i.check_override;
 function atwNextRun() {
-  const f = FIN(), anchor = new Date((f.atw_anchor || '2026-12-14') + 'T12:00:00'), d = new Date(); d.setHours(12, 0, 0, 0);
-  if (d <= anchor) return ymd(anchor);
-  const days = Math.round((d - anchor) / 864e5), add = (14 - days % 14) % 14; d.setDate(d.getDate() + add); return ymd(d);
+  const d = new Date(); d.setHours(12, 0, 0, 0);
+  if (d.getDate() < 15) { d.setDate(15); return ymd(d); }
+  return ymd(new Date(d.getFullYear(), d.getMonth() + 1, 1, 12));
 }
 function atwInvoicesCard(D) {
   const drafts = D.invoices.filter(i => i.payer_kind === 'atw' && i.status === 'draft');
@@ -988,7 +1014,7 @@ function atwInvoicesCard(D) {
     <td style="white-space:nowrap;text-align:right">${atwHeld(i) ? `<button class="sm sec" data-act="atw-recheck" data-id="${i.id}">Re-check</button><button class="sm ghost" data-act="atw-override" data-id="${i.id}">Send anyway…</button>`
       : `<button class="sm" data-act="inv-send" data-id="${i.id}">Send</button>`}<button class="sm ghost" data-act="atw-form" data-id="${i.id}">Claim form</button></td></tr>`;
   return `<div class="card" style="margin-top:12px"><div class="row" style="justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:8px">
-    <div><h2 style="margin:0">Invoices to send</h2><div class="muted small">${FIN().atw_cycle === 'monthly' ? 'Access to Work invoices go out with the monthly run.' : `Created every other Monday for sessions up to the day before. Next run: <b>${fdatey(atwNextRun())}</b>.`}</div></div>
+    <div><h2 style="margin:0">Invoices to send</h2><div class="muted small">${FIN().atw_cycle === 'monthly' ? 'Access to Work invoices go out with the monthly run.' : `Created on the 15th (for the 1st–14th) and the 1st (for the 15th–end of last month). Next run: <b>${fdatey(atwNextRun())}</b>.`}</div></div>
     <button class="sm sec" data-act="atw-run">Create AtW invoices now</button></div>
   ${drafts.length ? `<table style="margin-top:10px"><tr><th>Client</th><th>Sessions</th><th>Total</th><th>Check</th><th></th></tr>${[...held, ...ready].map(row).join('')}</table>`
     : '<div class="empty">No Access to Work invoices waiting to go.</div>'}
@@ -1604,6 +1630,31 @@ async function ACT(act, t) {
     const { error } = await sb.rpc('mark_pay_run_paid', { p_id: t.dataset.id });
     if (error) return flash(error.message, true);
     await load(); return flash('Pay run marked paid.');
+  }
+  if (act === 'bk-edit') { S.ui.bkedit = t.dataset.id || null; return draw(); }
+  if (act === 'bk-save') {
+    const v = k => root.querySelector('#fbk-' + k)?.value?.trim() || '';
+    const sort = v('sort').replace(/\D/g, ''), acc = v('acc').replace(/\D/g, '');
+    if (v('name').length < 2 || sort.length !== 6 || acc.length !== 8) return flash('Add the name on the account, a 6-number sort code and an 8-number account number.', true);
+    if (!confirm(`Save these bank details for ${pname(D, t.dataset.id)}?\n${v('name')} · ${sort.replace(/(..)(..)(..)/, '$1-$2-$3')} · ${acc}\n\nThey'll get an email saying finance changed them.`)) return;
+    const { error } = await sb.rpc('finance_set_bank_details', { p_person: t.dataset.id, p_account_name: v('name'), p_sort_code: sort, p_account_number: acc });
+    if (error) return flash(error.message, true);
+    S.ui.bkedit = null; await load(); return flash('Bank details saved.');
+  }
+  if (act === 'pr-revolut') {
+    // Revolut Business bulk payment file (Payments → Transfer → Bulk). Check the headers against Revolut's own template the first time.
+    const run = D.runs.find(r => r.id === t.dataset.id), st = D.statements.filter(s => s.pay_run_id === run.id && Number(s.total) > 0);
+    const { data: full, error } = await sb.rpc('finance_bank_details', { p_people: st.map(s => s.interpreter_id) });
+    if (error) return flash(error.message, true);
+    const by = Object.fromEntries((full || []).map(b => [b.person_id, b]));
+    const missing = st.filter(s => !by[s.interpreter_id]).map(s => pname(D, s.interpreter_id));
+    const recent = st.filter(s => by[s.interpreter_id] && (Date.now() - new Date(by[s.interpreter_id].updated_at)) < 14 * 864e5).map(s => pname(D, s.interpreter_id));
+    if (missing.length && !confirm(`No bank details for: ${missing.join(', ')}.\nThey'll be left out of the file. Carry on?`)) return;
+    if (recent.length && !confirm(`Bank details changed in the last 14 days for: ${recent.join(', ')}.\nCheck each change is genuine before paying. Carry on?`)) return;
+    const rows = [['Name', 'Recipient type', 'IBAN', 'BIC', 'Account number', 'Sort code or Routing number', 'Recipient country', 'Currency', 'Amount', 'Payment reference']];
+    st.filter(s => by[s.interpreter_id]).forEach(s => { const b = by[s.interpreter_id];
+      rows.push([b.account_name, 'Individual', '', '', b.account_number, b.sort_code, 'GB', 'GBP', Number(s.total).toFixed(2), String(s.statement_no || 'ClickBSL pay').slice(0, 18)]); });
+    return csv(`clickbsl-revolut-${run.period_end}.csv`, rows);
   }
   if (act === 'pr-xero' || act === 'pr-bank') {
     const run = D.runs.find(r => r.id === t.dataset.id), st = D.statements.filter(s => s.pay_run_id === run.id);
