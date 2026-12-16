@@ -238,7 +238,7 @@ function loginView() {
        <input id="cb-email" type="email" placeholder="you@example.com" value="${esc(L.email || '')}" autocomplete="email">
        <button data-act="send-code" ${L.busy ? 'disabled' : ''}>${L.busy ? 'Sending…' : 'Email me a code'}</button>
        <p class="muted small"><a href="#" data-act="use-password">ClickBSL staff: sign in with your password</a></p>`
-    : `<h1>Check your email</h1><p class="muted">We sent a code to <b>${esc(L.email)}</b>. Enter it below, or click the link in the email.</p>
+    : `<h1>Check your email</h1><p class="muted">We sent a code to <b>${esc(L.email)}</b> from ClickBSL Team. Enter it below. It can take a minute to arrive, so check your junk folder too.</p>
        <input id="cb-code" inputmode="numeric" autocomplete="one-time-code" placeholder="Code">
        <div class="row"><button data-act="verify" ${L.busy ? 'disabled' : ''}>${L.busy ? 'Checking…' : 'Sign in'}</button><button class="sec" data-act="restart">Use a different email</button></div>`;
   return frame(`<div class="login"><img src="${LOGO}" alt="" style="height:34px;margin-bottom:18px;filter:none">${L.err ? `<div class="msg err">${esc(L.err)}</div>` : ''}${body}</div>`);
@@ -586,7 +586,7 @@ function appPicker() {
 async function ACT(act, t) {
   if (S.ui.nb && act !== 'nb-open') nbKeep();
   if (act.startsWith('nb-') || act === 'assign') return NB_ACT(act, t);
-  if (act === 'msg-retry') { const { error } = await sb.rpc('message_retry', { p_id: t.dataset.id }); if (error) return flash(error.message, true); await load(); return flash('Queued: it goes within 2 minutes.'); }
+  if (act === 'msg-retry') { const m = (D0().messages || []).find(x => x.id === t.dataset.id); if (m && m.status === 'held' && !confirm(`Send this held message to ${m.to_name || m.to_email || m.to_phone || 'this person'} for real? Test mode held it, so it will reach a real inbox or phone.`)) return; const { error } = await sb.rpc('message_retry', { p_id: t.dataset.id }); if (error) return flash(error.message, true); await load(); return flash('Queued: it goes within 2 minutes.'); }
   if (act === 'msg-mode') {
     if (t.value === 'live' && !confirm('Send booking messages to everyone (clients, interpreters and CSWs)?')) { t.value = (D0().cfg.messages || {}).mode || 'test'; return; }
     const { error } = await sb.rpc('set_messages_settings', { p: { mode: t.value } }); if (error) return flash(error.message, true); await load(); return flash('Messages: ' + t.value + '.');
