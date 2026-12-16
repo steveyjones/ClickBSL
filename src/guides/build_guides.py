@@ -132,7 +132,8 @@ def actor(k):
 
 
 def page(key, g):
-    nav = ''.join(f'<a href="{html.escape(guide_url(k))}" class="{"on" if k == key else ""}">{G["short"]}</a>' for k, G in GUIDES.items())
+    # a guide only joins the menus once its CRM page exists (its URL is in urls.json)
+    nav = ''.join(f'<a href="{html.escape(guide_url(k))}" class="{"on" if k == key else ""}">{G["short"]}</a>' for k, G in GUIDES.items() if guide_url(k) != '#' or k == key)
     chips = ''.join(f'<span class="chip" style="{actor(a)[0]}"><i></i>{actor(a)[1]}</span>' for a in g['actors'])
     glance = ''.join(f'<div class="g" style="{actor(s["who"])[0]}"><div class="n">{i + 1}</div><b>{s["short"]}</b><span>{actor(s["who"])[1]}</span></div>' for i, s in enumerate(g['steps']))
     steps = ''.join(
@@ -174,7 +175,7 @@ def page(key, g):
     links = ''.join(f'<a class="lk" href="{html.escape(URLS.get(u, "#"))}" target="_blank" rel="noopener"><span>{t}<small>{s}</small></span>{ARROW}</a>' for t, s, u in g['links'])
     out.append(f'<section><div class="in"><h2>Open the right page</h2><p class="sub">Where the work happens.</p><div class="links">{links}</div></div></section>')
     out.append('<footer><div class="in"><b style="color:#fff">ClickBSL staff guides</b>'
-               + ''.join(f'<a href="{html.escape(guide_url(k))}">{G["short"]}</a>' for k, G in GUIDES.items())
+               + ''.join(f'<a href="{html.escape(guide_url(k))}">{G["short"]}</a>' for k, G in GUIDES.items() if guide_url(k) != '#')
                + '<span style="margin-left:auto">Questions about this guide? Ask Steve.</span></div></footer></div>')
     return '\n'.join(out)
 

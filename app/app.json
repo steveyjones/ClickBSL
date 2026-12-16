@@ -12,7 +12,7 @@
       "bundleIdentifier": "uk.clickbsl.app.beta",
       "buildNumber": "1",
       "infoPlist": {
-        "NSCameraUsageDescription": "ClickBSL uses your camera so you can sign with your interpreter.",
+        "NSCameraUsageDescription": "ClickBSL uses your camera so you can sign with your interpreter or record a BSL video for the team.",
         "NSMicrophoneUsageDescription": "ClickBSL uses your microphone so the interpreter can voice for you.",
         "UIBackgroundModes": [
           "audio",
@@ -58,6 +58,14 @@
         "expo-notifications",
         {
           "color": "#004899"
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "ClickBSL lets you choose a BSL video you've already recorded to send to the team.",
+          "cameraPermission": "ClickBSL uses your camera so you can sign with your interpreter or record a BSL video for the team.",
+          "microphonePermission": "ClickBSL uses your microphone so the interpreter can voice for you."
         }
       ]
     ],

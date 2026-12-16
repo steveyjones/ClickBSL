@@ -19,10 +19,11 @@ async function LOAD() {
     q(sb.from('invoices').select('*').eq('organisation_id', orgId).in('status', ['sent', 'part_paid', 'paid']).order('issue_date', { ascending: false }).limit(60)),
     sb.rpc('invoice_pay_info').then(r => r.data || {}),
   ]);
-  return { V: { viewAs: staff }, staff, orgs, org: orgRows[0], bookings, team, funding, invoices, info, series };
+  const support = await supportData(staff ? null : S.me.id);
+  return { V: { viewAs: staff }, staff, orgs, org: orgRows[0], bookings, team, funding, invoices, info, series, support };
 }
 
-const ORG_TABS = [['bookings', 'Bookings'], ['book', 'Book support'], ['team', 'Team'], ['spend', 'Spend & invoices']];
+const ORG_TABS = [['bookings', 'Bookings'], ['book', 'Book support'], ['team', 'Team'], ['spend', 'Spend & invoices'], ['help', 'Help & support']];
 
 function VIEW(D) {
   const staffBar = D.staff ? `<div class="msg" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;background:#fde0ef"><b>Staff view</b> Organisation
@@ -51,7 +52,7 @@ function VIEW(D) {
     </div>
     <div class="seg" style="margin-bottom:16px">${ORG_TABS.map(([k, l]) => `<button class="${tab === k ? 'on' : ''}" data-act="tab" data-tab="${k}">${l}</button>`).join('')}</div>`;
 
-  return staffBar + head + (tab === 'book' ? bookView(D) : tab === 'team' ? teamView(D) : tab === 'spend' ? spendView(D) : bookingsView(D, up));
+  return staffBar + head + (tab === 'book' ? bookView(D) : tab === 'team' ? teamView(D) : tab === 'spend' ? spendView(D) : tab === 'help' ? supportCard(D.support) : bookingsView(D, up));
 }
 
 function bookingsView(D, up) {

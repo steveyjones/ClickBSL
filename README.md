@@ -17,6 +17,9 @@ The five ClickBSL portals that run inside GoHighLevel (ClickBSL sub-account), wi
 
 Only the Supabase **publishable** key is in these files. That's safe to be public: what each person can see is enforced by row-level security in Supabase.
 
+## Help & support and feedback
+Clients (client portal card, organisation portal tab, app Help tab) pick a topic, then start a live BSL video call with whoever on the team is online for that topic, send a BSL video, or write. Past bookings take a star rating, comment and optional BSL video. Staff go online and answer from the Bookings page. Tables `support_requests` / `support_agents`, private bucket `bsl-videos`, function `support-room` (Daily), setting `app_settings.support`. See `supabase/migrations/client_support.sql` and the guide `pages/guide-support.html`.
+
 # Public website (clickbsl.com rebuild)
 
 Source in `site/src`, built by `python3 site/build_site.py`.

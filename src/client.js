@@ -14,7 +14,8 @@ async function LOAD() {
     q(sb.from('invoices').select('*').eq('person_id', me).in('status', ['sent', 'part_paid', 'paid']).order('issue_date', { ascending: false }).limit(24)),
     sb.rpc('invoice_pay_info').then(r => r.data || {}),
   ]);
-  return { V, subj: V.subject, bookings, funding, sheets, invoices, info, series };
+  const support = await supportData(V.viewAs ? me : S.me.id);
+  return { V, subj: V.subject, bookings, funding, sheets, invoices, info, series, support };
 }
 
 function VIEW(D) {
@@ -34,14 +35,15 @@ function VIEW(D) {
     <td>${svc(b.service)} · ${who(b)}<div class="muted small">${where(b)}</div></td>
     <td>${b.interpreter_name ? esc(b.interpreter_name) + (b.coworker_name ? ' + ' + esc(b.coworker_name) : '') : '<span class="muted">Being arranged</span>'}${b.meeting_link ? `<div><a href="${esc(b.meeting_link)}" target="_blank" rel="noopener">Join link</a></div>` : ''}</td>
     <td>${badge(b.status)}</td>
-    <td style="text-align:right;white-space:nowrap">${canCancel && amendable(b) ? `<button class="sm" data-act="am-open" data-id="${b.id}">Change</button> ` : ''}${canCancel && !['completed', 'timesheet_in', 'invoiced', 'paid'].includes(b.status) ? `<button class="sm sec" data-act="cancel" data-id="${b.id}">Cancel</button>` : ''}</td></tr>
+    <td style="text-align:right;white-space:nowrap">${canCancel && amendable(b) ? `<button class="sm" data-act="am-open" data-id="${b.id}">Change</button> ` : ''}${canCancel && !['completed', 'timesheet_in', 'invoiced', 'paid'].includes(b.status) ? `<button class="sm sec" data-act="cancel" data-id="${b.id}">Cancel</button>` : ''}${!canCancel && b.status !== 'cancelled' && startOf(b) && startOf(b) < now ? feedbackRow(b, D.support) : ''}</td></tr>
     ${canCancel && S.ui.amend && S.ui.amend.id === b.id ? amendForm(b, 5) : ''}
+    ${S.ui.fb === b.id && !canCancel ? feedbackForm(b, D.support) : ''}
     ${C === b.id ? `<tr><td colspan="5"><div class="msg">${startOf(b) && startOf(b) - now < 48 * 36e5 ? '<b>This booking is within 48 hours. If an interpreter is already booked, a late-cancellation charge applies.</b><br>' : ''}
       <div class="row"><input id="cx-reason" placeholder="Reason (optional)" style="flex:1;min-width:200px"><button class="sm mag" data-act="confirm-cancel" data-id="${b.id}">${b.series_id ? 'Cancel just this session' : 'Yes, cancel booking'}</button>${b.series_id && laterCount(b) > 1 ? `<button class="sm mag" data-act="confirm-cancel-series" data-id="${b.id}">Cancel this and the ${laterCount(b) - 1} after it</button>` : ''}<button class="sm sec" data-act="keep">Keep it</button></div>
       ${b.series_id ? `<div class="muted small" style="margin-top:6px">This is part of a repeating booking (${esc((REPEAT_LABEL[b.repeats] || '').toLowerCase())}, ${esc(seriesUntil(sOf(b)))}). Cancelling this and the later sessions stops the repeats.</div>` : ''}</div></td></tr>` : ''}`;
 
   return viewAsBar(D.V, 'client') + `<div class="row" style="justify-content:space-between"><div><h1>Hi ${esc(D.subj.first_name || '')}</h1><div class="muted">Your ClickBSL bookings and funding</div></div>
-    ${BOOK_URL ? `<a class="btn" href="${esc(BOOK_URL)}" style="background:#E6007E">Book support</a>` : ''}</div>
+    <div class="row" style="gap:8px"><a class="btn" href="#sup-card" style="background:#e9eef6;color:#04193f" onclick="document.getElementById('sup-card').scrollIntoView({behavior:'smooth'});return false">🤟 Help &amp; support</a>${BOOK_URL ? `<a class="btn" href="${esc(BOOK_URL)}" style="background:#E6007E">Book support</a>` : ''}</div></div>
   <div class="tiles">
     ${tile('Upcoming bookings', up.length, up[0] ? 'next: ' + fdate(up[0].start_date) : '')}
     ${tile('This month', hrs(monthMins), 'of support so far')}
@@ -51,6 +53,7 @@ function VIEW(D) {
     ${D.sheets.map(t => { const b = D.bookings.find(x => x.id === t.booking_id) || {}; return `<tr><td><b>${when(b)}</b><div class="muted small">${esc(b.reference || '')}</div></td><td>${esc(b.interpreter_name || '')}</td><td>${t.start_time ? esc(t.start_time) + '–' + esc(t.end_time) : ''}<div class="muted small">${hmin(t.worked_minutes)}</div></td>
       <td style="text-align:right;white-space:nowrap">${S.ui.query === t.id ? `<input id="q-note" placeholder="What's wrong?" style="width:180px"> <button class="sm mag" data-act="ts-query-go" data-id="${t.id}">Send</button>` : `<button class="sm" data-act="ts-ok" data-id="${t.id}">Confirm</button> <button class="sm sec" data-act="ts-query" data-id="${t.id}">Something's wrong</button>`}</td></tr>`; }).join('')}</table></div>` : ''}
   <div class="card"><h2>Upcoming</h2>${up.length ? `<table><tr><th>When</th><th>Support</th><th>Interpreter</th><th>Status</th><th></th></tr>${up.map(b => row(b, true)).join('')}</table>` : '<div class="empty">No upcoming bookings.</div>'}</div>
+  ${supportCard(D.support)}
   <div class="grid g2" style="margin-top:16px">
     <div class="card"><h2>Funding</h2>${D.funding.length ? D.funding.map(f => { const a = fundAlert(f); return `<div style="margin-bottom:16px"><div class="row" style="justify-content:space-between"><b>${esc(label(f.funding_type) === 'Atw' ? 'Access to Work' : label(f.funding_type))}${f.atw_reference ? ' · ' + esc(f.atw_reference) : ''}</b>${badge(f.status)}</div>
       <div class="bar" style="margin:8px 0"><i style="width:${funded(f)}%;background:${funded(f) >= 90 ? '#d43b3b' : '#004899'}"></i></div>

@@ -22,7 +22,8 @@ async function LOAD() {
   const docUrls = {};
   if (docs.length) { const { data } = await sb.storage.from('compliance').createSignedUrls(docs.map(d => d.file_path), 3600); (data || []).forEach(u => { if (u.signedUrl) docUrls[u.path] = u.signedUrl; }); }
   const changes = await sb.from('booking_changes').select('*').gte('changed_at', new Date(Date.now() - 30 * 864e5).toISOString()).order('changed_at', { ascending: false }).limit(200).then(r => r.data || [], () => []);
-  return { bookings, funding, interpreters: people, offers, avail, sheets, receiptUrls: urls, cfg, payments, docs, docUrls, messages, proposals, series, changes };
+  const sup = await loadSupport();
+  return { bookings, funding, interpreters: people, offers, avail, sheets, receiptUrls: urls, cfg, payments, docs, docUrls, messages, proposals, series, changes, sup };
 }
 
 // still needs someone: no lead interpreter, or a co-worked job with no co-worker yet
@@ -128,7 +129,9 @@ function VIEW(D) {
     ${tile('Today', todays.length, todays.filter(b => !b.interpreter_id).length + ' without an interpreter')}
     ${tile('Funding alerts', alerts.length, 'low, overbooked, used up or ending soon', alerts.some(x => x.a === 'overbooked') ? 'r' : alerts.length ? 'a' : 'g')}
     ${tile('Timesheets in', sheets.length, 'ready to approve')}
+    ${tile('Help & support', D.sup ? D.sup.open.length + D.sup.feedback.filter(r => r.status === 'new').length : 0, 'client messages, calls and feedback', D.sup && D.sup.open.some(r => r.status === 'waiting') ? 'r' : D.sup && D.sup.open.length ? 'a' : 'g')}
   </div>
+  ${supportStaffCard(D)}
   ${changesCard(D)}
   <div class="grid" style="grid-template-columns:minmax(320px,1fr) 2fr">
     <div class="card"><h2>Unfilled queue</h2>${unfilled.length ? `<table><tr><th>When</th><th>Client</th><th>Type</th></tr>
@@ -196,6 +199,7 @@ function appPicker() {
 }
 
 async function ACT(act, t) {
+  if (act.startsWith('sup-')) return SUP_ACT(act, t);
   if (act === 'chg-seen') { await q(sb.from('booking_changes').update({ seen_at: new Date().toISOString(), seen_by: S.me?.id || null }).eq('id', t.dataset.id)); await load(); return flash('Marked as seen.'); }
   if (S.ui.nb && act !== 'nb-open') nbKeep();
   if (act.startsWith('nb-') || act === 'assign') return NB_ACT(act, t);
@@ -570,6 +574,115 @@ async function NB_ACT(act, t) {
     if (error) return flash(error.message, true);
     S.ui.pick = {}; await load();
     return flash(`${m.name} is booked on ${b.reference}.`);
+  }
+}
+
+// ---------- Help & support: live BSL calls, messages and feedback from clients ----------
+async function loadSupport() {
+  const sel = '*, person:people!support_requests_person_id_fkey(first_name,last_name,email,phone,contact_preference,organisation), booking:bookings(reference,start_date,start_time,interpreter_name,service)';
+  const [open, feedback, agentRows, cfgRow, online] = await Promise.all([
+    sb.from('support_requests').select(sel).in('status', ['new', 'waiting', 'answered', 'in_progress']).neq('kind', 'feedback').order('created_at').then(r => r.data || [], () => []),
+    sb.from('support_requests').select(sel).eq('kind', 'feedback').gte('created_at', new Date(Date.now() - 90 * 864e5).toISOString()).order('created_at', { ascending: false }).limit(100).then(r => r.data || [], () => []),
+    sb.from('support_agents').select('*').then(r => r.data || [], () => []),
+    sb.from('app_settings').select('value').eq('key', 'support').maybeSingle().then(r => (r.data && r.data.value) || {}, () => ({})),
+    sb.rpc('support_online').then(r => r.data || [], () => []),
+  ]);
+  const paths = [...open, ...feedback].map(r => r.video_path).filter(Boolean);
+  const videoUrls = {};
+  if (paths.length) { const { data } = await sb.storage.from('bsl-videos').createSignedUrls(paths, 3600); (data || []).forEach(u => { if (u.signedUrl) videoUrls[u.path] = u.signedUrl; }); }
+  const me = agentRows.find(a => a.person_id === S.me.id) || null;
+  return { open, feedback, me, cfg: cfgRow, online, videoUrls };
+}
+const supName = r => r.person ? [r.person.first_name, r.person.last_name].filter(Boolean).join(' ') || r.person.email : 'Client';
+const ago = d => { const m = Math.round((Date.now() - new Date(d)) / 6e4); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + 'h ago' : new Date(d).toLocaleDateString('en-GB'); };
+
+function supportStaffCard(D) {
+  const X = D.sup; if (!X) return '';
+  const me = X.me || { online: false, topics: supTopics(X.cfg).map(t => t.key) };
+  const live = me.online && me.last_seen && Date.now() - new Date(me.last_seen) < 3 * 6e4;
+  const waiting = X.open.filter(r => r.kind === 'live_call' && r.status === 'waiting');
+  const msgs = X.open.filter(r => r.kind === 'message' || (r.kind === 'live_call' && r.status !== 'waiting'));
+  const newFb = X.feedback.filter(r => r.status === 'new');
+  const avg = X.feedback.length ? (X.feedback.reduce((s, r) => s + (r.rating || 0), 0) / X.feedback.length) : 0;
+  const contact = r => r.person ? `<div class="muted small">${esc(r.person.email || '')}${r.person.phone ? ' · ' + esc(r.person.phone) : ''}${r.person.organisation ? ' · ' + esc(r.person.organisation) : ''}</div>` : '';
+  const video = r => r.video_path ? (X.videoUrls[r.video_path] ? `<video src="${esc(X.videoUrls[r.video_path])}" controls playsinline preload="metadata" style="width:100%;max-width:360px;border-radius:10px;background:#000;margin-top:6px"></video>` : '<div class="small muted">BSL video (link expired, press Refresh)</div>') : '';
+  const actions = r => S.ui.supClose === r.id
+    ? `<div class="row" style="margin-top:6px"><input id="sup-note" placeholder="What did you do? (internal note)" style="flex:1;min-width:180px"><button class="sm" data-act="sup-close-go" data-id="${r.id}">Close</button><button class="sm sec" data-act="sup-close-cancel">Cancel</button></div>`
+    : `<div class="row" style="margin-top:6px;gap:6px">${r.status === 'new' ? `<button class="sm sec" data-act="sup-progress" data-id="${r.id}">I'm on it</button>` : ''}<button class="sm" data-act="sup-close" data-id="${r.id}">${r.kind === 'feedback' ? 'Mark read' : 'Close'}</button></div>`;
+  return `<div class="card" id="sup-staff" style="margin-top:16px;border-color:#E6007E">
+    <div class="row" style="justify-content:space-between"><h2 style="margin:0">Help &amp; support</h2>
+      <div class="row" style="gap:10px"><span class="toggle"><button class="sw ${live ? 'on' : ''}" data-act="sup-online" aria-label="Online for BSL support"></button> ${live ? 'You are online for BSL video calls' : 'Go online for BSL video calls'}</span></div></div>
+    <div class="small" style="margin:8px 0">Topics I answer: ${supTopics(X.cfg).map(t => `<label style="margin-right:10px;white-space:nowrap"><input type="checkbox" class="sup-agent-topic" data-change="sup-topics" value="${esc(t.key)}" ${(me.topics || []).includes(t.key) ? 'checked' : ''}> ${esc(t.label)}</label>`).join('')}</div>
+    <p class="muted small" style="margin:0 0 10px">Online now: ${(X.online || []).length ? esc(X.online.map(a => a.first_name).join(', ')) : 'nobody'}. Clients only see the "BSL video call now" button when someone is online for their topic. Keep this page open while you're online; you'll hear a chime when a call comes in.</p>
+    <div id="sup-alert">${supAlertHtml(waiting, X)}</div>
+    <div class="grid g2" style="margin-top:8px">
+      <div><h3 class="small" style="margin:6px 0">Messages and calls to follow up (${msgs.length})</h3>${msgs.length ? msgs.map(r => `<div style="border-top:1px solid #eef2f8;padding:10px 0">
+        <div class="row" style="justify-content:space-between"><div><b>${esc(supName(r))}</b> · ${esc(supTopicLabel(X.cfg, r.topic))}${contact(r)}</div><div class="small muted">${ago(r.created_at)} ${badge(r.status === 'in_progress' ? 'in_progress' : r.status === 'answered' ? 'confirmed' : 'requested').replace('Confirmed', 'Call answered').replace('Requested', 'New').replace('In progress', 'In progress')}</div></div>
+        ${r.kind === 'live_call' ? '<div class="small">Live video call</div>' : ''}${r.message ? `<div style="white-space:pre-wrap;margin-top:4px">${esc(r.message)}</div>` : ''}${video(r)}
+        ${r.reply_by ? `<div class="small muted" style="margin-top:4px">Reply by <b>${esc(REPLY_BY[r.reply_by] || r.reply_by)}</b></div>` : ''}${r.booking ? `<div class="small muted">Booking ${esc(r.booking.reference)}</div>` : ''}
+        ${actions(r)}</div>`).join('') : '<div class="empty">Nothing waiting. 🎉</div>'}</div>
+      <div><h3 class="small" style="margin:6px 0">Feedback, last 90 days${X.feedback.length ? ` · average ${avg.toFixed(1)} ${stars(Math.round(avg))} from ${X.feedback.length}` : ''}</h3>
+        ${X.feedback.length ? X.feedback.slice(0, 12).map(r => `<div style="border-top:1px solid #eef2f8;padding:10px 0;${r.status === 'new' ? '' : 'opacity:.75'}">
+          <div class="row" style="justify-content:space-between"><div>${stars(r.rating)} <b>${esc(supName(r))}</b>${r.booking ? `<div class="muted small">${esc(r.booking.reference)} · ${esc(r.booking.interpreter_name || '')} · ${fdate(r.booking.start_date)}</div>` : ''}</div><div class="small muted">${ago(r.created_at)}${r.status === 'new' ? ' <span class="b m">New</span>' : ''}</div></div>
+          ${r.message ? `<div style="white-space:pre-wrap;margin-top:4px">${esc(r.message)}</div>` : ''}${video(r)}${r.status === 'new' ? actions(r) : r.staff_note ? `<div class="small muted">Note: ${esc(r.staff_note)}</div>` : ''}</div>`).join('') : '<div class="empty">No feedback yet.</div>'}
+        ${newFb.length > 12 ? `<p class="small muted">${newFb.length} new in total.</p>` : ''}</div>
+    </div></div>`;
+}
+function supAlertHtml(waiting, X) {
+  if (!waiting.length) return '';
+  return waiting.map(r => `<div class="msg" style="background:#fde0ef;display:flex;gap:12px;align-items:center;flex-wrap:wrap"><b>🤟 ${esc(supName(r))} is waiting for a BSL video call</b>
+    <span class="small">${esc(supTopicLabel(X.cfg, r.topic))} · waiting since ${new Date(r.created_at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</span>
+    <button class="sm mag" data-act="sup-answer" data-id="${r.id}">Answer</button></div>`).join('');
+}
+
+// Every 15 seconds: keep "online" fresh and check for waiting calls, without redrawing the page.
+let supSeen = new Set();
+function chime() { try { const a = new (window.AudioContext || window.webkitAudioContext)(); [0, .18].forEach((t, i) => { const o = a.createOscillator(), g = a.createGain(); o.frequency.value = i ? 880 : 660; o.connect(g); g.connect(a.destination); g.gain.setValueAtTime(.15, a.currentTime + t); g.gain.exponentialRampToValueAtTime(.001, a.currentTime + t + .4); o.start(a.currentTime + t); o.stop(a.currentTime + t + .45); }); } catch (e) {} }
+async function supPoll() {
+  if (!S.user || !S.data || !S.data.sup) return;
+  const X = S.data.sup;
+  if (X.me && X.me.online) await sb.rpc('support_heartbeat');
+  const { data } = await sb.from('support_requests').select('id,topic,created_at,status,kind,person:people!support_requests_person_id_fkey(first_name,last_name,email)').eq('kind', 'live_call').eq('status', 'waiting').order('created_at');
+  const waiting = data || [];
+  const mine = X.me && X.me.online ? waiting.filter(r => (X.me.topics || []).includes(r.topic || 'other')) : waiting;
+  const fresh = mine.filter(r => !supSeen.has(r.id));
+  fresh.forEach(r => supSeen.add(r.id));
+  if (fresh.length && X.me && X.me.online) { chime(); flash(`${supName(fresh[0])} is waiting for a BSL video call.`); }
+  document.title = mine.length ? `(${mine.length}) BSL call waiting · ${TITLE}` : TITLE;
+  const box = root.querySelector('#sup-alert'); if (box) box.innerHTML = supAlertHtml(waiting, X);
+}
+if (!window.__cbslSupPoll) window.__cbslSupPoll = setInterval(() => supPoll().catch(() => {}), 15000);
+
+async function SUP_ACT(act, t) {
+  const X = S.data.sup;
+  if (act === 'sup-online') {
+    const on = !(X.me && X.me.online && X.me.last_seen && Date.now() - new Date(X.me.last_seen) < 3 * 6e4);
+    const topics = [...root.querySelectorAll('.sup-agent-topic:checked')].map(x => x.value);
+    if (on && !topics.length) return flash('Tick at least one topic you can answer.', true);
+    const { error } = await sb.rpc('support_set_online', { p_online: on, p_topics: topics });
+    if (error) return flash(error.message, true);
+    if (on) chime(); // also unlocks sound in the browser for later alerts
+    await load(); return flash(on ? "You're online for BSL video calls. Keep this page open." : "You're offline for BSL video calls.");
+  }
+  if (act === 'sup-topics') {
+    const topics = [...root.querySelectorAll('.sup-agent-topic:checked')].map(x => x.value);
+    const { error } = await sb.rpc('support_set_online', { p_online: !!(X.me && X.me.online), p_topics: topics });
+    if (error) return flash(error.message, true);
+    X.me = Object.assign(X.me || {}, { topics }); return flash('Topics saved.');
+  }
+  if (act === 'sup-answer') {
+    const { error } = await sb.rpc('support_answer', { p_id: t.dataset.id });
+    if (error) { await load(); return flash(error.message, true); }
+    await openCall(t.dataset.id, 'staff');
+    return load();
+  }
+  if (act === 'sup-progress') { const { error } = await sb.rpc('support_update', { p_id: t.dataset.id, p_status: 'in_progress', p_note: null }); if (error) return flash(error.message, true); await load(); return flash("Marked as yours. The client's details are on the card."); }
+  if (act === 'sup-close') { S.ui.supClose = t.dataset.id; return draw(); }
+  if (act === 'sup-close-cancel') { S.ui.supClose = null; return draw(); }
+  if (act === 'sup-close-go') {
+    const { error } = await sb.rpc('support_update', { p_id: t.dataset.id, p_status: 'closed', p_note: root.querySelector('#sup-note')?.value || '' });
+    if (error) return flash(error.message, true);
+    S.ui.supClose = null; await load(); return flash('Closed.');
   }
 }
 
