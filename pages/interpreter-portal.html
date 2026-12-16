@@ -186,7 +186,7 @@ function amendForm(b, cols) {
   const lens = (AM_LEN.includes(Number(b.duration_minutes)) ? AM_LEN : AM_LEN.concat(Number(b.duration_minutes)).sort((x, y) => x - y)).map(m => [m, hmin(m)]);
   const off = late ? 'disabled' : '';
   return `<tr><td colspan="${cols}"><div class="msg" style="background:#f3f6fb">
-    <b>Change this booking</b>
+    <b>Change this booking</b>${b.series_id ? ' <span class="muted small">(this session only: the other repeats stay as they are)</span>' : ''}
     ${late ? `<p class="small" style="margin:4px 0"><b>This booking is less than 48 hours away and your ${pro} is booked.</b> You can still change the video link, who to ask for and the notes here. To change the date, time, length or place, please contact us.</p>`
       : hasPro ? `<p class="small" style="margin:4px 0">${esc(b.interpreter_name || 'Your ' + pro)} stays booked for small changes (video link, who to ask for, notes, a shorter session). If you change the date, time or place, switch between in person and video, or make it longer, we'll ask them to confirm again, or find someone else, and let you know.</p>`
       : `<p class="small" style="margin:4px 0">We haven't booked your ${pro} yet, so you can change anything.</p>`}
@@ -237,6 +237,10 @@ async function amendAct(act, t) {
 }
 const cswSkill = k =>(CSW_SKILLS.find(x => x[0] === k) || [k, label(k)])[1];
 const when = b => `${fdate(b.start_date)} · ${esc(b.start_time || '')}`;
+// repeating bookings: each session is its own booking, linked by series_id (s = its booking_series row, if loaded)
+const REPEAT_LABEL = { weekly: 'Weekly', fortnightly: 'Every two weeks', monthly: 'Monthly' };
+const seriesTag = (b, s) => b.series_id ? `<span class="b" title="Part of a repeating booking">${REPEAT_LABEL[b.repeats] || 'Repeats'}${b.series_index ? ' · session ' + b.series_index + (s && s.max_sessions ? ' of ' + s.max_sessions : '') : ''}</span>` : '';
+const seriesUntil = s => !s ? '' : s.max_sessions ? s.max_sessions + ' sessions' : s.ends_on ? 'until ' + fdatey(s.ends_on) : 'until cancelled';
 const where = b => b.service === 'onsite' ? esc([b.town, b.postcode].filter(Boolean).join(', ') || 'In person') : esc(label(b.platform || 'video'));
 const funded = f => f.award_amount ? Math.min(100, Math.round(100 * (f.amount_used || 0) / f.award_amount)) : (f.minutes_allowance ? Math.min(100, Math.round(100 * (f.minutes_used || 0) / f.minutes_allowance)) : 0);
 // money/minutes still free once booked-ahead sessions are held back

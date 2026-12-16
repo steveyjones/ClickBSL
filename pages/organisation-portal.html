@@ -186,7 +186,7 @@ function amendForm(b, cols) {
   const lens = (AM_LEN.includes(Number(b.duration_minutes)) ? AM_LEN : AM_LEN.concat(Number(b.duration_minutes)).sort((x, y) => x - y)).map(m => [m, hmin(m)]);
   const off = late ? 'disabled' : '';
   return `<tr><td colspan="${cols}"><div class="msg" style="background:#f3f6fb">
-    <b>Change this booking</b>
+    <b>Change this booking</b>${b.series_id ? ' <span class="muted small">(this session only: the other repeats stay as they are)</span>' : ''}
     ${late ? `<p class="small" style="margin:4px 0"><b>This booking is less than 48 hours away and your ${pro} is booked.</b> You can still change the video link, who to ask for and the notes here. To change the date, time, length or place, please contact us.</p>`
       : hasPro ? `<p class="small" style="margin:4px 0">${esc(b.interpreter_name || 'Your ' + pro)} stays booked for small changes (video link, who to ask for, notes, a shorter session). If you change the date, time or place, switch between in person and video, or make it longer, we'll ask them to confirm again, or find someone else, and let you know.</p>`
       : `<p class="small" style="margin:4px 0">We haven't booked your ${pro} yet, so you can change anything.</p>`}
@@ -237,6 +237,10 @@ async function amendAct(act, t) {
 }
 const cswSkill = k =>(CSW_SKILLS.find(x => x[0] === k) || [k, label(k)])[1];
 const when = b => `${fdate(b.start_date)} · ${esc(b.start_time || '')}`;
+// repeating bookings: each session is its own booking, linked by series_id (s = its booking_series row, if loaded)
+const REPEAT_LABEL = { weekly: 'Weekly', fortnightly: 'Every two weeks', monthly: 'Monthly' };
+const seriesTag = (b, s) => b.series_id ? `<span class="b" title="Part of a repeating booking">${REPEAT_LABEL[b.repeats] || 'Repeats'}${b.series_index ? ' · session ' + b.series_index + (s && s.max_sessions ? ' of ' + s.max_sessions : '') : ''}</span>` : '';
+const seriesUntil = s => !s ? '' : s.max_sessions ? s.max_sessions + ' sessions' : s.ends_on ? 'until ' + fdatey(s.ends_on) : 'until cancelled';
 const where = b => b.service === 'onsite' ? esc([b.town, b.postcode].filter(Boolean).join(', ') || 'In person') : esc(label(b.platform || 'video'));
 const funded = f => f.award_amount ? Math.min(100, Math.round(100 * (f.amount_used || 0) / f.award_amount)) : (f.minutes_allowance ? Math.min(100, Math.round(100 * (f.minutes_used || 0) / f.minutes_allowance)) : 0);
 // money/minutes still free once booked-ahead sessions are held back
@@ -470,11 +474,12 @@ async function LOAD() {
     q(sb.from('people').select('id,first_name,last_name,email,phone,roles,org_admin').eq('organisation_id', orgId).order('first_name')),
     q(sb.from('funding_accounts').select('*').eq('organisation_id', orgId).order('end_date', { ascending: false })),
   ]);
+  const series = bookings.some(b => b.series_id) ? await sb.from('booking_series').select('*').in('id', [...new Set(bookings.map(b => b.series_id).filter(Boolean))]).then(r => r.data || [], () => []) : [];
   const [invoices, info] = await Promise.all([
     q(sb.from('invoices').select('*').eq('organisation_id', orgId).in('status', ['sent', 'part_paid', 'paid']).order('issue_date', { ascending: false }).limit(60)),
     sb.rpc('invoice_pay_info').then(r => r.data || {}),
   ]);
-  return { V: { viewAs: staff }, staff, orgs, org: orgRows[0], bookings, team, funding, invoices, info };
+  return { V: { viewAs: staff }, staff, orgs, org: orgRows[0], bookings, team, funding, invoices, info, series };
 }
 
 const ORG_TABS = [['bookings', 'Bookings'], ['book', 'Book support'], ['team', 'Team'], ['spend', 'Spend & invoices']];
@@ -514,7 +519,9 @@ function bookingsView(D, up) {
   const filter = S.ui.who || '';
   const pick = list => filter ? list.filter(b => b.client_id === filter) : list;
   const past = D.bookings.filter(b => !up.includes(b));
-  const row = (b, canCancel) => `<tr><td><b>${when(b)}</b><div class="muted small">${hrs(b.duration_minutes)} · ${esc(b.reference)}</div></td>
+  const sOf = b => (D.series || []).find(s => s.id === b.series_id);
+  const laterCount = b => D.bookings.filter(x => x.series_id === b.series_id && (x.series_index || 0) >= (b.series_index || 0) && !['cancelled', 'in_progress', 'completed', 'timesheet_in', 'invoiced', 'paid'].includes(x.status)).length;
+  const row = (b, canCancel) => `<tr><td><b>${when(b)}</b><div class="muted small">${hrs(b.duration_minutes)} · ${esc(b.reference)}</div>${b.series_id ? `<div>${seriesTag(b, sOf(b))}</div>` : ''}</td>
     <td><b>${esc(b.deaf_person_name || b.client_name || '–')}</b></td>
     <td>${svc(b.service)} · ${who(b)}<div class="muted small">${where(b)}</div></td>
     <td>${b.interpreter_name ? esc(b.interpreter_name) : '<span class="muted">Being arranged</span>'}</td>
@@ -524,7 +531,8 @@ function bookingsView(D, up) {
     <td style="text-align:right;white-space:nowrap">${canCancel && amendable(b) ? `<button class="sm" data-act="am-open" data-id="${b.id}">Change</button> ` : ''}${canCancel && !['completed', 'timesheet_in', 'invoiced', 'paid'].includes(b.status) ? `<button class="sm sec" data-act="cancel" data-id="${b.id}">Cancel</button>` : ''}</td></tr>
     ${canCancel && S.ui.amend && S.ui.amend.id === b.id ? amendForm(b, 8) : ''}
     ${C === b.id ? `<tr><td colspan="8"><div class="msg">${startOf(b) && startOf(b) - now < 48 * 36e5 ? '<b>This booking is within 48 hours. If an interpreter is already booked, a late-cancellation charge applies.</b><br>' : ''}
-      <div class="row"><input id="cx-reason" placeholder="Reason (optional)" style="flex:1;min-width:200px"><button class="sm mag" data-act="confirm-cancel" data-id="${b.id}">Yes, cancel booking</button><button class="sm sec" data-act="keep">Keep it</button></div></div></td></tr>` : ''}`;
+      <div class="row"><input id="cx-reason" placeholder="Reason (optional)" style="flex:1;min-width:200px"><button class="sm mag" data-act="confirm-cancel" data-id="${b.id}">${b.series_id ? 'Cancel just this session' : 'Yes, cancel booking'}</button>${b.series_id && laterCount(b) > 1 ? `<button class="sm mag" data-act="confirm-cancel-series" data-id="${b.id}">Cancel this and the ${laterCount(b) - 1} after it</button>` : ''}<button class="sm sec" data-act="keep">Keep it</button></div>
+      ${b.series_id ? `<div class="muted small" style="margin-top:6px">This is part of a repeating booking (${esc((REPEAT_LABEL[b.repeats] || '').toLowerCase())}, ${esc(seriesUntil(sOf(b)))}). Cancelling this and the later sessions stops the repeats.</div>` : ''}</div></td></tr>` : ''}`;
   const table = (list, canCancel) => list.length ? `<table><tr><th>When</th><th>For</th><th>Support</th><th>Interpreter</th><th>PO</th><th>Cost</th><th>Status</th><th></th></tr>${list.map(b => row(b, canCancel)).join('')}</table>` : '<div class="empty">Nothing here.</div>';
   return `<div class="row" style="margin-bottom:12px"><span class="muted">Show bookings for</span>
       <select data-change="who"><option value="">Everyone</option>${D.team.map(p => `<option value="${p.id}" ${filter === p.id ? 'selected' : ''}>${esc(fullName(p))}</option>`).join('')}</select></div>
@@ -548,6 +556,8 @@ function bookView(D) {
       <label>Start time<br><input id="f-time" type="time" value="10:00" style="width:100%"></label>
       <label>Length<br><select id="f-dur" style="width:100%">${[60, 90, 120, 180, 240, 360, 420].map(m => `<option value="${m}">${hrs(m)}</option>`).join('')}</select></label>
       <label>Purchase order<br><input id="f-po" style="width:100%" value="${esc(D.org.default_po || '')}"></label>
+      <label>Repeats<br><select id="f-rpt" style="width:100%"><option value="once">Just this once</option><option value="weekly">Every week</option><option value="fortnightly">Every two weeks</option><option value="monthly">Every month</option></select></label>
+      <label>If it repeats: how many sessions, or the last date<br><span class="row" style="gap:6px;flex-wrap:nowrap"><input id="f-rcount" type="number" min="2" max="104" placeholder="e.g. 6" style="width:90px"><span class="muted small">or</span><input id="f-runtil" type="date" min="${tmr}" style="flex:1"></span><span class="muted small">Leave both empty to keep it going until you cancel.</span></label>
       ${F.service === 'onsite'
         ? `<label>Address<br><input id="f-addr" style="width:100%" placeholder="Building and street"></label><label>Town and postcode<br><input id="f-town" style="width:100%" placeholder="e.g. Exeter EX1 1AA"></label>`
         : `<label>Platform<br><select id="f-plat" style="width:100%"><option value="teams">Microsoft Teams</option><option value="zoom">Zoom</option><option value="google_meet">Google Meet</option><option value="clickbsl_video">ClickBSL video</option></select></label><label>Meeting link (if you have it)<br><input id="f-link" style="width:100%" placeholder="https://"></label>`}
@@ -605,6 +615,12 @@ async function ACT(act, t) {
   if (act === 'book-for') { S.ui.tab = 'book'; draw(); const s = root.querySelector('#f-client'); if (s) s.value = t.dataset.id; return; }
   if (act === 'cancel') { S.ui.cancel = t.dataset.id; S.ui.amend = null; return draw(); }
   if (act === 'keep') { S.ui.cancel = null; return draw(); }
+  if (act === 'confirm-cancel-series') {
+    const { data, error } = await sb.rpc('cancel_series', { p_booking: t.dataset.id, p_reason: root.querySelector('#cx-reason')?.value || '' });
+    if (error) return flash(error.message, true);
+    S.ui.cancel = null; await load();
+    return flash(`${data.cancelled} sessions cancelled and the repeats stopped.${data.late ? ' One or more were short notice with an interpreter already booked, so the late-cancellation charge applies to those.' : ''}`);
+  }
   if (act === 'confirm-cancel') {
     const { data, error } = await sb.rpc('cancel_booking', { p_booking: t.dataset.id, p_reason: root.querySelector('#cx-reason')?.value || '' });
     if (error) return flash(error.message, true);
@@ -619,10 +635,19 @@ async function ACT(act, t) {
       po_number: v('#f-po'), address: v('#f-addr'), town: town.replace(pc, '').trim(), postcode: pc.toUpperCase(), platform: v('#f-plat'), meeting_link: v('#f-link'), notes: v('#f-notes') };
     if (!p.client_id && !p.deaf_person_name) return flash('Choose who the booking is for, or type their name.', true);
     if (p.service === 'onsite' && !p.address) return flash('Please add the address.', true);
+    const rpt = v('#f-rpt') || 'once', rCount = v('#f-rcount') ? Number(v('#f-rcount')) : null, rUntil = v('#f-runtil') || null;
+    if (rpt !== 'once' && rCount !== null && rCount < 2) return flash('A repeating booking needs at least 2 sessions.', true);
+    if (rpt !== 'once' && rUntil && rUntil <= p.start_date) return flash('The last date needs to be after the first session.', true);
     const { data, error } = await sb.rpc('org_create_booking', { p });
     if (error) return flash(error.message, true);
+    let extra = '';
+    if (rpt !== 'once') {
+      const { data: row } = await sb.from('bookings').select('id').eq('reference', data).maybeSingle();
+      const sr = row ? await sb.rpc('start_series', { p_booking: row.id, p_repeats: rpt, p_until: rCount ? null : rUntil, p_count: rCount }) : { error: { message: 'booking not found' } };
+      extra = sr.error ? ` It couldn't be set to repeat (${sr.error.message}): please contact us to set that up.` : ` It repeats: ${sr.data.sessions} sessions are booked${sr.data.status === 'active' ? ' so far, and more are added as the weeks go by' : ''}.`;
+    }
     S.ui.form = { service: 'onsite' }; S.ui.tab = 'bookings'; await load();
-    return flash(`Booking request ${data} sent. We'll email you once an interpreter is confirmed.`);
+    return flash(`Booking request ${data} sent.${extra} We'll email you once an interpreter is confirmed.`);
   }
   if (act === 'add-member') {
     const v = id => root.querySelector(id)?.value?.trim() || '';
