@@ -1,4 +1,4 @@
-import { useFocusEffect } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Alert, Text } from 'react-native';
 import { Button, Card, Empty, H1, H2, Loading, P, Pill, Row, Screen } from '@/components/ui';
@@ -14,6 +14,7 @@ const statusColour = (s: string) => (['confirmed', 'completed', 'paid', 'invoice
 
 export default function Bookings() {
   const { person } = useSession();
+  const router = useRouter();
   const [rows, setRows] = useState<B[] | null>(null);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -50,7 +51,9 @@ export default function Bookings() {
         {SERVICE_LABEL[b.service] ?? b.service} · {b.duration_minutes} min{b.town ? ` · ${b.town}` : ''} · {b.reference}
       </P>
       <P style={{ marginTop: 4 }}>{b.interpreter_name ? `Interpreter: ${b.interpreter_name}` : 'Interpreter not yet assigned'}</P>
-      {canCancel ? <Button title="Cancel booking" kind="ghost" onPress={() => cancel(b)} style={{ marginTop: 12 }} /> : null}
+      {canCancel && ['requested', 'offered', 'confirmed', 'unfilled'].includes(b.status) && b.service !== 'on_demand'
+        ? <Button title="Change booking" kind="ghost" onPress={() => router.push(`/amend/${b.id}`)} style={{ marginTop: 12 }} /> : null}
+      {canCancel ? <Button title="Cancel booking" kind="ghost" onPress={() => cancel(b)} style={{ marginTop: 8 }} /> : null}
     </Card>
   );
 

@@ -33,6 +33,7 @@ export default function AppLayout() {
       <Stack screenOptions={{ headerShown: false }}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="call/[id]" options={{ presentation: 'fullScreenModal', gestureEnabled: false }} />
+        <Stack.Screen name="amend/[id]" options={{ presentation: 'modal' }} />
       </Stack>
     </MfaGate>
   );

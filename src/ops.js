@@ -19,7 +19,8 @@ async function LOAD() {
   const cfg = Object.fromEntries((settings || []).map(r => [r.key, r.value]));
   const docUrls = {};
   if (docs.length) { const { data } = await sb.storage.from('compliance').createSignedUrls(docs.map(d => d.file_path), 3600); (data || []).forEach(u => { if (u.signedUrl) docUrls[u.path] = u.signedUrl; }); }
-  return { bookings, funding, interpreters: people, offers, avail, sheets, receiptUrls: urls, cfg, payments, docs, docUrls, messages };
+  const changes = await sb.from('booking_changes').select('*').gte('changed_at', new Date(Date.now() - 30 * 864e5).toISOString()).order('changed_at', { ascending: false }).limit(200).then(r => r.data || [], () => []);
+  return { bookings, funding, interpreters: people, offers, avail, sheets, receiptUrls: urls, cfg, payments, docs, docUrls, messages, changes };
 }
 
 // still needs someone: no lead interpreter, or a co-worked job with no co-worker yet
@@ -124,9 +125,10 @@ function VIEW(D) {
     ${tile('Funding alerts', alerts.length, 'low, overbooked, used up or ending soon', alerts.some(x => x.a === 'overbooked') ? 'r' : alerts.length ? 'a' : 'g')}
     ${tile('Timesheets in', sheets.length, 'ready to approve')}
   </div>
+  ${changesCard(D)}
   <div class="grid" style="grid-template-columns:minmax(320px,1fr) 2fr">
     <div class="card"><h2>Unfilled queue</h2>${unfilled.length ? `<table><tr><th>When</th><th>Client</th><th>Type</th></tr>
-      ${unfilled.map(b => `<tr class="click ${b.id === S.ui.sel ? 'sel' : ''}" data-act="sel" data-id="${b.id}"><td><b>${when(b)}</b><div class="muted small">${esc(b.reference)}</div></td><td>${esc(b.client_name || '–')}<div class="muted small">${esc(b.organisation || '')}</div></td><td>${svc(b.service)}<div>${b.interpreter_id ? '<span class="b a">Needs co-worker</span>' : badge(b.status)}</div></td></tr>`).join('')}</table>` : '<div class="empty">Nothing unfilled. 🎉</div>'}</div>
+      ${unfilled.map(b => `<tr class="click ${b.id === S.ui.sel ? 'sel' : ''}" data-act="sel" data-id="${b.id}"><td><b>${when(b)}</b><div class="muted small">${esc(b.reference)}</div></td><td>${esc(b.client_name || '–')}<div class="muted small">${esc(b.organisation || '')}</div></td><td>${svc(b.service)}<div>${b.interpreter_id ? '<span class="b a">Needs co-worker</span>' : badge(b.status)}${(D.changes || []).some(c => c.booking_id === b.id && !c.seen_at) ? ' <span class="b bl">Changed by client</span>' : ''}</div></td></tr>`).join('')}</table>` : '<div class="empty">Nothing unfilled. 🎉</div>'}</div>
     ${matches || '<div class="card"><div class="empty">Pick a booking from the queue to see matches.</div></div>'}
   </div>
   <div class="grid g2" style="margin-top:16px">
@@ -190,6 +192,7 @@ function appPicker() {
 }
 
 async function ACT(act, t) {
+  if (act === 'chg-seen') { await q(sb.from('booking_changes').update({ seen_at: new Date().toISOString(), seen_by: S.me?.id || null }).eq('id', t.dataset.id)); await load(); return flash('Marked as seen.'); }
   if (S.ui.nb && act !== 'nb-open') nbKeep();
   if (act.startsWith('nb-') || act === 'assign') return NB_ACT(act, t);
   if (act === 'msg-retry') { const m = (D0().messages || []).find(x => x.id === t.dataset.id); if (m && m.status === 'held' && !confirm(`Send this held message to ${m.to_name || m.to_email || m.to_phone || 'this person'} for real? Test mode held it, so it will reach a real inbox or phone.`)) return; const { error } = await sb.rpc('message_retry', { p_id: t.dataset.id }); if (error) return flash(error.message, true); await load(); return flash('Queued: it goes within 2 minutes.'); }
@@ -323,6 +326,28 @@ async function ACT(act, t) {
 }
 
 // ---- booking messages (email / SMS / WhatsApp / push) ----
+// ---- bookings clients changed themselves (public.amend_booking) ----
+const CHG_LABEL = { time: 'date/time', length: 'length', service: 'in person/remote', place: 'address', link: 'video link', type: 'type', notes: 'notes' };
+const CHG_OUT = { updated: ['g', 'Interpreter kept'], reconfirm: ['a', 'Re-offered: waiting'], requeued: ['r', 'Needs new offers'] };
+function changesCard(D) {
+  const list = (D.changes || []).filter(c => !c.seen_at);
+  if (!list.length) return '';
+  const bk = id => D.bookings.find(b => b.id === id) || {};
+  const pn = ids => (ids || []).map(id => { const p = D.interpreters.find(x => x.id === id); return p ? [p.first_name, p.last_name].filter(Boolean).join(' ') : ''; }).filter(Boolean).join(', ');
+  const bf = c => `${fdate(c.before.start_date)} ${esc(c.before.start_time || '')} · ${hmin(c.before.duration_minutes)} · ${esc(svc(c.before.service))}`;
+  return `<div class="card" style="border-color:#004899"><h2>Changed by clients <span class="muted small">(${list.length})</span></h2>
+    <p class="muted small" style="margin-top:0">Clients can change their own bookings. Small changes keep the interpreter; date, time, place, type or longer sessions are re-offered to them, or put back in the unfilled queue if they can't do it.</p>
+    <table><tr><th>When changed</th><th>Booking</th><th>What changed</th><th>Was</th><th>Now</th><th>Outcome</th><th></th></tr>
+    ${list.slice(0, 20).map(c => { const b = bk(c.booking_id), o = CHG_OUT[c.outcome] || ['', c.outcome]; return `<tr>
+      <td class="small">${new Date(c.changed_at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}<div class="muted">${esc(c.changed_by_name || '')}</div></td>
+      <td><b>${esc(b.reference || '')}</b><div class="muted small">${esc(b.client_name || '')}</div></td>
+      <td class="small">${(c.changes || []).map(x => esc(CHG_LABEL[x] || x)).join(', ')}${c.reason ? `<div class="muted">"${esc(c.reason)}"</div>` : ''}</td>
+      <td class="small">${bf(c)}${c.before.interpreter_name ? `<div class="muted">${esc(c.before.interpreter_name)}</div>` : ''}</td>
+      <td class="small">${b.id ? when(b) + ' · ' + hmin(b.duration_minutes) + ' · ' + esc(svc(b.service)) : ''}<div>${b.status ? badge(b.status) : ''}</div></td>
+      <td class="small"><span class="b ${o[0]}">${o[1]}</span>${(c.reoffered || []).length ? `<div class="muted">Re-offered: ${esc(pn(c.reoffered))}</div>` : ''}${(c.released || []).length ? `<div class="muted">Released: ${esc(pn(c.released))}</div>` : ''}</td>
+      <td style="text-align:right"><button class="sm sec" data-act="chg-seen" data-id="${c.id}">Got it</button></td></tr>`; }).join('')}</table></div>`;
+}
+
 const MSG_KIND = { requested: 'Request received', confirmed: 'Confirmed', amended: 'Changed', cancelled: 'Cancelled', reminder: 'Reminder' };
 const VIA = { email: 'Email', sms: 'Text', whatsapp: 'WhatsApp', push: 'App' };
 function messagesCard(D) {

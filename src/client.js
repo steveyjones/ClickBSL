@@ -31,7 +31,8 @@ function VIEW(D) {
     <td>${svc(b.service)} · ${who(b)}<div class="muted small">${where(b)}</div></td>
     <td>${b.interpreter_name ? esc(b.interpreter_name) + (b.coworker_name ? ' + ' + esc(b.coworker_name) : '') : '<span class="muted">Being arranged</span>'}${b.meeting_link ? `<div><a href="${esc(b.meeting_link)}" target="_blank" rel="noopener">Join link</a></div>` : ''}</td>
     <td>${badge(b.status)}</td>
-    <td style="text-align:right">${canCancel && !['completed', 'timesheet_in', 'invoiced', 'paid'].includes(b.status) ? `<button class="sm sec" data-act="cancel" data-id="${b.id}">Cancel</button>` : ''}</td></tr>
+    <td style="text-align:right;white-space:nowrap">${canCancel && amendable(b) ? `<button class="sm" data-act="am-open" data-id="${b.id}">Change</button> ` : ''}${canCancel && !['completed', 'timesheet_in', 'invoiced', 'paid'].includes(b.status) ? `<button class="sm sec" data-act="cancel" data-id="${b.id}">Cancel</button>` : ''}</td></tr>
+    ${canCancel && S.ui.amend && S.ui.amend.id === b.id ? amendForm(b, 5) : ''}
     ${C === b.id ? `<tr><td colspan="5"><div class="msg">${startOf(b) && startOf(b) - now < 48 * 36e5 ? '<b>This booking is within 48 hours. If an interpreter is already booked, a late-cancellation charge applies.</b><br>' : ''}
       <div class="row"><input id="cx-reason" placeholder="Reason (optional)" style="flex:1;min-width:200px"><button class="sm mag" data-act="confirm-cancel" data-id="${b.id}">Yes, cancel booking</button><button class="sm sec" data-act="keep">Keep it</button></div></div></td></tr>` : ''}`;
 
@@ -58,6 +59,7 @@ function VIEW(D) {
 }
 
 async function ACT(act, t) {
+  if (await amendAct(act, t)) return;
   if (act === 'pref-save') return savePref();
   if (act === 'ts-ok' || act === 'ts-query-go') {
     const ok = act === 'ts-ok';
@@ -67,7 +69,7 @@ async function ACT(act, t) {
   }
   if (act === 'inv-view') { const i = S.data.invoices.find(x => x.id === t.dataset.id); if (i) printDoc('Invoice ' + (i.invoice_number || ''), invoiceDoc(i, S.data.info)); return; }
   if (act === 'ts-query') { S.ui.query = t.dataset.id; return draw(); }
-  if (act === 'cancel') { S.ui.cancel = t.dataset.id; return draw(); }
+  if (act === 'cancel') { S.ui.cancel = t.dataset.id; S.ui.amend = null; return draw(); }
   if (act === 'keep') { S.ui.cancel = null; return draw(); }
   if (act === 'confirm-cancel') {
     const { data, error } = await sb.rpc('cancel_booking', { p_booking: t.dataset.id, p_reason: root.querySelector('#cx-reason')?.value || '' });
