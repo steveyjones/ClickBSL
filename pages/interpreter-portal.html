@@ -832,13 +832,17 @@ function tsForm(b, rejected) {
     <div class="row" style="margin-top:10px"><button data-act="ts-send" data-id="${b.id}">Send timesheet</button><span class="muted small">Sending confirms you attended and the times are correct.</span></div></div>`;
 }
 
-const DOC_KINDS = [['nrcpd', 'NRCPD registration'], ['dbs', 'DBS certificate'], ['insurance', 'Insurance certificate']];
+const DOC_KINDS = [['nrcpd', 'NRCPD registration'], ['dbs', 'DBS certificate'], ['insurance', 'Insurance certificate'], ['rtw', 'Right to work (visa or permission)'], ['rsli', 'New NRCPD badge: I\'m now an RSLI']];
+// a trainee (TSLI) who has qualified sends their new NRCPD badge; the team checks it and switches them to RSLI
+const isTsli = p => p && PROFS(p).includes('interpreter') && p.interpreter_level === 'TSLI';
 const DOC_ST = { pending: '<span class="b a">Being checked</span>', accepted: '<span class="b g">Accepted</span>', rejected: '<span class="b r">Sent back</span>' };
 function docUpload(D) {
   const list = D.docs || [];
-  return `<h3 style="margin:16px 0 6px">Upload a renewed document</h3>
+  const rsliWait = list.some(d => d.kind === 'rsli' && d.status === 'pending');
+  return `${isTsli(D.subj) ? `<div style="margin:12px 0 0;padding:10px 12px;border-radius:12px;background:#eef4ff" class="small">${rsliWait ? '<b>Your RSLI badge is being checked.</b> You\'ll be offered all types of work once the team accepts it.' : '<b>Qualified as an RSLI?</b> Choose <b>New NRCPD badge: I\'m now an RSLI</b> below and upload your new badge. Once the team checks it, you can be offered all types of work.'}</div>` : ''}
+    <h3 style="margin:16px 0 6px">Upload a renewed document</h3>
     <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px">
-      <label class="small">Document<br><select id="dc-kind">${DOC_KINDS.filter(([k]) => k !== 'nrcpd' || !D.subj || PROFS(D.subj).includes('interpreter')).map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select></label>
+      <label class="small">Document<br><select id="dc-kind">${DOC_KINDS.filter(([k]) => (k !== 'nrcpd' || !D.subj || PROFS(D.subj).includes('interpreter')) && (k !== 'rsli' || isTsli(D.subj))).map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select></label>
       <label class="small">Number <span class="muted">(optional)</span><br><input id="dc-num" placeholder="Registration or certificate no."></label>
       <label class="small">New expiry date<br><input id="dc-exp" type="date"></label>
       <label class="small">File (PDF or photo, max 10 MB)<br><input id="dc-file" type="file" accept="application/pdf,image/*"></label>
@@ -893,7 +897,7 @@ function VIEW(D) {
   const monthMins = D.jobs.filter(b => startOf(b) && startOf(b) >= mStart && startOf(b) < mEnd).reduce((s, b) => s + (b.actual_minutes || b.duration_minutes || 0), 0);
   const sent = new Set((D.sheets || []).filter(t => t.status !== 'rejected').map(t => t.booking_id));
   const toSheet = D.jobs.filter(b => endOf(b) && endOf(b) < now && ['confirmed', 'in_progress', 'timesheet_in'].includes(b.status) && !sent.has(b.id));
-  const docs = [...(PROFS(me).includes('interpreter') ? [['NRCPD registration', me.nrcpd_expiry]] : []), ['DBS check', me.dbs_expiry], ['Insurance', me.insurance_expiry]];
+  const docs = [...(PROFS(me).includes('interpreter') ? [['NRCPD registration', me.nrcpd_expiry]] : []), ['DBS check', me.dbs_expiry], ['Insurance', me.insurance_expiry], ...(me.rtw_expiry ? [['Right to work', me.rtw_expiry]] : [])];
   const docBad = docs.filter(([, d]) => docRag(d)[0] !== 'g').length;
 
   return viewAsBar(D.V, 'interpreter') + `<div class="row" style="justify-content:space-between"><div><h1>Hi ${esc(me.first_name || '')}</h1><div class="muted">${now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })} · ${profLabel(me)}${PROFS(me).includes('csw') && me.csw_level ? ' (' + esc(me.csw_level) + ')' : ''}</div></div>
