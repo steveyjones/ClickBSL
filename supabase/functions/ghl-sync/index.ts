@@ -92,7 +92,17 @@ var FUNDING_FIELDS = [
   { db: "xero_contact_id", ghl: "xero_contact_id", kind: "text" },
   { db: "notes", ghl: "notes", kind: "text" },
   { db: "amount_reserved", ghl: "amount_reserved", kind: "money" },
-  { db: "renewal_reminder_days", ghl: "renewal_reminder_days", kind: "number" }
+  { db: "renewal_reminder_days", ghl: "renewal_reminder_days", kind: "number" },
+  { db: "manager_email", ghl: "manager_email", kind: "email" },
+  // AtW Award folder in the CRM: also edited there and pulled back by crm-funding-pull
+  { db: "manager_name", ghl: "manager_name", kind: "text" },
+  { db: "opening_used", ghl: "opening_used", kind: "money" },
+  { db: "payer_organisation", ghl: "payer_organisation", kind: "text" },
+  { db: "award_letter_date", ghl: "award_letter_date", kind: "date" },
+  { db: "hours_allowed", ghl: "hours_allowed", kind: "number" },
+  { db: "hours_allowed_period", ghl: "hours_allowed_period", kind: "option", options: ["week", "month", "year"] },
+  { db: "atw_adviser_name", ghl: "atw_adviser_name", kind: "text" },
+  { db: "atw_adviser_email", ghl: "atw_adviser_email", kind: "email" }
 ];
 var LEDGER_FIELDS = [
   { db: "reference", ghl: "entry_reference", kind: "text" },
