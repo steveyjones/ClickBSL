@@ -4,7 +4,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.46.1/dist/umd/supabase.min.js"></script>
 <style>
 body{overflow-x:hidden}
-#cbsl{color-scheme:light;position:fixed!important;inset:0!important;z-index:2147483000;width:100vw!important;max-width:100vw!important;height:100vh;height:100dvh;margin:0!important;overflow-y:auto;overflow-x:hidden;box-sizing:border-box;background:#f3f6fb;font-family:Montserrat,system-ui,sans-serif;color:#04193f;font-size:14px;line-height:1.45}
+#cbsl{color-scheme:light;position:fixed!important;inset:0!important;z-index:2147483000;width:auto!important;max-width:100%!important;height:100vh;height:100dvh;margin:0!important;overflow-y:auto;overflow-x:hidden;box-sizing:border-box;background:#f3f6fb;font-family:Montserrat,system-ui,sans-serif;color:#04193f;font-size:14px;line-height:1.45}
 #cbsl *{box-sizing:border-box}
 #cbsl .top{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:16px;padding:12px 28px;background:#fff;color:#04193f;border-bottom:3px solid #E6007E;box-shadow:0 2px 10px rgba(4,25,63,.06)}
 #cbsl .top img{height:30px}
@@ -58,7 +58,7 @@ body{overflow-x:hidden}
 #cbsl .hbar{display:grid;grid-template-columns:130px 1fr 60px;gap:10px;align-items:center;margin:7px 0}
 #cbsl .login{max-width:420px;margin:10vh auto;background:#fff;border-radius:18px;padding:32px;border:1px solid #e2e8f2}
 #cbsl .login input{width:100%;margin:8px 0 14px}
-#cbsl .flash-wrap{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:60;width:min(560px,92vw);pointer-events:none}#cbsl .flash-wrap .msg{margin:0;box-shadow:0 8px 24px rgba(0,30,70,.18);pointer-events:auto}
+#cbsl .flash-wrap{position:fixed;left:12px;right:12px;bottom:calc(16px + env(safe-area-inset-bottom));margin:0 auto;z-index:60;max-width:560px;pointer-events:none}#cbsl .flash-wrap .msg{margin:0;box-shadow:0 8px 24px rgba(0,30,70,.18);pointer-events:auto}
 #cbsl .msg{padding:10px 14px;border-radius:10px;background:#eaf1fb;margin:10px 0;font-size:13px}
 #cbsl .msg.err{background:#fbe0e0;color:#9b1f1f}
 #cbsl .empty{padding:18px;text-align:center;color:#5a6b86}
@@ -70,6 +70,10 @@ body{overflow-x:hidden}
 #cbsl .card{overflow-x:auto}
 @media (max-width:900px){#cbsl .grid[style*="grid-template-columns"]{grid-template-columns:1fr!important}}
 @media (max-width:700px){#cbsl .top .pt{font-size:14px}#cbsl .tiles{grid-template-columns:1fr 1fr}#cbsl .tile .v{font-size:22px}#cbsl td,#cbsl th{padding:7px 6px}#cbsl .wrap{padding:16px}#cbsl .g2,#cbsl .g3{grid-template-columns:1fr}#cbsl .top{padding:10px 16px}#cbsl .top .who{display:none}}
+#cbsl #sup-card{scroll-margin-top:70px}#cbsl .top>*{min-width:0}#cbsl .grid>*{min-width:0}#cbsl .card,#cbsl .msg{overflow-wrap:anywhere}
+@media (max-width:600px){#cbsl .top{gap:8px;padding:8px 12px}#cbsl .top img{height:22px}#cbsl .top .pt{display:none}#cbsl .top button.sm{padding:7px 10px}#cbsl .wrap{padding:12px}#cbsl .card{padding:14px}
+#cbsl #sup-card .grid{grid-template-columns:1fr!important}#cbsl #sup-card .grid>button{width:100%;min-height:64px}#cbsl #sup-card .sup-call{min-height:84px;font-size:17px}
+#cbsl #sup-card .row>button{flex:1 1 auto;min-height:48px}}
 </style>
 <div id="cbsl"><div class="wrap"><p class="muted">Loading…</p></div></div>
 <script>
@@ -83,6 +87,9 @@ const BOOK_URL = ''; // set to the public booking page URL to show a "Book suppo
 const LOGO = 'https://assets.cdn.filesafe.space/jWVYkhK8m7JctGKdVpG4/media/de763ecc-6098-461a-9899-d89da1ae49da.png';
 
 const root = document.getElementById('cbsl');
+// phones: make sure the page lays out at the screen's width (some CRM page settings leave this out)
+(() => { let m = document.querySelector('meta[name=viewport]'); if (!m) { m = document.createElement('meta'); m.name = 'viewport'; document.head.appendChild(m); }
+  if (!/width=device-width/.test(m.content || '')) m.content = 'width=device-width, initial-scale=1, viewport-fit=cover'; })();
 const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, storageKey: 'cbsl-auth', detectSessionInUrl: true } });
 const S = { me: null, user: null, ui: {} };
 
@@ -441,7 +448,7 @@ root.addEventListener('click', async e => {
     }
     if (act === 'signout') { await sb.auth.signOut(); S.user = S.me = S.data = S.mfa = S.pw = null; S.ui = {}; return draw(); }
     if (act === 'refresh') { return load(); }
-    if (READONLY() && !['sel', 'pick', 'period', 'cancel', 'keep', 'tab', 'svc', 'book-for'].includes(act)) return flash('Staff view is read-only. Sign in as the person to make changes.', true);
+    if (READONLY() && !['sel', 'pick', 'period', 'cancel', 'keep', 'tab', 'svc', 'book-for', 'sup-topic', 'sup-back'].includes(act)) return flash('Staff view is read-only. Sign in as the person to make changes.', true);
     if (await supportAct(act, t, e)) return;
     await ACT(act, t, e);
   } catch (err) { flash(err.message || String(err), true); }
@@ -505,7 +512,7 @@ function supportCard(SD) {
     const who = supOnlineFor(SD, U.topic);
     body = `<p style="margin:10px 0 4px"><a href="#" data-act="sup-back">← Back</a> · <b>${esc(supTopicLabel(cfg, U.topic))}</b></p>
       <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-top:10px">
-        <button class="${who.length ? 'mag' : 'ghost'}" style="text-align:left;padding:14px" data-act="sup-call" ${who.length ? '' : 'disabled'}>
+        <button class="sup-call ${who.length ? 'mag' : 'ghost'}" style="text-align:left;padding:14px" data-act="sup-call" ${who.length ? '' : 'disabled'}>
           <b>🤟 BSL video call now</b><div class="small" style="font-weight:500;margin-top:4px">${who.length ? `${esc(who.map(a => a.first_name).filter(Boolean).slice(0, 3).join(', ') || 'The team')} ${who.length === 1 ? 'is' : 'are'} online` : 'Nobody is online for this right now'}</div></button>
         <button class="ghost" style="text-align:left;padding:14px" data-act="sup-write" data-id="video"><b>🎥 Send a BSL video</b><div class="small muted" style="font-weight:500;margin-top:4px">Record or upload a signed message. We reply the way you choose.</div></button>
         <button class="ghost" style="text-align:left;padding:14px" data-act="sup-write" data-id="text"><b>✉️ Write to us</b><div class="small muted" style="font-weight:500;margin-top:4px">Type your question instead.</div></button>
@@ -532,7 +539,8 @@ function supportCard(SD) {
     body = `<div class="msg" style="margin-top:10px"><b>Thanks, we've got your message.</b> We'll reply by ${esc(REPLY_BY[U.reply] || 'email')}.</div>
       <button class="sec sm" data-act="sup-back">Done</button>${supMine(SD)}`;
   }
-  return `<div class="card" id="sup-card" style="margin-top:16px;border-color:#E6007E">${head}${body}</div>`;
+  const ro = READONLY() ? `<div class="msg" style="margin-top:10px">You're looking at this as staff, so you can browse the steps but not start a call or send anything. To try it for real, sign in as a client (for example a demo client).</div>` : '';
+  return `<div class="card" id="sup-card" style="margin-top:16px;border-color:#E6007E">${head}${ro}${body}</div>`;
 }
 function supMine(SD) {
   const open = (SD.mine || []).filter(r => r.kind !== 'feedback').slice(0, 5);
@@ -541,7 +549,14 @@ function supMine(SD) {
   return `<details style="margin-top:12px"><summary class="small"><b>Your recent requests</b></summary><table style="margin-top:6px">${open.map(r => `<tr><td class="small">${new Date(r.created_at).toLocaleDateString('en-GB')}</td>
     <td class="small">${r.kind === 'live_call' ? 'Video call' : r.video_path ? 'BSL video' : 'Message'} · ${esc(supTopicLabel((S.data.support || {}).cfg, r.topic))}${r.message ? `<div class="muted">${esc(r.message.slice(0, 90))}</div>` : ''}</td><td>${st(r)}</td></tr>`).join('')}</table></details>`;
 }
-const paintSup = () => { const el = root.querySelector('#sup-card'); if (el && S.data && S.data.support) el.outerHTML = supportCard(S.data.support); };
+let supLastStep = 'topics';
+const paintSup = () => {
+  const el = root.querySelector('#sup-card'); if (!(el && S.data && S.data.support)) return;
+  el.outerHTML = supportCard(S.data.support);
+  // on a new step, bring the card's top into view so the choices aren't left below the fold on a phone
+  const step = (S.ui.sup || {}).step || 'topics';
+  if (step !== supLastStep) { supLastStep = step; const c = root.querySelector('#sup-card'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+};
 
 // ----- feedback on a past booking (client portal) -----
 function feedbackRow(b, SD) {
@@ -676,7 +691,8 @@ function paintCall() {
     : `<div style="flex:1;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px"><div><h2 style="color:#fff;margin:0 0 8px">You're connected</h2><p style="color:#c9d6ea;max-width:360px;margin:0 auto">Test mode: the video switches on once the Daily account is added. Everything else (the queue, who answered) is live.</p></div></div>`;
   if (!el) { el = document.createElement('div'); el.id = 'cbsl-call'; document.body.appendChild(el); }
   el.setAttribute('style', 'position:fixed;inset:0;z-index:2147483600;background:#04193f;display:flex;flex-direction:column;font-family:Montserrat,system-ui,sans-serif');
-  el.innerHTML = `<div style="display:flex;align-items:center;gap:12px;padding:10px 16px;color:#fff"><b style="flex:1;font-size:16px">BSL video support</b>
+  const alt = R && R.url ? `<a href="${esc(R.url)}?t=${esc(R.token)}" target="_blank" rel="noopener" style="color:#c9d6ea;font-size:12px;white-space:nowrap">Video not showing?</a>` : '';
+  el.innerHTML = `<div style="display:flex;align-items:center;gap:12px;padding:calc(10px + env(safe-area-inset-top)) 16px 10px;color:#fff"><b style="flex:1;font-size:16px">BSL video support</b>${alt}
     <button type="button" id="cbsl-call-leave" style="font:inherit;font-weight:700;border:0;border-radius:10px;padding:9px 16px;background:#d43b3b;color:#fff;cursor:pointer">Leave call</button></div>${body}`;
   el.querySelector('#cbsl-call-leave').onclick = () => supportAct('call-leave', el).catch(err => flash(err.message || String(err), true));
 }
