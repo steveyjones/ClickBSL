@@ -55,6 +55,8 @@ function rank(b, D) {
       if (!p[k]) { score -= 15; reasons.push(lbl + ' date not on file: check before offering'); }
       else if (pd(p[k]) < day) blocked = blocked || lbl + ' expires before this session';
     }
+    if (p.rtw_expiry && pd(p.rtw_expiry) < day) blocked = blocked || 'Right to work expires before this session';
+    else if (!p.rtw_checked_on) reasons.push('Right to work not checked yet');
     if (need === 'interpreter' && p.nrcpd_expiry && pd(p.nrcpd_expiry) >= day) score += 10;
     if (p.id === b.interpreter_id) blocked = 'Already the lead interpreter on this job';
     if (s && e) {
@@ -176,13 +178,39 @@ function VIEW(D) {
       <div class="small"><b>CSW skills</b><br>${CSW_SKILLS.map(([v, l]) => `<label style="margin-right:10px;white-space:nowrap"><input type="checkbox" class="tn-cswskill" value="${v}" ${S.ui.pre && (S.ui.pre.csw_skills || []).includes(v) ? 'checked' : ''}> ${l}</label>`).join(' ')}</div>
       <div class="small"><b>Services</b><br>${['onsite', 'remote', 'on_demand'].map(v => `<label style="margin-right:10px"><input type="checkbox" class="tn-svc" value="${v}" ${!S.ui.pre || !S.ui.pre.services.length || S.ui.pre.services.includes(v) ? 'checked' : ''}> ${svc(v)}</label>`).join('')}</div>
       <div class="small" style="grid-column:span 2"><b>Specialisms</b><br>${APPTS.map(v => `<label style="margin-right:10px"><input type="checkbox" class="tn-spec" value="${v}" ${S.ui.pre && S.ui.pre.specialisms.includes(v) ? 'checked' : ''}> ${label(v)}</label>`).join('')}</div>
-      <div><button data-act="team-save">${S.ui.editId ? 'Save changes' : 'Save'}</button></div></div>` : ''}
-    ${D.interpreters.length ? `<table><tr><th>Name</th><th>Works as</th><th>Services</th><th>NRCPD</th><th>DBS</th><th>Insurance</th><th>On demand</th><th></th></tr>
-      ${D.interpreters.map(p => { const c = d => { const [r, t] = docRag(d); return `<span class="b ${r}">${esc(t)}</span>`; }; return `<tr><td><b>${esc([p.first_name, p.last_name].filter(Boolean).join(' '))}</b><div class="muted small">${esc(p.email || '')}${p.base_postcode ? ' · ' + esc(p.base_postcode) : ''}</div></td><td class="small"><b>${profLabel(p)}</b>${PROFS(p).includes('csw') && p.csw_level ? `<div class="muted small">${esc(p.csw_level)}</div>` : ''}</td><td class="small">${(p.services || []).map(svc).join(', ')}</td><td>${PROFS(p).includes('interpreter') ? c(p.nrcpd_expiry) : '<span class="muted small">n/a</span>'}</td><td>${c(p.dbs_expiry)}</td><td>${c(p.insurance_expiry)}</td><td>${p.on_demand_online ? '<span class="b g">Online</span>' : '<span class="b">Offline</span>'}</td><td style="text-align:right"><button class="sm sec" data-act="team-edit" data-id="${p.id}">Edit</button></td></tr>`; }).join('')}</table>` : '<div class="empty">No interpreters or CSWs yet. Add the first one above.</div>'}
+      <div><button data-act="team-save">${S.ui.editId ? 'Save changes' : 'Save'}</button></div>${S.ui.editId ? rtwSection() : '<p class="muted small" style="grid-column:1/-1;margin:0">Save them first, then use <b>Edit</b> on their row to record their right-to-work check.</p>'}</div>` : ''}
+    ${D.interpreters.length ? `<table><tr><th>Name</th><th>Works as</th><th>Services</th><th>NRCPD</th><th>DBS</th><th>Insurance</th><th>Right to work</th><th>On demand</th><th></th></tr>
+      ${D.interpreters.map(p => { const c = d => { const [r, t] = docRag(d); return `<span class="b ${r}">${esc(t)}</span>`; }; return `<tr><td><b>${esc([p.first_name, p.last_name].filter(Boolean).join(' '))}</b><div class="muted small">${esc(p.email || '')}${p.base_postcode ? ' · ' + esc(p.base_postcode) : ''}</div></td><td class="small"><b>${profLabel(p)}</b>${PROFS(p).includes('csw') && p.csw_level ? `<div class="muted small">${esc(p.csw_level)}</div>` : ''}</td><td class="small">${(p.services || []).map(svc).join(', ')}</td><td>${PROFS(p).includes('interpreter') ? c(p.nrcpd_expiry) : '<span class="muted small">n/a</span>'}</td><td>${c(p.dbs_expiry)}</td><td>${c(p.insurance_expiry)}</td><td>${rtwCell(p)}</td><td>${p.on_demand_online ? '<span class="b g">Online</span>' : '<span class="b">Offline</span>'}</td><td style="text-align:right"><button class="sm sec" data-act="team-edit" data-id="${p.id}">Edit</button></td></tr>`; }).join('')}</table>` : '<div class="empty">No interpreters or CSWs yet. Add the first one above.</div>'}
     <p class="muted small">Interpreters and CSWs sign in to their portal with the email saved here. Offers only go to people set up for the booking's type (interpreter, CSW or note-taker); NRCPD is only needed for interpreting. A TSLI (trainee) isn't offered operations, mental health, legal or police work. Changes here update the CRM contact, and dates changed in the CRM come across within 10 minutes.</p></div>`;
 }
 
-const DOC_LABEL = { nrcpd: 'NRCPD registration', dbs: 'DBS certificate', insurance: 'Insurance certificate' };
+const DOC_LABEL = { nrcpd: 'NRCPD registration', dbs: 'DBS certificate', insurance: 'Insurance certificate', rtw: 'Right to work (renewed)', rsli: 'New NRCPD badge: now an RSLI' };
+const RTW_DOCS = [['uk_passport', 'British passport'], ['irish_passport', 'Irish passport or passport card'], ['share_code', 'Home Office online check (share code)'], ['birth_certificate', 'UK birth or adoption certificate + NI number'], ['other', 'Other document']];
+const rtwCell = p => !p.rtw_checked_on ? '<span class="b r">Not checked</span>' : p.rtw_expiry ? (([r, t]) => `<span class="b ${r}">${esc(t)}</span>`)(docRag(p.rtw_expiry)) : `<span class="b g">Checked ${fdatey(p.rtw_checked_on)}</span>`;
+// right-to-work checks for the person being edited: record a new one, see the history
+function rtwSection() {
+  const p = S.ui.pre || {}, list = S.ui.rtw || [];
+  const nm = id => { const x = (D0().interpreters || []).find(y => y.id === id); return x ? [x.first_name, x.last_name].filter(Boolean).join(' ') : ''; };
+  return `<div style="grid-column:1/-1;margin-top:6px;padding:12px 14px;border-radius:12px;background:#f3f6fb"><b>Right to work</b> ${rtwCell(p)}
+    <div class="grid g3" style="margin-top:8px">
+      <label class="small">Document checked<br><select id="rtw-type">${RTW_DOCS.map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}</select></label>
+      <label class="small">Share code <span class="muted">(online checks)</span><br><input id="rtw-code" placeholder="e.g. W12 34X 5YZ"></label>
+      <label class="small">Checked on<br><input id="rtw-date" type="date" value="${new Date().toISOString().slice(0, 10)}"></label>
+      <label class="small">Permission ends <span class="muted">(leave blank if no time limit)</span><br><input id="rtw-exp" type="date"></label>
+      <label class="small">Copy of the document or online check (PDF or photo)<br><input id="rtw-file" type="file" accept="application/pdf,image/*"></label>
+      <label class="small">Note <span class="muted">(optional)</span><br><input id="rtw-note" placeholder="e.g. Seen original in person"></label>
+    </div>
+    <div class="row" style="margin-top:8px"><button class="sm" data-act="rtw-save">Record check</button><span class="muted small">British and Irish passports have no time limit. For a share code, use the date their permission ends from the Home Office page.</span></div>
+    ${list.length ? `<table style="margin-top:8px">${list.map(c => `<tr><td class="small"><b>${fdatey(c.checked_on)}</b><div class="muted small">by ${esc(nm(c.checked_by) || 'staff')}</div></td><td class="small">${esc((RTW_DOCS.find(x => x[0] === c.doc_type) || [, c.doc_type])[1])}${c.share_code ? ' · ' + esc(c.share_code) : ''}${c.note ? `<div class="muted small">${esc(c.note)}</div>` : ''}</td><td class="small">${c.expiry ? 'ends ' + fdatey(c.expiry) : 'no time limit'}</td><td class="small">${c.url ? `<a href="${esc(c.url)}" target="_blank" rel="noopener">View copy</a>` : ''}</td></tr>`).join('')}</table>` : '<p class="muted small" style="margin:6px 0 0">No checks recorded yet.</p>'}</div>`;
+}
+async function loadRtw(pid) {
+  const { data } = await sb.from('right_to_work_checks').select('*').eq('person_id', pid).order('checked_on', { ascending: false });
+  const rows = data || [];
+  const paths = rows.map(c => c.file_path).filter(Boolean);
+  const { data: urls } = paths.length ? await sb.storage.from('compliance').createSignedUrls(paths, 3600) : { data: [] };
+  const u = Object.fromEntries((urls || []).map(x => [x.path, x.signedUrl]));
+  S.ui.rtw = rows.map(c => ({ ...c, url: u[c.file_path] }));
+}
 function docsCard(D) {
   if (!(D.docs || []).length) return '';
   const nm = id => { const p = D.interpreters.find(x => x.id === id); return p ? [p.first_name, p.last_name].filter(Boolean).join(' ') : 'Interpreter'; };
@@ -269,14 +297,33 @@ async function ACT(act, t) {
     const p = D0().interpreters.find(x => x.id === t.dataset.id); if (!p) return;
     S.ui.teamNew = true; S.ui.editId = p.id; S.ui.appContact = null; S.ui.apps = null;
     S.ui.pre = { ...p, travel_radius: p.travel_radius_miles, services: p.services || [], specialisms: p.specialisms || [], professions: PROFS(p), csw_skills: p.csw_skills || [] };
+    S.ui.rtw = []; await loadRtw(p.id).catch(() => {});
     draw(); root.querySelector('#tn-first')?.scrollIntoView({ block: 'center' }); return;
   }
+  if (act === 'rtw-save') {
+    const pid = S.ui.editId; if (!pid) return;
+    const v = id => root.querySelector('#' + id)?.value.trim() || '';
+    const f = root.querySelector('#rtw-file')?.files?.[0];
+    if (!f) return flash('Attach a copy of the document or the online check.', true);
+    if (f.size > 10 * 1024 * 1024) return flash('Files must be under 10 MB.', true);
+    t.disabled = true;
+    try {
+      const path = `${S.user.id}/rtw-${pid}-${Date.now().toString(36)}-${f.name.replace(/[^A-Za-z0-9._-]/g, '_')}`;
+      const { error: ue } = await sb.storage.from('compliance').upload(path, f); if (ue) throw ue;
+      const { error } = await sb.rpc('record_right_to_work', { p: { person_id: pid, doc_type: v('rtw-type'), share_code: v('rtw-code'), checked_on: v('rtw-date'), expiry: v('rtw-exp'), note: v('rtw-note'), file_path: path, file_name: f.name } });
+      if (error) throw error;
+      await load(); const p = D0().interpreters.find(x => x.id === pid); if (p) S.ui.pre = { ...S.ui.pre, rtw_checked_on: p.rtw_checked_on, rtw_expiry: p.rtw_expiry };
+      await loadRtw(pid); draw(); return flash('Right-to-work check recorded.');
+    } catch (e) { t.disabled = false; return flash(e.message || String(e), true); }
+  }
   if (act === 'doc-ok' || act === 'doc-no') {
+    const doc = (D0().docs || []).find(x => x.id === t.dataset.id);
+    if (act === 'doc-ok' && doc && doc.kind === 'rsli' && !confirm('Check the badge on the NRCPD register first. Accepting switches them from TSLI to RSLI, so they can be offered all types of work.')) return;
     const ok = act === 'doc-ok', note = ok ? null : prompt('Why is it being sent back? The interpreter sees this.');
     if (!ok && note === null) return;
     const { error } = await sb.rpc('decide_compliance_document', { p_doc: t.dataset.id, p_accept: ok, p_note: note });
     if (error) return flash(error.message, true);
-    await load(); return flash(ok ? 'Accepted. The new date is on their record and in the CRM.' : 'Sent back to the interpreter.');
+    await load(); return flash(!ok ? 'Sent back to the interpreter.' : doc && doc.kind === 'rsli' ? 'Accepted. They\'re now an RSLI, and the change is recorded.' : doc && doc.kind === 'rtw' ? 'Accepted. Their right-to-work check is recorded.' : 'Accepted. The new date is on their record and in the CRM.');
   }
   if (act === 'apps-open') { S.ui.appsOpen = !S.ui.appsOpen; if (S.ui.appsOpen) await loadApps(); return draw(); }
   if (act === 'apps-all') { S.ui.appsAll = t.checked; return draw(); }

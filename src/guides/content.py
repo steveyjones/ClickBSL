@@ -138,7 +138,7 @@ GUIDES['applications'] = dict(
     short='Applications', eyebrow='How it works · Interpreter applications',
     title='How interpreter and CSW applications work',
     lead='How a freelance interpreter, CSW or notetaker goes from applying on the website to taking their first job.',
-    actors=['applicant', 'system', 'team'],
+    actors=['applicant', 'system', 'team', 'interp'],
     steps_sub='Applicants stay in CRM until they\'re approved. Only then are they added to the portals.',
     steps=[
         dict(who='applicant', icon='form', short='Apply online', title='They apply on the website',
@@ -155,8 +155,14 @@ GUIDES['applications'] = dict(
              + P('Change it with the buttons on each row. You can add a reason, and the status and reason go on their CRM contact as a tag and a note.'),
              where='Bookings page → <b>Applications</b>'),
         dict(who='team', icon='shield', short='Check compliance', title='Check the paperwork',
-             body=UL('NRCPD (or other) registration and expiry. <b>Look them up on the public NRCPD register</b> and check the name, number and expiry match', 'Enhanced DBS. If they\'re on the DBS Update Service, <b>run the free online status check</b> with their certificate number', 'Professional indemnity insurance of at least £1 million, in their name, with the expiry they gave', 'Qualifications, CV and ID photo', 'CSWs: references and right to work'),
+             body=UL('NRCPD (or other) registration and expiry. <b>Look them up on the public NRCPD register</b> and check the name, number and expiry match', 'Enhanced DBS. If they\'re on the DBS Update Service, <b>run the free online status check</b> with their certificate number', 'Professional indemnity insurance of at least £1 million, in their name, with the expiry they gave', 'Qualifications, CV and ID photo', 'CSWs and note-takers: two references', '<b>Right to work, for everyone</b>: see the next step'),
              where='CRM contact → files and note'),
+        dict(who='team', icon='doc', short='Right to work', title='Check and record their right to work',
+             body=P('Everyone must have their right to work checked before their first job: interpreters, CSWs and note-takers.')
+             + UL('<b>British or Irish passport</b>: see the original (or a video call with it held up), take a copy. No time limit', '<b>Anyone else</b>: ask for their share code and check it on the Home Office <b>View a job applicant\'s right to work</b> page. Save the result as a PDF, and note the date their permission ends')
+             + P('Then on the Bookings page, <b>Edit</b> their row → <b>Right to work</b>: choose the document, add the share code and end date if there is one, attach the copy and press <b>Record check</b>. It keeps who checked it and when, and every past check.')
+             + P('If their permission has an end date, they get reminders like DBS, and they can\'t be offered work after it ends until a new check is recorded.'),
+             where='Bookings page → <b>Edit</b> → <b>Right to work</b>'),
         dict(who='team', icon='video', short='Onboarding call', title='Onboarding call',
              body=P('A short call to welcome them, agree rates and explain offers, the app and timesheets. Send anything missing back to them first.')),
         dict(who='team', icon='key', short='Add to portals', title='Add them to the portals',
@@ -164,22 +170,30 @@ GUIDES['applications'] = dict(
              + P('They can then sign in to the interpreter portal and the app with a code sent to that email.'),
              where='Bookings page → <b>Interpreters, CSWs &amp; note-takers</b>'),
         dict(who='system', icon='bell', short='Stay compliant', title='Keeping them compliant',
-             body=P('Expiry dates are watched. Anything missing or due within 30 days shows in Management under <b>Needs attention</b>, and an expired NRCPD pushes them down the matches.')
-             + P('The interpreter or CSW is reminded automatically before their <b>NRCPD, DBS or insurance</b> runs out: <b>60, 30 and 7 days before</b>, and on the day it expires. Reminders go at 9am by their chosen email, text or WhatsApp, with a link to upload the renewal, and stop once a renewed document is accepted.')
+             body=P('Expiry dates are watched: NRCPD, DBS, insurance and a time-limited right to work. Anything missing or due within 30 days shows in Management under <b>Needs attention</b>, including anyone whose right to work hasn\'t been checked yet.')
+             + P('The interpreter or CSW is reminded automatically before their <b>NRCPD, DBS, insurance or right to work</b> runs out: <b>60, 30 and 7 days before</b>, and on the day it expires. Reminders go at 9am by their chosen email, text or WhatsApp, with a link to upload the renewal, and stop once a renewed document is accepted.')
              + P('When something is renewed, the interpreter uploads it in their portal (<b>Documents → Upload a renewed document</b>). Nothing changes until it\'s checked:')
              + UL('It appears on the Bookings page under <b>Documents to check</b>, and the file and a note go on their CRM contact', 'Open the file and run the same checks as above: NRCPD register, DBS Update Service, insurance in their name', '<b>Accept</b> updates their dates in the portals and the CRM. <b>Send back</b> asks them to upload again, with your reason'),
              where='Bookings page → <b>Documents to check</b>'),
+        dict(who='interp', icon='key', short='TSLI to RSLI', title='When a trainee qualifies as an RSLI',
+             body=P('A TSLI isn\'t offered operations, mental health, legal or police work. When they qualify, they choose <b>New NRCPD badge: I\'m now an RSLI</b> in their dashboard (Documents) and upload the new badge.')
+             + UL('It appears under <b>Documents to check</b> as <b>New NRCPD badge: now an RSLI</b>', 'Check the badge on the NRCPD register, then press <b>Accept</b>', 'They switch to <b>RSLI</b> straight away, their NRCPD number and expiry update, and the document keeps who accepted it and when')
+             + P('Staff can also change the level by hand with <b>Edit</b> on their row.'),
+             where='Bookings page → <b>Documents to check</b>'),
     ],
     lanes=[('applicant', ['Applies as an interpreter (RSLI or TSLI), CSW or note-taker', 'Replies with anything missing', 'Joins the onboarding call', 'Uploads renewed documents in their portal']),
-           ('team', ['Sets the status: new, on hold, rejected or approved', 'Checks registration, DBS and insurance', 'Contacts referees (CSWs)', 'Runs the onboarding call', 'Adds them to the portals', 'Checks and accepts renewed documents']),
+           ('team', ['Sets the status: new, on hold, rejected or approved', 'Checks registration, DBS and insurance', 'Checks and records right to work', 'Contacts referees (CSWs)', 'Runs the onboarding call', 'Adds them to the portals', 'Checks and accepts renewed documents']),
            ('system', ['Saves the application to CRM', 'Sends the confirmation email', 'Flags expiring documents', 'Reminds them 60, 30 and 7 days before a document expires', 'Lowers matches if NRCPD has expired'])],
     rules_sub='What every interpreter or CSW needs before their first job.',
     rules=[('shield', 'Enhanced', 'DBS', 'Enhanced DBS for everyone. The note flags it if not.'),
+           ('doc', 'Checked', 'Right to work', 'Checked and recorded for everyone before their first job.'),
            ('pound', '£1m', 'Insurance', 'Professional indemnity insurance of at least £1 million.'),
            ('doc', 'In date', 'Registration', 'NRCPD or equivalent registration, with expiry date recorded.'),
            ('users', '2', 'References', 'CSWs and notetakers give two referees.')],
     faq=[('A document is missing or blurry', P('Reply to the applicant and ask them to send it, and put the application <b>On hold</b> so everyone knows it\'s waiting. Add the document to their CRM contact when it arrives.')),
          ('An application shows no RSLI or TSLI', P('Older applications didn\'t ask. Check the NRCPD register and choose the level on the form before saving. A TSLI isn\'t offered operations, mental health, legal or police work.')),
+         ('Someone already working with us has no right-to-work check', P('Ask them for their passport or a share code and record the check on their row. Until then they show in <b>Needs attention</b> and the matches say "Right to work not checked yet", but they can still be offered work.')),
+         ('Do we keep the share code and passport copy?', P('Yes. The copy is stored privately and only staff can open it. Keep checks while they work with us and for 2 years after.')),
          ('Does rejecting someone tell them?', P('No. It only sets the status and adds a note on their CRM contact. Email them from the CRM if you want to let them know.')),
          ('They can\'t sign in to the portal', P('Check they were added on the Bookings page with the exact email they are using.')),
          ('Their DBS or insurance has expired', P('Ask them to upload the new certificate in their portal, then check and accept it under Documents to check. Until then they will show in Needs attention.')),

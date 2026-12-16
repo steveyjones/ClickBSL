@@ -27,6 +27,8 @@ const DOC = {
   nrcpd: { field: "KgHSg3XEiN7P7mULWIiV", label: "NRCPD registration card" },
   dbs: { field: "kEzfXpCiIukooawVXN9Q", label: "DBS certificate" },
   insurance: { field: "4J5PCXBy0eELpoP6IMxd", label: "Professional indemnity insurance certificate" },
+  rtw: { field: "8AwvNEpfyX2vuz311vhV", label: "right-to-work document" },             // Passport file field
+  rsli: { field: "KgHSg3XEiN7P7mULWIiV", label: "NRCPD badge (now an RSLI)" },       // Membership card file field
 } as Record<string, { field: string; label: string }>;
 const PROF_TAG: Record<string, string> = { interpreter: "clickbsl-interpreter", csw: "clickbsl-csw" };
 
