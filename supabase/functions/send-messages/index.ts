@@ -37,11 +37,13 @@ function docContent(m: any, cfg: any) {
   const doc = DOC[m.detail?.doc] || "document", days = Number(m.detail?.days ?? 0), date = ukDate(m.detail?.expiry);
   const first = String(m.to_name || "").split(" ")[0];
   const portal = cfg.portal_urls?.interpreter;
-  const subject = days > 0 ? `Your ${doc} expires in ${days} day${days === 1 ? "" : "s"}` : `Your ${doc} has expired`;
-  const lead = days > 0
+  // days = real days left when it was queued (0 = expires today, negative = already expired)
+  const soon = days > 1 ? `expires in ${days} days` : days === 1 ? "expires tomorrow" : days === 0 ? "expires today" : "has expired";
+  const subject = `Your ${doc} ${soon}`;
+  const lead = days >= 0
     ? `Your ${doc} runs out on ${date}. Please upload the renewed one in your portal (Documents → Upload a renewed document) so we can keep offering you work.`
     : `Your ${doc} ran out on ${date}. Until we've checked a renewed one, we can't offer you sessions after that date. Please upload it in your portal (Documents → Upload a renewed document).`;
-  const sms = `ClickBSL: your ${doc} ${days > 0 ? `expires on ${date}` : `expired on ${date}`}. Please upload the renewal in your portal${portal ? `: ${portal}` : ""}`;
+  const sms = `ClickBSL: your ${doc} ${days >= 0 ? `expires on ${date}` : `expired on ${date}`}. Please upload the renewal in your portal${portal ? `: ${portal}` : ""}`;
   const html = wrap(subject, first, lead, portal ? button(portal, "Upload a renewed document") : "", "Already renewed? Upload it and we'll check it. Questions? Reply to this message.");
   return { subject, html, sms: sms.slice(0, 600), push: { title: subject, body: sms.replace(/^ClickBSL: /, "") } };
 }
