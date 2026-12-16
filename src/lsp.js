@@ -14,7 +14,9 @@ async function LOAD() {
   ]);
   const { data: pay } = await sb.rpc('my_offer_pay');
   const offerPay = Object.fromEntries((pay || []).map(r => [r.offer_id, r]));
-  return { V, subj: meRow, offers: offers.filter(o => o.booking), offerPay, jobs, avail, sheets, docs, stmts };
+  // bank details are only ever shown to the person themselves, masked (staff viewing as someone see nothing)
+  const bank = V.viewAs ? null : ((await sb.rpc('my_bank_details')).data || {});
+  return { V, subj: meRow, offers: offers.filter(o => o.booking), offerPay, jobs, avail, sheets, docs, stmts, bank };
 }
 
 
@@ -65,6 +67,22 @@ function payCard(D) {
         <ul class="small" style="margin:0 0 8px 18px;padding:0"><li>ClickBSL will raise self-billed invoices for the services you provide to us</li><li>you won't issue your own invoices for those sessions</li><li>you'll tell us straight away if you register for VAT, deregister, or your VAT number changes</li><li>you'll check each statement and tell us within 14 days if anything is wrong</li><li>this agreement lasts 12 months and renews unless either of us ends it</li></ul>
         <button data-act="sb-accept">I agree to self-billing</button></div>`}
     ${st.length ? `<table style="margin-top:10px"><tr><th>Statement</th><th>Sessions</th><th>Total</th><th>Status</th><th></th></tr>${st.map(s => `<tr><td><b>${esc(s.statement_no)}</b><div class="muted small">${fdatey((s.issued_at || '').slice(0, 10))}</div></td><td>${(s.lines || []).length}</td><td>${money2(s.total)}</td><td>${s.status === 'paid' ? '<span class="b g">Paid</span>' : '<span class="b bl">Being paid</span>'}</td><td style="text-align:right"><button class="sm ghost" data-act="st-view" data-id="${s.id}">View</button></td></tr>`).join('')}</table>` : '<div class="empty small">No statements yet. They appear here once a pay run is approved.</div>'}</div>`;
+}
+// Bank details for pay: saved through set_my_bank_details, which emails the person and finance on every change
+function bankCard(D) {
+  if (!D.bank) return `<div class="card" style="margin-top:16px"><h2>Bank details</h2><div class="empty small">Bank details are private. They're only shown to the person themselves.</div></div>`;
+  const b = D.bank, has = !!b.account, edit = S.ui.bankEdit || !has;
+  return `<div class="card" style="margin-top:16px"><h2>Bank details for your pay</h2>
+    ${has ? `<table><tr><td class="muted small">Name on account</td><td><b>${esc(b.account_name)}</b></td></tr><tr><td class="muted small">Sort code</td><td><b>${esc(b.sort)}</b></td></tr><tr><td class="muted small">Account number</td><td><b>${esc(b.account)}</b></td></tr></table>
+      <p class="muted small">Last changed ${new Date(b.updated_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}${b.by_finance ? ' by the finance team' : ''}. For your security we only show the last few numbers.</p>`
+      : `<p class="small" style="margin-top:0">Add the UK bank account you'd like your pay to go into.</p>`}
+    ${edit ? `<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-top:8px">
+        <label class="small">Name on the account<br><input id="bk-name" autocomplete="off" placeholder="As the bank has it"></label>
+        <label class="small">Sort code<br><input id="bk-sort" inputmode="numeric" autocomplete="off" placeholder="12-34-56" maxlength="8"></label>
+        <label class="small">Account number<br><input id="bk-acc" inputmode="numeric" autocomplete="off" placeholder="8 numbers" maxlength="8"></label></div>
+      <div class="row" style="margin-top:8px"><button data-act="bank-save">${has ? 'Save new details' : 'Save bank details'}</button>${has ? '<button class="sec" data-act="bank-edit">Cancel</button>' : ''}</div>
+      <p class="muted small">We email you and the finance team whenever these change, so you'll know if anyone else changes them.</p>`
+      : `<div class="row"><button class="sm sec" data-act="bank-edit">Change bank details</button></div>`}</div>`;
 }
 function statementDoc(D, s) {
   const me = D.subj;
@@ -122,7 +140,7 @@ function VIEW(D) {
     <div class="card"><h2>Time off</h2>
       <div class="row" style="margin-bottom:10px"><label class="small">From <input id="av-from" type="date"></label><label class="small">To <input id="av-to" type="date"></label><input id="av-note" placeholder="Note (optional)" style="flex:1;min-width:120px"><button data-act="add-off">Add</button></div>
       ${D.avail.length ? `<table>${D.avail.map(a => `<tr><td>${new Date(a.starts_at).toLocaleDateString('en-GB')} – ${new Date(new Date(a.ends_at) - 1).toLocaleDateString('en-GB')}</td><td>${a.kind === 'unavailable' ? '<span class="b r">Unavailable</span>' : '<span class="b g">Available</span>'}</td><td class="small muted">${esc(a.note || '')}</td><td><button class="sm sec" data-act="del-off" data-id="${a.id}">Remove</button></td></tr>`).join('')}</table>` : '<div class="empty">No time off booked.</div>'}</div>
-  </div>${payCard(D)}${contactPrefCard(D.subj)}`;
+  </div>${payCard(D)}${bankCard(D)}${contactPrefCard(D.subj)}`;
 }
 
 async function ACT(act, t) {
@@ -180,6 +198,20 @@ async function ACT(act, t) {
       if (error) throw error;
       await load(); return flash('Sent. The team will check it and update your record.');
     } catch (e) { t.disabled = false; return flash(e.message || String(e), true); }
+  }
+  if (act === 'bank-edit') { S.ui.bankEdit = !S.ui.bankEdit; return draw(); }
+  if (act === 'bank-save') {
+    const v = k => root.querySelector('#bk-' + k)?.value?.trim() || '';
+    const sort = v('sort').replace(/\D/g, ''), acc = v('acc').replace(/\D/g, '');
+    if (v('name').length < 2) return flash('Add the name on the account.', true);
+    if (sort.length !== 6) return flash('The sort code should be 6 numbers, like 12-34-56.', true);
+    if (acc.length !== 8) return flash('The account number should be 8 numbers.', true);
+    if (!confirm(`Pay into ${v('name')}, sort code ${sort.replace(/(..)(..)(..)/, '$1-$2-$3')}, account ${acc}?\n\nPlease check these carefully. We'll email you and the finance team to confirm the change.`)) return;
+    t.disabled = true;
+    const { data, error } = await sb.rpc('set_my_bank_details', { p_account_name: v('name'), p_sort_code: sort, p_account_number: acc });
+    if (error) { t.disabled = false; return flash(error.message, true); }
+    S.ui.bankEdit = false; await load();
+    return flash(data && data.changed === false ? 'Those are already your bank details.' : 'Bank details saved. We\'ve emailed you a confirmation.');
   }
   if (act === 'sb-accept') {
     if (!confirm('Agree to self-billing? ClickBSL will issue your invoices for you and you won\'t send your own.')) return;
