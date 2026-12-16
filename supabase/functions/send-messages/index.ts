@@ -15,7 +15,7 @@ const TOKEN = Deno.env.get("GHL_TOKEN")!;
 const esc = (v: unknown) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
 const label = (s: unknown) => String(s ?? "").replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
 const PLATFORM: Record<string, string> = { clickbsl_video: "ClickBSL video", zoom: "Zoom", teams: "Microsoft Teams", google_meet: "Google Meet", phone: "Phone call" };
-const CHANGE: Record<string, string> = { time: "date or time", length: "length", place: "address", link: "video link", professional: "interpreter" };
+const CHANGE: Record<string, string> = { time: "date or time", length: "length", place: "address", link: "video link", professional: "interpreter", service: "in person or remote", type: "appointment type", notes: "notes" };
 const DOC: Record<string, string> = { nrcpd: "NRCPD registration", dbs: "DBS certificate", insurance: "professional indemnity insurance" };
 const ukDate = (d: string) => new Date(d + "T12:00:00Z").toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
 
@@ -69,9 +69,10 @@ function content(m: any, b: any, cfg: any) {
   const when = `${date}${b.start_time ? " at " + b.start_time : ""}`;
   const where = b.service === "onsite" ? [b.address, b.town, b.postcode].filter(Boolean).join(", ") || "in person" : PLATFORM[b.platform] || "video call";
   const link = b.service !== "onsite" && b.meeting_link ? b.meeting_link : "";
-  const portal = isPro ? cfg.portal_urls?.interpreter : cfg.portal_urls?.client;
+  const isStaff = m.role === "staff";
+  const portal = isStaff ? cfg.portal_urls?.bookings : isPro ? cfg.portal_urls?.interpreter : cfg.portal_urls?.client;
   const who = isPro ? (b.deaf_person_name || b.client_name || "the client") : (b.interpreter_name || "");
-  const first = String(m.to_name || "").split(" ")[0];
+  const first = isStaff ? "" : String(m.to_name || "").split(" ")[0];
   const changed = ((m.detail?.changes || []) as string[]).map((c) => CHANGE[c] || c).join(", ");
   let subject = "", lead = "", sms = "";
   switch (m.kind) {
@@ -92,13 +93,31 @@ function content(m: any, b: any, cfg: any) {
       sms = `ClickBSL: your ${pro} is booked for ${when}, ${where}${who ? ` with ${who}` : ""}.${link ? ` Join: ${link}` : ""} Ref ${b.reference}`;
       break;
     case "amended":
+      if (isStaff) { // a client changed their own booking (amend_booking)
+        const d = m.detail || {}, bf = d.before || {};
+        const next = d.outcome === "reconfirm" ? `Re-offered to ${(d.reoffered || []).join(" and ")} to accept again.${(d.released || []).length ? ` ${(d.released || []).join(" and ")} couldn't do the new time and has been released.` : ""} Watch it in the unfilled queue.`
+          : d.outcome === "requeued" ? `${(d.released || []).join(" and ") || "The interpreter"} couldn't do the new time and has been released. It's back in the unfilled queue: please send offers.`
+          : `No action needed: ${bf.pro ? bf.pro + " stays booked" : "any open offers now show the new details"}.`;
+        subject = `${d.outcome === "updated" ? "Client changed" : "Action: client changed"} ${b.reference}`;
+        lead = `${d.by || "The client"} changed ${b.reference} (${changed}). Before: ${bf.when || ""}, ${bf.minutes ? bf.minutes + " mins" : ""}${bf.place ? ", " + bf.place : ""}.${d.reason ? ` Reason: "${d.reason}".` : ""} ${next}`;
+        sms = `ClickBSL: ${b.reference} changed by the client (${changed}).`;
+        break;
+      }
+      if (m.detail?.reconfirm) {
+        subject = isPro ? `Job changed, please accept again: ${b.reference}` : `Booking changed: ${b.reference}`;
+        lead = isPro ? `The client has changed this job (${changed}). The new details are below. If you can still do it, please accept it again in your portal.`
+          : `Your booking has changed (${changed}). We're checking your ${pro} can do the new details and will confirm again shortly.`;
+        sms = isPro ? `ClickBSL: job ${b.reference} has changed (${changed}), now ${when}, ${where}. Please accept again in your portal if you can still do it.`
+          : `ClickBSL: booking ${b.reference} changed (${changed}), now ${when}. We'll confirm your ${pro} again shortly.`;
+        break;
+      }
       subject = `Booking changed: ${b.reference}`;
       lead = `Your booking has changed (${changed}). The details are now below.`;
       sms = `ClickBSL: booking ${b.reference} has changed (${changed}). Now ${when}, ${where}.${link ? ` Join: ${link}` : ""}`;
       break;
     case "cancelled":
       subject = m.detail?.removed ? `Job no longer yours: ${b.reference}` : `Cancelled: ${b.reference} on ${date}`;
-      lead = m.detail?.removed ? `You're no longer needed for this job. Thank you for keeping the time free.` : `This booking on ${when} has been cancelled.`;
+      lead = m.detail?.removed ? (m.detail?.changed ? `The client has changed this job (${changed}) and you're not free or covered for the new time, so you're no longer needed for it. Thank you for keeping the time free.` : `You're no longer needed for this job. Thank you for keeping the time free.`) : `This booking on ${when} has been cancelled.`;
       sms = m.detail?.removed ? `ClickBSL: you're no longer needed for job ${b.reference} on ${when}.` : `ClickBSL: booking ${b.reference} on ${when} has been cancelled.`;
       break;
     default: { // reminder
@@ -119,13 +138,14 @@ function content(m: any, b: any, cfg: any) {
   }
   const rows: [string, string][] = [["When", when], ["Where", where]];
   if (b.duration_minutes) rows.push(["Length", `${Math.round(b.duration_minutes / 6) / 10} hours`]);
-  if (who && m.kind !== "requested") rows.push([isPro ? "Client" : label(pro), who]);
+  if (who && m.kind !== "requested" && !isStaff) rows.push([isPro ? "Client" : label(pro), who]);
+  if (isStaff) rows.push(["Client", b.client_name || b.deaf_person_name || ""]);
   if (isPro && b.ask_for) rows.push(["Ask for", b.ask_for]);
   rows.push(["Reference", b.reference]);
   const middle = `${m.kind === "cancelled" && !isPro ? "" : `<table role="presentation" style="width:100%;font-size:15px">${rows.map(([k, v]) => `<tr><td style="padding:6px 0;color:#5a6b86;width:100px;vertical-align:top">${k}</td><td style="padding:6px 0;font-weight:bold">${esc(v)}</td></tr>`).join("")}</table>`}
     ${link && m.kind !== "cancelled" ? button(link, m.kind === "reminder" ? "Join now" : "Join the call") : ""}
-    ${portal ? `<p style="margin:14px 0 0"><a href="${esc(portal)}" style="color:#004899">${isPro ? "Open your portal" : "See your bookings"}</a></p>` : ""}`;
-  const html = wrap(subject, first, lead, middle, "Need to change something? Reply to this message.");
+    ${portal ? `<p style="margin:14px 0 0"><a href="${esc(portal)}" style="color:#004899">${isStaff ? "Open the Bookings page" : isPro ? "Open your portal" : "See your bookings"}</a></p>` : ""}`;
+  const html = wrap(subject, first, lead, middle, isStaff ? "Sent to the bookings team when a client changes a booking." : isPro ? "Need to change something? Reply to this message." : "Need to change something? Use Change on your bookings page, or reply to this message.");
   return { subject, html, sms: sms.slice(0, 600), push: { title: subject, body: sms.replace(/^ClickBSL( reminder)?: /, "") } };
 }
 

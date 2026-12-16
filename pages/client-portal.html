@@ -173,7 +173,69 @@ async function savePref() {
   await q(sb.from('people').update({ contact_preference: pref, phone }).eq('id', p.id));
   await load(); return flash('Saved. We\'ll contact you by ' + PREF_LABEL[pref].toLowerCase() + '.');
 }
-const cswSkill = k => (CSW_SKILLS.find(x => x[0] === k) || [k, label(k)])[1];
+// ---- clients change their own booking (client and organisation portals; public.amend_booking) ----
+const AM_LEN = [30, 45, 60, 90, 120, 150, 180, 240, 300, 360, 420, 480];
+const AM_APPT = ['medical', 'work', 'education', 'legal', 'social_care', 'other'];
+const AM_PLAT = [['clickbsl_video', 'ClickBSL video'], ['zoom', 'Zoom'], ['teams', 'Microsoft Teams'], ['google_meet', 'Google Meet'], ['phone', 'Phone call']];
+const amendable = b => ['requested', 'offered', 'confirmed', 'unfilled'].includes(b.status) && b.service !== 'on_demand' && (!startOf(b) || startOf(b) > new Date());
+const amOpts = (list, cur) => list.map(([k, l]) => `<option value="${esc(k)}" ${String(k) === String(cur ?? '') ? 'selected' : ''}>${esc(l)}</option>`).join('');
+function amendForm(b, cols) {
+  const v = (S.ui.amend && S.ui.amend.v) || {}, val = k => v[k] !== undefined ? v[k] : (b[k] ?? '');
+  const service = val('service') || 'remote', pro = b.support_type === 'csw' ? 'CSW' : 'interpreter';
+  const hasPro = !!(b.interpreter_id || b.coworker_id), late = hasPro && startOf(b) && startOf(b) - new Date() < 48 * 36e5;
+  const lens = (AM_LEN.includes(Number(b.duration_minutes)) ? AM_LEN : AM_LEN.concat(Number(b.duration_minutes)).sort((x, y) => x - y)).map(m => [m, hmin(m)]);
+  const off = late ? 'disabled' : '';
+  return `<tr><td colspan="${cols}"><div class="msg" style="background:#f3f6fb">
+    <b>Change this booking</b>${b.series_id ? ' <span class="muted small">(this session only: the other repeats stay as they are)</span>' : ''}
+    ${late ? `<p class="small" style="margin:4px 0"><b>This booking is less than 48 hours away and your ${pro} is booked.</b> You can still change the video link, who to ask for and the notes here. To change the date, time, length or place, please contact us.</p>`
+      : hasPro ? `<p class="small" style="margin:4px 0">${esc(b.interpreter_name || 'Your ' + pro)} stays booked for small changes (video link, who to ask for, notes, a shorter session). If you change the date, time or place, switch between in person and video, or make it longer, we'll ask them to confirm again, or find someone else, and let you know.</p>`
+      : `<p class="small" style="margin:4px 0">We haven't booked your ${pro} yet, so you can change anything.</p>`}
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-top:8px">
+      <label class="small">Date<br><input id="am-date" type="date" value="${esc(val('start_date'))}" ${off}></label>
+      <label class="small">Start time<br><input id="am-time" type="time" step="300" value="${esc(val('start_time'))}" ${off}></label>
+      <label class="small">Length<br><select id="am-len" ${off}>${amOpts(lens, val('duration_minutes'))}</select></label>
+      <label class="small">Where<br><select id="am-service" data-change="am-svc" ${off}>${amOpts([['remote', 'Remote (video)'], ['onsite', 'In person']], service)}</select></label>
+      <label class="small">Type<br><select id="am-appt">${amOpts(AM_APPT.map(x => [x, label(x)]), val('appointment_type'))}</select></label>
+      ${service === 'onsite' ? `<label class="small">Address<br><input id="am-address" value="${esc(val('address'))}" ${off}></label>
+      <label class="small">Town<br><input id="am-town" value="${esc(val('town'))}" ${off}></label>
+      <label class="small">Postcode<br><input id="am-postcode" value="${esc(val('postcode'))}" ${off}></label>
+      <label class="small">Ask for (on arrival)<br><input id="am-askfor" value="${esc(val('ask_for'))}"></label>`
+      : `<label class="small">Platform<br><select id="am-platform">${amOpts(AM_PLAT, val('platform') || 'clickbsl_video')}</select></label>
+      <label class="small" style="grid-column:span 2">Meeting link (if you have your own)<br><input id="am-link" value="${esc(val('meeting_link'))}" placeholder="https://"></label>`}
+      <label class="small" style="grid-column:1/-1">Notes for us and your ${pro}<br><textarea id="am-notes">${esc(val('notes'))}</textarea></label>
+      <label class="small" style="grid-column:1/-1">Why are you changing it? (optional)<br><input id="am-reason"></label>
+    </div>
+    <div class="row" style="margin-top:8px"><button class="sm mag" data-act="am-save" data-id="${b.id}">Save changes</button><button class="sm sec" data-act="am-close">Keep it as it was</button></div></div></td></tr>`;
+}
+function amendValues() {
+  const g = id => root.querySelector('#' + id), out = {};
+  const put = (k, id) => { const e = g(id); if (e) out[k] = e.value.trim(); };
+  put('start_date', 'am-date'); put('start_time', 'am-time'); put('service', 'am-service'); put('appointment_type', 'am-appt');
+  put('address', 'am-address'); put('town', 'am-town'); put('postcode', 'am-postcode'); put('ask_for', 'am-askfor');
+  put('platform', 'am-platform'); put('meeting_link', 'am-link'); put('notes', 'am-notes'); put('reason', 'am-reason');
+  const len = g('am-len'); if (len) out.duration_minutes = Number(len.value);
+  return out;
+}
+// returns true when it handled the action
+async function amendAct(act, t) {
+  if (act === 'am-open') { S.ui.amend = { id: t.dataset.id, v: {} }; S.ui.cancel = null; draw(); return true; }
+  if (act === 'am-close') { S.ui.amend = null; draw(); return true; }
+  if (act === 'am-svc') { S.ui.amend.v = amendValues(); draw(); return true; }
+  if (act !== 'am-save') return false;
+  const p = amendValues();
+  if (p.service === 'onsite' && !(p.address || p.town || p.postcode)) { flash('Please add the address for an in-person booking.', true); return true; }
+  t.disabled = true;
+  const { data, error } = await sb.rpc('amend_booking', { p_booking: t.dataset.id, p });
+  t.disabled = false;
+  if (error) { flash(error.message, true); return true; }
+  S.ui.amend = null; await load();
+  const pro = (S.data.bookings || []).find(x => x.id === t.dataset.id)?.support_type === 'csw' ? 'CSW' : 'interpreter';
+  flash(data.outcome === 'reconfirm' ? `Booking changed. We've asked your ${pro} to confirm the new details and will let you know.`
+    : data.outcome === 'requeued' ? `Booking changed. Your ${pro} can't do the new details, so we're finding someone else and will confirm soon.`
+    : 'Booking changed. We\'ve let everyone involved know.');
+  return true;
+}
+const cswSkill = k =>(CSW_SKILLS.find(x => x[0] === k) || [k, label(k)])[1];
 const when = b => `${fdate(b.start_date)} · ${esc(b.start_time || '')}`;
 // repeating bookings: each session is its own booking, linked by series_id (s = its booking_series row, if loaded)
 const REPEAT_LABEL = { weekly: 'Weekly', fortnightly: 'Every two weeks', monthly: 'Monthly' };
@@ -432,7 +494,8 @@ function VIEW(D) {
     <td>${svc(b.service)} · ${who(b)}<div class="muted small">${where(b)}</div></td>
     <td>${b.interpreter_name ? esc(b.interpreter_name) + (b.coworker_name ? ' + ' + esc(b.coworker_name) : '') : '<span class="muted">Being arranged</span>'}${b.meeting_link ? `<div><a href="${esc(b.meeting_link)}" target="_blank" rel="noopener">Join link</a></div>` : ''}</td>
     <td>${badge(b.status)}</td>
-    <td style="text-align:right">${canCancel && !['completed', 'timesheet_in', 'invoiced', 'paid'].includes(b.status) ? `<button class="sm sec" data-act="cancel" data-id="${b.id}">Cancel</button>` : ''}</td></tr>
+    <td style="text-align:right;white-space:nowrap">${canCancel && amendable(b) ? `<button class="sm" data-act="am-open" data-id="${b.id}">Change</button> ` : ''}${canCancel && !['completed', 'timesheet_in', 'invoiced', 'paid'].includes(b.status) ? `<button class="sm sec" data-act="cancel" data-id="${b.id}">Cancel</button>` : ''}</td></tr>
+    ${canCancel && S.ui.amend && S.ui.amend.id === b.id ? amendForm(b, 5) : ''}
     ${C === b.id ? `<tr><td colspan="5"><div class="msg">${startOf(b) && startOf(b) - now < 48 * 36e5 ? '<b>This booking is within 48 hours. If an interpreter is already booked, a late-cancellation charge applies.</b><br>' : ''}
       <div class="row"><input id="cx-reason" placeholder="Reason (optional)" style="flex:1;min-width:200px"><button class="sm mag" data-act="confirm-cancel" data-id="${b.id}">${b.series_id ? 'Cancel just this session' : 'Yes, cancel booking'}</button>${b.series_id && laterCount(b) > 1 ? `<button class="sm mag" data-act="confirm-cancel-series" data-id="${b.id}">Cancel this and the ${laterCount(b) - 1} after it</button>` : ''}<button class="sm sec" data-act="keep">Keep it</button></div>
       ${b.series_id ? `<div class="muted small" style="margin-top:6px">This is part of a repeating booking (${esc((REPEAT_LABEL[b.repeats] || '').toLowerCase())}, ${esc(seriesUntil(sOf(b)))}). Cancelling this and the later sessions stops the repeats.</div>` : ''}</div></td></tr>` : ''}`;
@@ -460,6 +523,7 @@ function VIEW(D) {
 }
 
 async function ACT(act, t) {
+  if (await amendAct(act, t)) return;
   if (act === 'pref-save') return savePref();
   if (act === 'ts-ok' || act === 'ts-query-go') {
     const ok = act === 'ts-ok';
@@ -469,7 +533,7 @@ async function ACT(act, t) {
   }
   if (act === 'inv-view') { const i = S.data.invoices.find(x => x.id === t.dataset.id); if (i) printDoc('Invoice ' + (i.invoice_number || ''), invoiceDoc(i, S.data.info)); return; }
   if (act === 'ts-query') { S.ui.query = t.dataset.id; return draw(); }
-  if (act === 'cancel') { S.ui.cancel = t.dataset.id; return draw(); }
+  if (act === 'cancel') { S.ui.cancel = t.dataset.id; S.ui.amend = null; return draw(); }
   if (act === 'keep') { S.ui.cancel = null; return draw(); }
   if (act === 'confirm-cancel-series') {
     const { data, error } = await sb.rpc('cancel_series', { p_booking: t.dataset.id, p_reason: root.querySelector('#cx-reason')?.value || '' });

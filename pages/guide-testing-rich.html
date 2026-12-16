@@ -262,6 +262,7 @@
    <ul>
     <li><b>Booking form:</b> the public form clients use to ask for an interpreter or CSW. No sign-in needed.</li>
     <li><b>My Bookings:</b> the client's own page with upcoming sessions, funding, and past and cancelled bookings.</li>
+    <li><b>Change</b> an upcoming booking: date, time, length, in person or video, address, link or notes. Small changes keep the interpreter; bigger ones go back to them to accept again.</li>
     <li><b>Cancel</b> an upcoming booking, with a reason.</li>
     <li><b>Please confirm these sessions:</b> check the times an interpreter sent, or query them.</li>
    </ul>
@@ -329,6 +330,7 @@ const S = [
  { t: 'Check, then cancel, as the client', w: 'My Bookings → Bookings', m: '5 min', s: ['Open My Bookings and sign in (use the staff password link).', 'Find the booking you made with the form under Upcoming.', 'If you put an interpreter on it in Bookings, check their name shows here. Then press Cancel, add a reason and confirm.', 'Refresh Bookings and check it has gone from the queue.'], e: 'It moves to Past and cancelled for you, and leaves the Unfilled queue in Bookings. This is also the way to tidy up your own test bookings.' },
  { t: 'See your tests in Management', w: 'Management', m: '5 min', s: ['Press Refresh on Management.', 'Look at Bookings by status and Needs attention.', 'Add a meeting action for yourself with a due date, and save a short meeting note.', 'Open Weekly scorecard and KPI targets and see whether they make sense to you.'], e: 'Your test bookings are counted, and your action and note are saved. Tell us which numbers you would actually use each week.' },
  { t: 'Try it on your phone', w: 'Interpreter portal', m: '5 min', s: ['Open the Interpreter portal link on your phone and sign in.', 'Check Job offers, My schedule and the timesheet form.', 'Open Bookings on the phone too, just to see how it looks.'], e: 'Everything is readable without zooming. Tell us anything that is hard to tap or read.' },
+ { t: 'Change a booking, as the client', w: 'My Bookings → Bookings → Interpreter portal', m: '10 min', s: ['Make a booking with the form for next week, then in Bookings put yourself on it with Assign now.', 'In My Bookings, press Change on it. First change only the notes and save: you should stay on it as the interpreter.', 'Press Change again and move it to a different time. Save.', 'Refresh Bookings: it shows under Changed by clients and in the Unfilled queue with a Changed by client tag. Press Got it.', 'Refresh the Interpreter portal: the job is back under Job offers at the new time. Accept it.', 'Try a booking that starts within 48 hours too: only the link, who to ask for and notes can be changed.'], e: 'Small changes keep the interpreter. A new time sends the job back to the interpreter to accept, and once accepted it is Confirmed again in My Bookings. Messages only go to test addresses for now, so you may not receive them.' }
 ];
 const K = 'cbsl-tester-ticks';
 let done = {};

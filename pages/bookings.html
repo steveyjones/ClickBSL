@@ -173,7 +173,69 @@ async function savePref() {
   await q(sb.from('people').update({ contact_preference: pref, phone }).eq('id', p.id));
   await load(); return flash('Saved. We\'ll contact you by ' + PREF_LABEL[pref].toLowerCase() + '.');
 }
-const cswSkill = k => (CSW_SKILLS.find(x => x[0] === k) || [k, label(k)])[1];
+// ---- clients change their own booking (client and organisation portals; public.amend_booking) ----
+const AM_LEN = [30, 45, 60, 90, 120, 150, 180, 240, 300, 360, 420, 480];
+const AM_APPT = ['medical', 'work', 'education', 'legal', 'social_care', 'other'];
+const AM_PLAT = [['clickbsl_video', 'ClickBSL video'], ['zoom', 'Zoom'], ['teams', 'Microsoft Teams'], ['google_meet', 'Google Meet'], ['phone', 'Phone call']];
+const amendable = b => ['requested', 'offered', 'confirmed', 'unfilled'].includes(b.status) && b.service !== 'on_demand' && (!startOf(b) || startOf(b) > new Date());
+const amOpts = (list, cur) => list.map(([k, l]) => `<option value="${esc(k)}" ${String(k) === String(cur ?? '') ? 'selected' : ''}>${esc(l)}</option>`).join('');
+function amendForm(b, cols) {
+  const v = (S.ui.amend && S.ui.amend.v) || {}, val = k => v[k] !== undefined ? v[k] : (b[k] ?? '');
+  const service = val('service') || 'remote', pro = b.support_type === 'csw' ? 'CSW' : 'interpreter';
+  const hasPro = !!(b.interpreter_id || b.coworker_id), late = hasPro && startOf(b) && startOf(b) - new Date() < 48 * 36e5;
+  const lens = (AM_LEN.includes(Number(b.duration_minutes)) ? AM_LEN : AM_LEN.concat(Number(b.duration_minutes)).sort((x, y) => x - y)).map(m => [m, hmin(m)]);
+  const off = late ? 'disabled' : '';
+  return `<tr><td colspan="${cols}"><div class="msg" style="background:#f3f6fb">
+    <b>Change this booking</b>${b.series_id ? ' <span class="muted small">(this session only: the other repeats stay as they are)</span>' : ''}
+    ${late ? `<p class="small" style="margin:4px 0"><b>This booking is less than 48 hours away and your ${pro} is booked.</b> You can still change the video link, who to ask for and the notes here. To change the date, time, length or place, please contact us.</p>`
+      : hasPro ? `<p class="small" style="margin:4px 0">${esc(b.interpreter_name || 'Your ' + pro)} stays booked for small changes (video link, who to ask for, notes, a shorter session). If you change the date, time or place, switch between in person and video, or make it longer, we'll ask them to confirm again, or find someone else, and let you know.</p>`
+      : `<p class="small" style="margin:4px 0">We haven't booked your ${pro} yet, so you can change anything.</p>`}
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-top:8px">
+      <label class="small">Date<br><input id="am-date" type="date" value="${esc(val('start_date'))}" ${off}></label>
+      <label class="small">Start time<br><input id="am-time" type="time" step="300" value="${esc(val('start_time'))}" ${off}></label>
+      <label class="small">Length<br><select id="am-len" ${off}>${amOpts(lens, val('duration_minutes'))}</select></label>
+      <label class="small">Where<br><select id="am-service" data-change="am-svc" ${off}>${amOpts([['remote', 'Remote (video)'], ['onsite', 'In person']], service)}</select></label>
+      <label class="small">Type<br><select id="am-appt">${amOpts(AM_APPT.map(x => [x, label(x)]), val('appointment_type'))}</select></label>
+      ${service === 'onsite' ? `<label class="small">Address<br><input id="am-address" value="${esc(val('address'))}" ${off}></label>
+      <label class="small">Town<br><input id="am-town" value="${esc(val('town'))}" ${off}></label>
+      <label class="small">Postcode<br><input id="am-postcode" value="${esc(val('postcode'))}" ${off}></label>
+      <label class="small">Ask for (on arrival)<br><input id="am-askfor" value="${esc(val('ask_for'))}"></label>`
+      : `<label class="small">Platform<br><select id="am-platform">${amOpts(AM_PLAT, val('platform') || 'clickbsl_video')}</select></label>
+      <label class="small" style="grid-column:span 2">Meeting link (if you have your own)<br><input id="am-link" value="${esc(val('meeting_link'))}" placeholder="https://"></label>`}
+      <label class="small" style="grid-column:1/-1">Notes for us and your ${pro}<br><textarea id="am-notes">${esc(val('notes'))}</textarea></label>
+      <label class="small" style="grid-column:1/-1">Why are you changing it? (optional)<br><input id="am-reason"></label>
+    </div>
+    <div class="row" style="margin-top:8px"><button class="sm mag" data-act="am-save" data-id="${b.id}">Save changes</button><button class="sm sec" data-act="am-close">Keep it as it was</button></div></div></td></tr>`;
+}
+function amendValues() {
+  const g = id => root.querySelector('#' + id), out = {};
+  const put = (k, id) => { const e = g(id); if (e) out[k] = e.value.trim(); };
+  put('start_date', 'am-date'); put('start_time', 'am-time'); put('service', 'am-service'); put('appointment_type', 'am-appt');
+  put('address', 'am-address'); put('town', 'am-town'); put('postcode', 'am-postcode'); put('ask_for', 'am-askfor');
+  put('platform', 'am-platform'); put('meeting_link', 'am-link'); put('notes', 'am-notes'); put('reason', 'am-reason');
+  const len = g('am-len'); if (len) out.duration_minutes = Number(len.value);
+  return out;
+}
+// returns true when it handled the action
+async function amendAct(act, t) {
+  if (act === 'am-open') { S.ui.amend = { id: t.dataset.id, v: {} }; S.ui.cancel = null; draw(); return true; }
+  if (act === 'am-close') { S.ui.amend = null; draw(); return true; }
+  if (act === 'am-svc') { S.ui.amend.v = amendValues(); draw(); return true; }
+  if (act !== 'am-save') return false;
+  const p = amendValues();
+  if (p.service === 'onsite' && !(p.address || p.town || p.postcode)) { flash('Please add the address for an in-person booking.', true); return true; }
+  t.disabled = true;
+  const { data, error } = await sb.rpc('amend_booking', { p_booking: t.dataset.id, p });
+  t.disabled = false;
+  if (error) { flash(error.message, true); return true; }
+  S.ui.amend = null; await load();
+  const pro = (S.data.bookings || []).find(x => x.id === t.dataset.id)?.support_type === 'csw' ? 'CSW' : 'interpreter';
+  flash(data.outcome === 'reconfirm' ? `Booking changed. We've asked your ${pro} to confirm the new details and will let you know.`
+    : data.outcome === 'requeued' ? `Booking changed. Your ${pro} can't do the new details, so we're finding someone else and will confirm soon.`
+    : 'Booking changed. We\'ve let everyone involved know.');
+  return true;
+}
+const cswSkill = k =>(CSW_SKILLS.find(x => x[0] === k) || [k, label(k)])[1];
 const when = b => `${fdate(b.start_date)} · ${esc(b.start_time || '')}`;
 // repeating bookings: each session is its own booking, linked by series_id (s = its booking_series row, if loaded)
 const REPEAT_LABEL = { weekly: 'Weekly', fortnightly: 'Every two weeks', monthly: 'Monthly' };
@@ -419,7 +481,8 @@ async function LOAD() {
   const cfg = Object.fromEntries((settings || []).map(r => [r.key, r.value]));
   const docUrls = {};
   if (docs.length) { const { data } = await sb.storage.from('compliance').createSignedUrls(docs.map(d => d.file_path), 3600); (data || []).forEach(u => { if (u.signedUrl) docUrls[u.path] = u.signedUrl; }); }
-  return { bookings, funding, interpreters: people, offers, avail, sheets, receiptUrls: urls, cfg, payments, docs, docUrls, messages, proposals, series };
+  const changes = await sb.from('booking_changes').select('*').gte('changed_at', new Date(Date.now() - 30 * 864e5).toISOString()).order('changed_at', { ascending: false }).limit(200).then(r => r.data || [], () => []);
+  return { bookings, funding, interpreters: people, offers, avail, sheets, receiptUrls: urls, cfg, payments, docs, docUrls, messages, proposals, series, changes };
 }
 
 // still needs someone: no lead interpreter, or a co-worked job with no co-worker yet
@@ -526,9 +589,10 @@ function VIEW(D) {
     ${tile('Funding alerts', alerts.length, 'low, overbooked, used up or ending soon', alerts.some(x => x.a === 'overbooked') ? 'r' : alerts.length ? 'a' : 'g')}
     ${tile('Timesheets in', sheets.length, 'ready to approve')}
   </div>
+  ${changesCard(D)}
   <div class="grid" style="grid-template-columns:minmax(320px,1fr) 2fr">
     <div class="card"><h2>Unfilled queue</h2>${unfilled.length ? `<table><tr><th>When</th><th>Client</th><th>Type</th></tr>
-      ${unfilled.map(b => `<tr class="click ${b.id === S.ui.sel ? 'sel' : ''}" data-act="sel" data-id="${b.id}"><td><b>${when(b)}</b><div class="muted small">${esc(b.reference)}</div>${b.series_id ? `<div>${seriesTag(b, serOf(b, D))}</div>` : ''}</td><td>${esc(b.client_name || '–')}<div class="muted small">${esc(b.organisation || '')}</div></td><td>${svc(b.service)}<div>${b.interpreter_id ? '<span class="b a">Needs co-worker</span>' : badge(b.status)}</div></td></tr>`).join('')}</table>` : '<div class="empty">Nothing unfilled. 🎉</div>'}</div>
+      ${unfilled.map(b => `<tr class="click ${b.id === S.ui.sel ? 'sel' : ''}" data-act="sel" data-id="${b.id}"><td><b>${when(b)}</b><div class="muted small">${esc(b.reference)}</div>${b.series_id ? `<div>${seriesTag(b, serOf(b, D))}</div>` : ''}</td><td>${esc(b.client_name || '–')}<div class="muted small">${esc(b.organisation || '')}</div></td><td>${svc(b.service)}<div>${b.interpreter_id ? '<span class="b a">Needs co-worker</span>' : badge(b.status)}${(D.changes || []).some(c => c.booking_id === b.id && !c.seen_at) ? ' <span class="b bl">Changed by client</span>' : ''}</div></td></tr>`).join('')}</table>` : '<div class="empty">Nothing unfilled. 🎉</div>'}</div>
     ${matches || '<div class="card"><div class="empty">Pick a booking from the queue to see matches.</div></div>'}
   </div>
   <div class="grid g2" style="margin-top:16px">
@@ -592,6 +656,7 @@ function appPicker() {
 }
 
 async function ACT(act, t) {
+  if (act === 'chg-seen') { await q(sb.from('booking_changes').update({ seen_at: new Date().toISOString(), seen_by: S.me?.id || null }).eq('id', t.dataset.id)); await load(); return flash('Marked as seen.'); }
   if (S.ui.nb && act !== 'nb-open') nbKeep();
   if (act.startsWith('nb-') || act === 'assign') return NB_ACT(act, t);
   if (act.startsWith('ser-')) return SER_ACT(act, t);
@@ -735,6 +800,28 @@ async function ACT(act, t) {
 }
 
 // ---- booking messages (email / SMS / WhatsApp / push) ----
+// ---- bookings clients changed themselves (public.amend_booking) ----
+const CHG_LABEL = { time: 'date/time', length: 'length', service: 'in person/remote', place: 'address', link: 'video link', type: 'type', notes: 'notes' };
+const CHG_OUT = { updated: ['g', 'Interpreter kept'], reconfirm: ['a', 'Re-offered: waiting'], requeued: ['r', 'Needs new offers'] };
+function changesCard(D) {
+  const list = (D.changes || []).filter(c => !c.seen_at);
+  if (!list.length) return '';
+  const bk = id => D.bookings.find(b => b.id === id) || {};
+  const pn = ids => (ids || []).map(id => { const p = D.interpreters.find(x => x.id === id); return p ? [p.first_name, p.last_name].filter(Boolean).join(' ') : ''; }).filter(Boolean).join(', ');
+  const bf = c => `${fdate(c.before.start_date)} ${esc(c.before.start_time || '')} · ${hmin(c.before.duration_minutes)} · ${esc(svc(c.before.service))}`;
+  return `<div class="card" style="border-color:#004899"><h2>Changed by clients <span class="muted small">(${list.length})</span></h2>
+    <p class="muted small" style="margin-top:0">Clients can change their own bookings. Small changes keep the interpreter; date, time, place, type or longer sessions are re-offered to them, or put back in the unfilled queue if they can't do it.</p>
+    <table><tr><th>When changed</th><th>Booking</th><th>What changed</th><th>Was</th><th>Now</th><th>Outcome</th><th></th></tr>
+    ${list.slice(0, 20).map(c => { const b = bk(c.booking_id), o = CHG_OUT[c.outcome] || ['', c.outcome]; return `<tr>
+      <td class="small">${new Date(c.changed_at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}<div class="muted">${esc(c.changed_by_name || '')}</div></td>
+      <td><b>${esc(b.reference || '')}</b><div class="muted small">${esc(b.client_name || '')}</div></td>
+      <td class="small">${(c.changes || []).map(x => esc(CHG_LABEL[x] || x)).join(', ')}${c.reason ? `<div class="muted">"${esc(c.reason)}"</div>` : ''}</td>
+      <td class="small">${bf(c)}${c.before.interpreter_name ? `<div class="muted">${esc(c.before.interpreter_name)}</div>` : ''}</td>
+      <td class="small">${b.id ? when(b) + ' · ' + hmin(b.duration_minutes) + ' · ' + esc(svc(b.service)) : ''}<div>${b.status ? badge(b.status) : ''}</div></td>
+      <td class="small"><span class="b ${o[0]}">${o[1]}</span>${(c.reoffered || []).length ? `<div class="muted">Re-offered: ${esc(pn(c.reoffered))}</div>` : ''}${(c.released || []).length ? `<div class="muted">Released: ${esc(pn(c.released))}</div>` : ''}</td>
+      <td style="text-align:right"><button class="sm sec" data-act="chg-seen" data-id="${c.id}">Got it</button></td></tr>`; }).join('')}</table></div>`;
+}
+
 const MSG_KIND = { requested: 'Request received', confirmed: 'Confirmed', amended: 'Changed', cancelled: 'Cancelled', reminder: 'Reminder', document: 'Document expiry' };
 const MSG_DOC = { nrcpd: 'NRCPD', dbs: 'DBS', insurance: 'Insurance' };
 // minutes before a booking <-> "7d, 48h, 15m"
