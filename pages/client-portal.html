@@ -448,7 +448,7 @@ root.addEventListener('click', async e => {
     }
     if (act === 'signout') { await sb.auth.signOut(); S.user = S.me = S.data = S.mfa = S.pw = null; S.ui = {}; return draw(); }
     if (act === 'refresh') { return load(); }
-    if (READONLY() && !['sel', 'pick', 'period', 'cancel', 'keep', 'tab', 'svc', 'book-for'].includes(act)) return flash('Staff view is read-only. Sign in as the person to make changes.', true);
+    if (READONLY() && !['sel', 'pick', 'period', 'cancel', 'keep', 'tab', 'svc', 'book-for', 'sup-topic', 'sup-back'].includes(act)) return flash('Staff view is read-only. Sign in as the person to make changes.', true);
     if (await supportAct(act, t, e)) return;
     await ACT(act, t, e);
   } catch (err) { flash(err.message || String(err), true); }
@@ -539,7 +539,8 @@ function supportCard(SD) {
     body = `<div class="msg" style="margin-top:10px"><b>Thanks, we've got your message.</b> We'll reply by ${esc(REPLY_BY[U.reply] || 'email')}.</div>
       <button class="sec sm" data-act="sup-back">Done</button>${supMine(SD)}`;
   }
-  return `<div class="card" id="sup-card" style="margin-top:16px;border-color:#E6007E">${head}${body}</div>`;
+  const ro = READONLY() ? `<div class="msg" style="margin-top:10px">You're looking at this as staff, so you can browse the steps but not start a call or send anything. To try it for real, sign in as a client (for example a demo client).</div>` : '';
+  return `<div class="card" id="sup-card" style="margin-top:16px;border-color:#E6007E">${head}${ro}${body}</div>`;
 }
 function supMine(SD) {
   const open = (SD.mine || []).filter(r => r.kind !== 'feedback').slice(0, 5);
