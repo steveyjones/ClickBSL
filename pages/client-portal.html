@@ -321,6 +321,7 @@ function loginView() {
   return frame(`<div class="login"><img src="${LOGO}" alt="" style="height:34px;margin-bottom:18px;filter:none">${L.err ? `<div class="msg err">${esc(L.err)}</div>` : ''}${body}</div>`);
 }
 
+const hasAccess = () => !!S.me && !S.blocked && S.me.roles.some(r => ROLES.includes(r));
 async function boot() {
   const { data: { session } } = await sb.auth.getSession();
   S.user = session?.user || null;
@@ -329,7 +330,12 @@ async function boot() {
     const rows = await q(sb.from('people').select('*').eq('auth_user_id', S.user.id).limit(1));
     S.me = rows[0] || null;
   } catch (e) { S.me = null; }
-  if (!S.me || !S.me.roles.some(r => ROLES.includes(r))) { S.data = null; return draw(); }
+  // app_settings.portal_blocks = { "<portal key>": [person ids] } turns a portal off for one person even if their roles allow it
+  S.blocked = false;
+  if (S.me) {
+    try { const b = await q(sb.from('app_settings').select('value').eq('key', 'portal_blocks')); S.blocked = ((b[0]?.value || {})[PORTAL] || []).includes(S.me.id); } catch (e) { S.blocked = false; }
+  }
+  if (!hasAccess()) { S.data = null; return draw(); }
   // Staff (ops, finance, admin) need the authenticator-app step as well as the email code
   S.mfa = null;
   if (S.me.roles.some(r => ['ops', 'finance', 'admin'].includes(r))) {
@@ -375,8 +381,8 @@ async function load() {
 }
 function draw() {
   if (!S.user) { root.innerHTML = loginView(); return; }
-  if (!S.me || !S.me.roles.some(r => ROLES.includes(r))) {
-    root.innerHTML = frame(`<div class="login"><h1>No access</h1><p class="muted">You're signed in as ${esc(S.user.email)}, but this page is for ${esc(ROLES.join(' / '))} accounts. Contact the ClickBSL team if you think this is wrong.</p></div>`);
+  if (!hasAccess()) {
+    root.innerHTML = frame(`<div class="login"><h1>No access</h1><p class="muted">You're signed in as ${esc(S.user.email)}, but ${S.blocked ? "this page isn't switched on for your account" : `this page is for ${esc(ROLES.join(' / '))} accounts`}. Contact the ClickBSL team if you think this is wrong.</p></div>`);
     return;
   }
   if (S.mfa) { root.innerHTML = mfaView(); root.querySelector('#cb-mfa')?.focus(); return; }

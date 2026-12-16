@@ -1,4 +1,4 @@
-<!-- ClickBSL tester guide (Demos and Helps > Guide - Testing). Loaded live by ghl-snippets/guide-testing.html. Source of the content: edit here, commit, live in ~5 min. -->
+<!-- ClickBSL tester guide (Demos and Helps > Guide - Testing). Loaded live by its ghl-snippets loader. Source of the content: edit here, commit, live in ~5 min. -->
 <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
 #cbtg{color-scheme:light;position:fixed!important;inset:0!important;z-index:2147483000;overflow-y:auto;overflow-x:hidden;
@@ -185,7 +185,7 @@
 </header>
 
 <nav class="nav" aria-label="Sections"><div class="scroll">
- <a href="#signin">Sign in</a><a href="#rules">Ground rules</a><a href="#dashboards">The four views</a><a href="#scenarios">Test list</a><a href="#report">Report back</a>
+ <a href="#signin">Sign in</a><a href="#rules">Ground rules</a><a href="#dashboards">The three views</a><a href="#scenarios">Test list</a><a href="#report">Report back</a>
 </div></nav>
 
 <section class="band" id="signin"><div class="in">
@@ -207,7 +207,7 @@
  </div>
  <div class="later">From then on: <span>Email + password</span> <em>then</em> <span>6-digit code from your authenticator app</span></div>
  <div class="tips">
-  <div class="tip"><b>One account, every view</b>The same email, password and authenticator code work for Bookings, Management, the Interpreter portal and My Bookings. The booking form needs no sign-in at all.</div>
+  <div class="tip"><b>One account, every view</b>The same email, password and authenticator code work for Bookings, the Interpreter portal and My Bookings. The booking form needs no sign-in at all.</div>
   <div class="tip"><b>Interpreter portal and My Bookings open differently</b>They start on "Enter your email". Press <i>ClickBSL staff: sign in with your password</i> underneath instead.</div>
   <div class="tip"><b>Forgotten your password?</b>Use <i>Email me a sign-in code instead</i> again, then set a new one.</div>
   <div class="tip"><b>The address looks unfamiliar</b>The pages run on link.clickmovements.com for now. That's expected; it moves to a ClickBSL address later.</div>
@@ -236,7 +236,7 @@
 </div></section>
 
 <section class="band" id="dashboards"><div class="in">
- <h2>The four views you'll use</h2>
+ <h2>The three views you'll use</h2>
  <p>Each opens in its own page. Keep them in tabs and press <b>Refresh</b> at the top to see changes you made in another tab.</p>
  <div class="dash">
   <div class="d d1"><div class="hd"><h3>Bookings</h3><p>Your day as booking coordinator</p></div>
@@ -261,26 +261,17 @@
    <ul>
     <li><b>Booking form:</b> the public form clients use to ask for an interpreter or CSW. No sign-in needed.</li>
     <li><b>My Bookings:</b> the client's own page with upcoming sessions, funding, and past and cancelled bookings.</li>
-    <li><b>Change</b> an upcoming booking: date, time, length, in person or video, address, link or notes. Small changes keep the interpreter; bigger ones go back to them to accept again.</li>
     <li><b>Cancel</b> an upcoming booking, with a reason.</li>
     <li><b>Please confirm these sessions:</b> check the times an interpreter sent, or query them.</li>
    </ul>
    <div class="ft"><a href="https://link.clickmovements.com/preview/yLmjyzG2ycc0YbNzBGEa">Open the booking form</a><a href="https://link.clickmovements.com/preview/rBuS0uHEdkuNoycFWSIb">Open My Bookings</a></div></div>
-  <div class="d d2"><div class="hd"><h3>Management</h3><p>The week at a glance</p></div>
-   <ul>
-    <li><b>Overview:</b> revenue by service, bookings by status, what needs attention and system health.</li>
-    <li><b>Meeting actions and notes</b> for the weekly team meeting.</li>
-    <li><b>Weekly scorecard</b> and <b>KPI targets:</b> how the week compares with the targets.</li>
-    <li>Figures here include real past bookings, so check that your test bookings show up, but don't worry about the totals.</li>
-   </ul>
-   <div class="ft"><a href="https://link.clickmovements.com/preview/O6flmwqmMMtZW3t2y638">Open Management</a></div></div>
  </div>
 </div></section>
 
 <section class="band" id="scenarios" style="background:var(--mist)"><div class="in">
- <h2>Twelve things to try</h2>
+ <h2>Eleven things to try</h2>
  <p>Work through them in order if you can; each builds on the last. Tick them off here as you go (the ticks stay in this browser). If a step doesn't match what's written, stop and note it in the report below.</p>
- <div class="prog"><b id="pc">0 of 12</b><div class="track"><i id="pb"></i></div></div>
+ <div class="prog"><b id="pc">0 of 11</b><div class="track"><i id="pb"></i></div></div>
  <div class="scen" id="scen"></div>
 </div></section>
 
@@ -298,7 +289,7 @@
   </div>
   <div>
    <form id="rf">
-    <label>Dashboard<select id="r-where"><option>Bookings</option><option>Interpreter portal</option><option>Management</option><option>Signing in</option><option>Something else</option></select></label>
+    <label>Dashboard<select id="r-where"><option>Bookings</option><option>Interpreter portal</option><option>Booking form or My Bookings</option><option>Signing in</option><option>Something else</option></select></label>
     <label>Which test (if any)<select id="r-test"></select></label>
     <label>How much did it get in the way?<select id="r-sev"><option>Stopped me completely</option><option>Got round it, but it was confusing</option><option>Small thing or an idea</option></select></label>
     <label>What I was doing<textarea id="r-did" placeholder="e.g. Assigning myself to a booking for Priya Demo"></textarea></label>
@@ -317,7 +308,7 @@
 <script>
 {
 const S = [
- { t: 'Sign in for the first time', w: 'Bookings', m: '5 min', s: ['Follow the four sign-in steps above.', 'Sign out (top right), then sign back in with your email, password and phone code.', 'Open the Interpreter portal and Management in new tabs and sign in to each.'], e: 'All three open with your name at the top right. Note anything in the sign-in that was unclear.' },
+ { t: 'Sign in for the first time', w: 'Bookings', m: '5 min', s: ['Follow the four sign-in steps above.', 'Sign out (top right), then sign back in with your email, password and phone code.', 'Open the Interpreter portal in a new tab and sign in there too.'], e: 'Both open with your name at the top right. Note anything in the sign-in that was unclear.' },
  { t: 'Book as a client with the booking form', w: 'Booking form → Bookings', m: '5 min', s: ['Open the booking form (no sign-in).', 'Ask for a remote BSL interpreter next week, using your own name and sabrina@positivesigns.uk.', 'Choose pay as you go or self-funded, check the summary and send it.', 'In Bookings press Refresh and find it in the Unfilled queue.'], e: 'A "Request sent" page with a reference, and the request waiting in the Unfilled queue under your name. Note anything in the form that a Deaf client might find hard.' },
  { t: 'Take a phone booking and leave it unfilled', w: 'Bookings', m: '5 min', s: ['Press + New booking.', 'In "Client on file" type "demo" and choose Alex Tester (demo).', 'Remote, BSL interpreter, a date next week, 1 hour.', 'Leave "Assign now" as "Not yet" and press Create booking.'], e: 'A green message gives a CBSL reference, and the booking sits at the top of the Unfilled queue.' },
  { t: 'Send yourself an offer and accept it', w: 'Bookings → Interpreter portal', m: '5 min', s: ['In the Unfilled queue select that booking.', 'On the right, tick yourself and press Send offers.', 'In the Interpreter portal press Refresh. Accept the job under Job offers.', 'Back in Bookings press Refresh.'], e: 'The job moves into My schedule, and in Bookings it leaves the Unfilled queue and shows under Confirmed, next 14 days.' },
@@ -327,11 +318,9 @@ const S = [
  { t: 'Do a session and send the timesheet', w: 'Bookings → Interpreter portal', m: '15 min, with a wait', s: ['+ New booking for Aisha Demo, remote, starting about 20 minutes from now, 15 minutes long. Assign yourself.', 'Once that time has passed, refresh the Interpreter portal.', 'Under Timesheets due, enter the times, add a pretend expense if you like, and press Send timesheet.'], e: 'The timesheet moves to Timesheets sent, and appears in Bookings under Timesheets in.' },
  { t: 'Approve, or send back, a timesheet', w: 'Bookings', m: '3 min', s: ['In Bookings, find your timesheet under Timesheets in.', 'Try sending it back with a reason first, then correct and resend it from the Interpreter portal.', 'Approve it in Bookings.'], e: 'The reason shows in the Interpreter portal when it is sent back, and the booking ends up approved. Only approve timesheets for your test bookings.' },
  { t: 'Check, then cancel, as the client', w: 'My Bookings → Bookings', m: '5 min', s: ['Open My Bookings and sign in (use the staff password link).', 'Find the booking you made with the form under Upcoming.', 'If you put an interpreter on it in Bookings, check their name shows here. Then press Cancel, add a reason and confirm.', 'Refresh Bookings and check it has gone from the queue.'], e: 'It moves to Past and cancelled for you, and leaves the Unfilled queue in Bookings. This is also the way to tidy up your own test bookings.' },
- { t: 'See your tests in Management', w: 'Management', m: '5 min', s: ['Press Refresh on Management.', 'Look at Bookings by status and Needs attention.', 'Add a meeting action for yourself with a due date, and save a short meeting note.', 'Open Weekly scorecard and KPI targets and see whether they make sense to you.'], e: 'Your test bookings are counted, and your action and note are saved. Tell us which numbers you would actually use each week.' },
  { t: 'Try it on your phone', w: 'Interpreter portal', m: '5 min', s: ['Open the Interpreter portal link on your phone and sign in.', 'Check Job offers, My schedule and the timesheet form.', 'Open Bookings on the phone too, just to see how it looks.'], e: 'Everything is readable without zooming. Tell us anything that is hard to tap or read.' },
- { t: 'Change a booking, as the client', w: 'My Bookings → Bookings → Interpreter portal', m: '10 min', s: ['Make a booking with the form for next week, then in Bookings put yourself on it with Assign now.', 'In My Bookings, press Change on it. First change only the notes and save: you should stay on it as the interpreter.', 'Press Change again and move it to a different time. Save.', 'Refresh Bookings: it shows under Changed by clients and in the Unfilled queue with a Changed by client tag. Press Got it.', 'Refresh the Interpreter portal: the job is back under Job offers at the new time. Accept it.', 'Try a booking that starts within 48 hours too: only the link, who to ask for and notes can be changed.'], e: 'Small changes keep the interpreter. A new time sends the job back to the interpreter to accept, and once accepted it is Confirmed again in My Bookings. Messages only go to test addresses for now, so you may not receive them.' }
 ];
-const K = 'cbsl-tester-ticks';
+const K = 'cbsl-tester-ticks-v2';
 let done = {};
 try { done = JSON.parse(localStorage.getItem(K) || '{}') || {}; } catch (e) { done = {}; }
 const save = () => { try { localStorage.setItem(K, JSON.stringify(done)); } catch (e) {} };
