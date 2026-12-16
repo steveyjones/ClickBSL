@@ -13,14 +13,15 @@ async function LOAD() {
     q(sb.from('compliance_documents').select('*').eq('status', 'pending').order('submitted_at')),
   ]);
   const series = await sb.from('booking_series').select('*').order('first_date', { ascending: false }).limit(500).then(r => r.data || [], () => []);
-  const messages = await sb.from('messages').select('id,booking_id,role,kind,hours_before,to_name,to_email,to_phone,send_at,status,sent_via,error,sent_at').gte('created_at', new Date(Date.now() - 14 * 864e5).toISOString()).order('send_at', { ascending: false }).limit(300).then(r => r.data || [], () => []);
+  const proposals = await sb.from('proposals').select('*').order('created_at', { ascending: false }).limit(200).then(r => r.data || [], () => []);
+  const messages = await sb.from('messages').select('id,booking_id,role,kind,hours_before,minutes_before,detail,to_name,to_email,to_phone,send_at,status,sent_via,error,sent_at').gte('created_at', new Date(Date.now() - 14 * 864e5).toISOString()).order('send_at', { ascending: false }).limit(300).then(r => r.data || [], () => []);
   const paths = sheets.flatMap(t => (t.expenses || []).map(e => e.receipt_path).filter(Boolean));
   let urls = {};
   if (paths.length) { const { data } = await sb.storage.from('receipts').createSignedUrls(paths, 3600); (data || []).forEach(u => { if (u.signedUrl) urls[u.path] = u.signedUrl; }); }
   const cfg = Object.fromEntries((settings || []).map(r => [r.key, r.value]));
   const docUrls = {};
   if (docs.length) { const { data } = await sb.storage.from('compliance').createSignedUrls(docs.map(d => d.file_path), 3600); (data || []).forEach(u => { if (u.signedUrl) docUrls[u.path] = u.signedUrl; }); }
-  return { bookings, funding, interpreters: people, offers, avail, sheets, receiptUrls: urls, cfg, payments, docs, docUrls, messages, series };
+  return { bookings, funding, interpreters: people, offers, avail, sheets, receiptUrls: urls, cfg, payments, docs, docUrls, messages, proposals, series };
 }
 
 // still needs someone: no lead interpreter, or a co-worked job with no co-worker yet
@@ -119,6 +120,7 @@ function VIEW(D) {
   return `<div class="row" style="justify-content:space-between"><div><h1>Bookings</h1><div class="muted">${now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</div></div>
     <button class="mag" data-act="nb-open">${S.ui.nb ? 'Close new booking' : '+ New booking'}</button></div>
   ${S.ui.nb ? nbCard(D) : ''}
+  ${proposalsCard(D)}
   <div class="tiles">
     ${tile('New requests', requests.length, 'waiting to be worked', requests.length ? 'a' : 'g')}
     ${tile('Unfilled next 7 days', urgent.length, unfilled.length + ' unfilled in total', urgent.length ? 'r' : 'g')}
@@ -195,10 +197,19 @@ async function ACT(act, t) {
   if (S.ui.nb && act !== 'nb-open') nbKeep();
   if (act.startsWith('nb-') || act === 'assign') return NB_ACT(act, t);
   if (act.startsWith('ser-')) return SER_ACT(act, t);
+  if (act.startsWith('pq-')) return PQ_ACT(act, t);
   if (act === 'msg-retry') { const m = (D0().messages || []).find(x => x.id === t.dataset.id); if (m && m.status === 'held' && !confirm(`Send this held message to ${m.to_name || m.to_email || m.to_phone || 'this person'} for real? Test mode held it, so it will reach a real inbox or phone.`)) return; const { error } = await sb.rpc('message_retry', { p_id: t.dataset.id }); if (error) return flash(error.message, true); await load(); return flash('Queued: it goes within 2 minutes.'); }
   if (act === 'msg-mode') {
     if (t.value === 'live' && !confirm('Send booking messages to everyone (clients, interpreters and CSWs)?')) { t.value = (D0().cfg.messages || {}).mode || 'test'; return; }
     const { error } = await sb.rpc('set_messages_settings', { p: { mode: t.value } }); if (error) return flash(error.message, true); await load(); return flash('Messages: ' + t.value + '.');
+  }
+  if (act === 'msg-rem-save') {
+    const rem = root.querySelector('#msg-rem').value.split(/[,\s]+/).filter(Boolean).map(x => { const m = /^(\d+)\s*([dhm]?)$/i.exec(x); return m ? +m[1] * ({ d: 1440, h: 60, m: 1 }[(m[2] || 'h').toLowerCase()]) : NaN; });
+    const days = root.querySelector('#msg-docdays').value.split(/[,\s]+/).filter(Boolean).map(Number);
+    if (!rem.length || rem.some(n => !(n > 0 && n <= 43200))) return flash('Booking reminders: use times like 7d, 48h, 15m (up to 30 days).', true);
+    if (days.some(n => !Number.isInteger(n) || n < 0 || n > 365)) return flash('Document reminders: whole days from 0 to 365.', true);
+    const { error } = await sb.rpc('set_messages_settings', { p: { reminder_minutes: [...new Set(rem)].sort((a, b) => b - a), document_reminder_days: [...new Set(days)].sort((a, b) => b - a) } });
+    if (error) return flash(error.message, true); await load(); return flash('Reminder times saved. New and changed bookings use them.');
   }
   if (act === 'msg-test-save') {
     const list = root.querySelector('#msg-test').value.split(/[,\s]+/).map(x => x.trim().toLowerCase()).filter(x => /^\S+@\S+\.\S+$/.test(x));
@@ -326,19 +337,29 @@ async function ACT(act, t) {
 }
 
 // ---- booking messages (email / SMS / WhatsApp / push) ----
-const MSG_KIND = { requested: 'Request received', confirmed: 'Confirmed', amended: 'Changed', cancelled: 'Cancelled', reminder: 'Reminder' };
+const MSG_KIND = { requested: 'Request received', confirmed: 'Confirmed', amended: 'Changed', cancelled: 'Cancelled', reminder: 'Reminder', document: 'Document expiry' };
+const MSG_DOC = { nrcpd: 'NRCPD', dbs: 'DBS', insurance: 'Insurance' };
+// minutes before a booking <-> "7d, 48h, 15m"
+const minsLabel = n => n % 1440 === 0 && n >= 2880 ? n / 1440 + 'd' : n % 60 === 0 ? n / 60 + 'h' : n + 'm';
+const remList = M => M.reminder_minutes || (M.reminder_hours || [24, 2]).map(h => h * 60);
+const remKind = m => { const n = m.minutes_before ?? (m.hours_before ?? 0) * 60; return n < 60 ? 'Join now (' + n + 'm)' : 'Reminder (' + minsLabel(n) + ')'; };
+const docKind = m => (MSG_DOC[m.detail?.doc] || 'Document') + (m.detail?.days ? ` expires in ${m.detail.days}d` : ' expired');
 const VIA = { email: 'Email', sms: 'Text', whatsapp: 'WhatsApp', push: 'App' };
 function messagesCard(D) {
   const M = D.cfg.messages || {}, list = D.messages || [], mode = M.mode || 'test';
   const bad = list.filter(m => ['failed', 'held'].includes(m.status)), sent = list.filter(m => m.status === 'sent'), next = list.filter(m => m.status === 'scheduled').sort((a, b) => new Date(a.send_at) - new Date(b.send_at)).slice(0, 8);
   const ref = id => (D.bookings.find(b => b.id === id) || {}).reference || '';
-  const row = m => `<tr><td class="small">${new Date(m.sent_at || m.send_at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</td><td><b>${esc(m.to_name || m.to_email || m.to_phone || '')}</b><div class="muted small">${esc(label(m.role))} · ${esc(ref(m.booking_id))}</div></td>
-    <td class="small">${esc(MSG_KIND[m.kind] || m.kind)}${m.kind === 'reminder' ? ' (' + m.hours_before + 'h)' : ''}</td><td class="small">${(m.sent_via || []).map(v => VIA[v] || v).join(' + ') || ''}${m.error && m.status !== 'sent' ? `<div class="muted small">${esc(m.error.slice(0, 160))}</div>` : ''}</td>
+  const row = m => `<tr><td class="small">${new Date(m.sent_at || m.send_at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</td><td><b>${esc(m.to_name || m.to_email || m.to_phone || '')}</b><div class="muted small">${esc(label(m.role))}${m.booking_id ? ' · ' + esc(ref(m.booking_id)) : ''}</div></td>
+    <td class="small">${esc(m.kind === 'reminder' ? remKind(m) : m.kind === 'document' ? docKind(m) : MSG_KIND[m.kind] || m.kind)}</td><td class="small">${(m.sent_via || []).map(v => VIA[v] || v).join(' + ') || ''}${m.error && m.status !== 'sent' ? `<div class="muted small">${esc(m.error.slice(0, 160))}</div>` : ''}</td>
     <td style="text-align:right">${m.status === 'failed' ? `<button class="sm" data-act="msg-retry" data-id="${m.id}">Send again</button>` : m.status === 'held' ? `<button class="sm sec" data-act="msg-retry" data-id="${m.id}">Send anyway</button>` : badge(m.status === 'scheduled' ? 'requested' : 'confirmed')}</td></tr>`;
   return `<div class="card" style="margin-top:16px"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Booking messages</h2>
     <label class="small">Sending: <select data-change="msg-mode">${[['live', 'Live: everyone'], ['test', 'Test: only test addresses'], ['off', 'Off']].map(([v, l]) => `<option value="${v}" ${mode === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label></div>
     ${mode !== 'live' ? `<div class="msg small" style="margin-top:8px">${mode === 'test' ? `Test mode: only ${esc((M.test_recipients || []).join(', ') || 'nobody')} receive messages. Everyone else's are held below.` : 'Messages are switched off.'} <span class="muted">Test addresses:</span> <input id="msg-test" value="${esc((M.test_recipients || []).join(', '))}" style="width:260px"> <button class="sm sec" data-act="msg-test-save">Save</button></div>` : ''}
-    <p class="muted small">Sent by each person's choice of email, text or WhatsApp, falling back to text then email if one fails, plus the app. Reminders ${(M.reminder_hours || [24, 2]).join('h and ')}h before. ${sent.length} sent in the last 14 days.</p>
+    <p class="muted small">Sent by each person's choice of email, text or WhatsApp, falling back to text then email if one fails, plus the app. ${sent.length} sent in the last 14 days.</p>
+    <div class="row small" style="gap:14px;flex-wrap:wrap;margin:4px 0 8px"><label>Booking reminders before the start <input id="msg-rem" value="${esc(remList(M).map(minsLabel).join(', '))}" style="width:130px"></label>
+      <label>Document reminders, days before expiry <input id="msg-docdays" value="${esc((M.document_reminder_days || [60, 30, 7, 0]).join(', '))}" style="width:110px"></label>
+      <button class="sm sec" data-act="msg-rem-save">Save</button></div>
+    <p class="muted small" style="margin-top:0">Booking reminders use d, h or m (7d = a week, 15m = join now, remote sessions only). Document reminders go to interpreters and CSWs about their NRCPD, DBS and insurance at 9am; 0 = the day it expires.</p>
     ${bad.length ? `<h3 class="small" style="margin:10px 0 4px">Not delivered or held (${bad.length})</h3><table>${bad.slice(0, 30).map(row).join('')}</table>` : '<p class="small"><span class="b g">All delivered</span></p>'}
     ${next.length ? `<h3 class="small" style="margin:14px 0 4px">Coming up</h3><table>${next.map(row).join('')}</table>` : ''}
     ${sent.length ? `<details style="margin-top:10px"><summary class="small">Recently sent</summary><table>${sent.slice(0, 30).map(row).join('')}</table></details>` : ''}</div>`;
@@ -432,9 +453,18 @@ function nbCard(D) {
       ${cur ? `<label class="small" style="grid-column:1/-1">How they agreed (kept on the record)<br><input id="nb-note" placeholder="e.g. rang Sam, she said yes" value="${esc(nv('nb-note'))}" style="width:100%;max-width:560px"></label>` : ''}
     </div>
     ${!b.starts_at ? '<p class="muted small">Add the date and start time to see who is free.</p>' : ''}
+    ${nbProposalRow(D, c)}
     <div class="row"><button class="mag" data-act="nb-save" ${N.busy ? 'disabled' : ''}>${N.busy ? 'Saving…' : cur ? 'Create and confirm' : 'Create booking'}</button>
       <span class="muted small">${cur ? 'The booking is confirmed now. The client and the interpreter both get a confirmation.' : 'It goes into the Unfilled queue, and the client gets a "request received" message.'}</span></div>
   </div>`;
+}
+function nbPayload(c, b, who) {
+  return { client_id: c ? c.id : null, first_name: nv('nb-first'), last_name: nv('nb-last'), email: nv('nb-email'), phone: nv('nb-phone'), organisation: nv('nb-org'), contact_preference: c ? null : nv('nb-contact'),
+      funding_id: c ? nv('nb-funding') || null : null,
+      deaf_person_name: nv('nb-deaf'), po_number: nv('nb-po'), support_type: b.support_type, service: b.service, appointment_type: b.appointment_type,
+      start_date: b.start_date, start_time: b.start_time, duration_minutes: b.duration_minutes, interpreters_needed: Number(nv('nb-needed') || 1), interpreter_preference: b.interpreter_preference,
+      address: nv('nb-address'), town: nv('nb-town'), postcode: nv('nb-postcode'), ask_for: nv('nb-askfor'), platform: b.service === 'remote' ? nv('nb-platform') || 'clickbsl_video' : null, meeting_link: nv('nb-link'),
+      notes: nv('nb-notes'), interpreter_id: who || null, assign_note: nv('nb-note') };
 }
 async function NB_ACT(act, t) {
   if (act === 'nb-open') {
@@ -464,12 +494,7 @@ async function NB_ACT(act, t) {
     if (rpt !== 'once' && untilKind === 'count' && !(rCount >= 2)) return flash('A repeating booking needs at least 2 sessions.', true);
     if (rpt !== 'once' && untilKind === 'date' && (!rUntil || rUntil <= b.start_date)) return flash('Add a last date after the first session.', true);
     if (who && !confirm(`Book ${whoName} now${rpt !== 'once' ? ' for every session' : ''}? Only do this if they have agreed. The client and ${whoName} will both get a confirmation.`)) return;
-    const p = { client_id: c ? c.id : null, first_name: nv('nb-first'), last_name: nv('nb-last'), email: nv('nb-email'), phone: nv('nb-phone'), organisation: nv('nb-org'), contact_preference: c ? null : nv('nb-contact'),
-      funding_id: c ? nv('nb-funding') || null : null,
-      deaf_person_name: nv('nb-deaf'), po_number: nv('nb-po'), support_type: b.support_type, service: b.service, appointment_type: b.appointment_type,
-      start_date: b.start_date, start_time: b.start_time, duration_minutes: b.duration_minutes, interpreters_needed: Number(nv('nb-needed') || 1), interpreter_preference: b.interpreter_preference,
-      address: nv('nb-address'), town: nv('nb-town'), postcode: nv('nb-postcode'), ask_for: nv('nb-askfor'), platform: b.service === 'remote' ? nv('nb-platform') || 'clickbsl_video' : null, meeting_link: nv('nb-link'),
-      notes: nv('nb-notes'), interpreter_id: who || null, assign_note: nv('nb-note') };
+    const p = nbPayload(c, b, who);
     N.busy = true; draw();
     const { data, error } = await sb.rpc('staff_create_booking', { p });
     if (!S.ui.nb) return;
@@ -492,6 +517,24 @@ async function NB_ACT(act, t) {
     await load();
     if (data.assign_error) return flash(`${data.reference} created, but ${whoName || 'the interpreter'} couldn't be assigned: ${data.assign_error}. It's in the Unfilled queue.${serMsg}`, true);
     return flash((data.status === 'confirmed' ? `${data.reference} booked and confirmed with ${whoName}.` : `${data.reference} created. ${who ? 'It still needs a co-worker' : 'Pick interpreters on the right to send offers'}.`) + serMsg);
+  }
+  if (act === 'nb-proposal') {
+    const N = S.ui.nb, c = nbClient(), b = nbDraft();
+    if (!c && !nv('nb-first')) return flash("Choose a client on file, or type the new customer's first name.", true);
+    if (!c && !nv('nb-email')) return flash("Add the new customer's email: the CRM proposal is matched to them by email.", true);
+    if (!b.start_date || !b.start_time) return flash('Add the date and start time.', true);
+    if (b.service === 'onsite' && !nv('nb-postcode') && !nv('nb-address')) return flash('Add the address for an in-person session.', true);
+    const p = Object.assign(nbPayload(c, b, null), { proposal_id: nv('nb-pq') || null, valid_until: nv('nb-pq-valid') || null });
+    N.busy = true; draw();
+    const { data, error } = await sb.rpc('staff_save_proposal', { p });
+    if (!S.ui.nb) return;
+    S.ui.nb.busy = false;
+    if (error) { draw(); return flash(error.message, true); }
+    // keep the client and session details so the next session can be added quickly
+    S.ui.nb.vals['nb-pq'] = data.id; S.ui.nb.vals['nb-date'] = ''; S.ui.nb.vals['nb-time'] = '';
+    await load();
+    const n = (data.sessions || []).length;
+    return flash(`Saved to proposal ${data.reference} (${n} session${n === 1 ? '' : 's'}). Add another date, or close the form. Nothing is booked until the proposal is accepted.`);
   }
   if (act === 'assign') {
     const b = D0().bookings.find(x => x.id === S.ui.sel), m = b && rank(b, D0()).find(x => x.p.id === t.dataset.id);
@@ -591,4 +634,54 @@ async function SER_ACT(act, t) {
     const sk = data.skipped || [];
     return flash(`${m.name} is booked on ${data.assigned.length} session${data.assigned.length === 1 ? '' : 's'}.` + (sk.length ? ` Not booked on ${sk.map(x => `${x.reference} (${x.why})`).join('; ')}.` : ''), !!sk.length && !data.assigned.length);
   }
+}
+// ===== Proposals: sessions saved here are booked automatically once the client accepts the proposal in the CRM =====
+const PQ_OPEN = ['draft', 'sent', 'failed'];
+function nbProposalRow(D, c) {
+  const em = (c ? c.email : nv('nb-email') || '').trim().toLowerCase();
+  const mine = (D.proposals || []).filter(x => PQ_OPEN.includes(x.status) && (c ? x.client_id === c.id || (em && x.client_email === em) : em && x.client_email === em));
+  const cur = nv('nb-pq');
+  return `<h3 style="font-size:14px;margin:6px 0 0">Or save as a proposal</h3>
+    <p class="muted small" style="margin:4px 0 0">For a new customer, or anyone who needs to accept a price first. Nothing is booked yet. Send the proposal from the CRM; when the client signs or accepts it, these sessions are booked automatically.</p>
+    <div style="display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));margin:8px 0 14px">
+      <label class="small">Proposal<br><select id="nb-pq">${[['', 'New proposal']].concat(mine.map(x => [x.id, `Add to ${x.reference} (${(x.sessions || []).length} session${(x.sessions || []).length === 1 ? '' : 's'})`])).map(([v, l]) => `<option value="${v}" ${cur === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
+      <label class="small">Valid until (default 14 days)<br><input id="nb-pq-valid" type="date" value="${esc(nv('nb-pq-valid'))}"></label>
+      <div style="align-self:end"><button class="sec" data-act="nb-proposal" ${S.ui.nb.busy ? 'disabled' : ''}>Save as proposal</button></div>
+    </div>`;
+}
+function pqSession(x) {
+  const d = x.start_date ? new Date(x.start_date + 'T12:00:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) : '';
+  return `${d} ${esc(x.start_time || '')} · ${hrs(Number(x.duration_minutes || 60))} · ${svc(x.service)}${x.support_type === 'csw' ? ' · CSW' : ''}${x.service === 'onsite' && (x.postcode || x.town) ? ' · ' + esc(x.postcode || x.town) : ''}`;
+}
+const PQ_BADGE = { draft: '<span class="b a">Not sent yet</span>', sent: '<span class="b">Waiting for client</span>', booked: '<span class="b g">Accepted · booked</span>', failed: '<span class="b r">Accepted · not booked</span>', cancelled: '<span class="b">Cancelled</span>', expired: '<span class="b">Expired</span>' };
+function proposalsCard(D) {
+  const all = D.proposals || [];
+  const open = all.filter(x => PQ_OPEN.includes(x.status));
+  const recent = all.filter(x => !PQ_OPEN.includes(x.status) && new Date(x.updated_at) > new Date(Date.now() - 14 * 864e5));
+  if (!open.length && !recent.length) return '';
+  const refOf = id => (D.bookings.find(b => b.id === id) || {}).reference || '';
+  const row = x => `<tr><td><b>${esc(x.reference)}</b><div class="muted small">made ${new Date(x.created_at).toLocaleDateString('en-GB')}${x.valid_until ? ' · valid to ' + fdatey(x.valid_until) : ''}</div></td>
+    <td>${esc(x.client_name || '')}<div class="muted small">${esc(x.client_email || '')}</div></td>
+    <td class="small">${(x.sessions || []).map((s, i) => `<div>${pqSession(s)}${PQ_OPEN.includes(x.status) && x.sessions.length > 1 ? ` <a href="#" data-act="pq-remove" data-id="${x.id}" data-n="${i + 1}" title="Take this session out">remove</a>` : ''}</div>`).join('')}</td>
+    <td class="small">${PQ_BADGE[x.status] || esc(x.status)}${x.crm_document_name ? `<div class="muted">CRM: ${esc(x.crm_document_name)}${x.crm_status ? ' · ' + esc(x.crm_status) : ''}</div>` : x.crm_document_ref ? `<div class="muted">CRM link saved, not found yet</div>` : PQ_OPEN.includes(x.status) ? '<div class="muted">No CRM document linked yet</div>' : ''}
+      ${x.status === 'booked' ? `<div>${(x.booking_ids || []).map(refOf).filter(Boolean).map(esc).join(', ')}</div>` : ''}${x.error ? `<div style="color:#9b1f1f">${esc(x.error)}</div>` : ''}</td>
+    <td style="white-space:nowrap;text-align:right">${PQ_OPEN.includes(x.status) ? `${x.status === 'failed' ? `<button class="sm" data-act="pq-retry" data-id="${x.id}">Retry</button>` : `<button class="sm" data-act="pq-accept" data-id="${x.id}" title="The client accepted by email or phone: book the sessions now">Mark accepted</button>`}
+      <button class="sm sec" data-act="pq-link" data-id="${x.id}">${x.crm_document_ref || x.crm_document_id ? 'Change CRM link' : 'Link CRM document'}</button>
+      <button class="sm sec" data-act="pq-cancel" data-id="${x.id}">Cancel</button>` : ''}</td></tr>`;
+  return `<div class="card" style="margin-top:16px"><h2>Proposals</h2>
+    <table><tr><th>Proposal</th><th>Client</th><th>Sessions</th><th>Status</th><th></th></tr>${open.concat(recent).map(row).join('')}</table>
+    <p class="muted small">Send each proposal from the CRM (Documents &amp; Contracts) to the client's contact. The system finds it by the client's email, or you can paste its link with <b>Link CRM document</b>. Every 5 minutes it checks the CRM: once the client signs or accepts, the sessions are booked and go into the Unfilled queue, and the client gets the usual "request received" message. If a session can't be booked (for example its date has passed), the reason shows here: fix it and press <b>Retry</b>.</p></div>`;
+}
+async function PQ_ACT(act, t) {
+  const x = (D0().proposals || []).find(p => p.id === t.dataset.id); if (!x) return;
+  let action = act.slice(3), value = null;
+  if (action === 'link') { value = prompt(`Paste the CRM document's link or id for ${x.reference} (${x.client_name || ''}).\nLeave empty to unlink it.`, x.crm_document_ref || ''); if (value === null) return; if (!value.trim()) action = 'unlink'; }
+  if (action === 'accept' && !confirm(`Mark ${x.reference} accepted and book its ${(x.sessions || []).length} session(s) now? The client gets the usual "request received" message.`)) return;
+  if (action === 'cancel' && !confirm(`Cancel proposal ${x.reference}? Nothing will be booked from it.`)) return;
+  if (action === 'remove') { value = t.dataset.n; if (!confirm(`Take session ${value} out of ${x.reference}?`)) return; }
+  const { data, error } = await sb.rpc('staff_proposal_action', { p_id: x.id, p_action: action, p_value: value });
+  if (error) return flash(error.message, true);
+  await load();
+  if (data.status === 'failed') return flash(`${x.reference} couldn't be booked: ${data.error}`, true);
+  return flash(data.status === 'booked' ? `${x.reference} booked: ${(data.booking_ids || []).length} booking(s) are in the Unfilled queue.` : `${x.reference} updated.`);
 }

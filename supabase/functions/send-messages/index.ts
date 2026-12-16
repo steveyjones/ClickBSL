@@ -3,6 +3,8 @@
 // falling back WhatsApp -> SMS -> email if a channel fails, plus an app push if they use the app.
 // Confirmations, changes and cancellations also go by email as a record (app_settings.messages.email_copy).
 // Test mode (app_settings.messages.mode = 'test') only sends to test_recipients; everyone else's are "held".
+// Reminders: 7 days, 48 hours and 15 minutes ("join now", remote only) before (app_settings.messages.reminder_minutes).
+// Document reminders (kind 'document', no booking): NRCPD, DBS or insurance expiring, queued daily by private.plan_document_reminders().
 import { createClient } from "npm:@supabase/supabase-js@2.46.1";
 
 const LOC = "igY5C7yCUh8I0RGTFMWz";
@@ -14,6 +16,35 @@ const esc = (v: unknown) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "
 const label = (s: unknown) => String(s ?? "").replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
 const PLATFORM: Record<string, string> = { clickbsl_video: "ClickBSL video", zoom: "Zoom", teams: "Microsoft Teams", google_meet: "Google Meet", phone: "Phone call" };
 const CHANGE: Record<string, string> = { time: "date or time", length: "length", place: "address", link: "video link", professional: "interpreter" };
+const DOC: Record<string, string> = { nrcpd: "NRCPD registration", dbs: "DBS certificate", insurance: "professional indemnity insurance" };
+const ukDate = (d: string) => new Date(d + "T12:00:00Z").toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+
+// shared email layout
+function wrap(subject: string, first: string, lead: string, middle: string, foot: string) {
+  return `<div style="background:#f3f6fb;padding:24px 0;font-family:Arial,sans-serif;color:#04193f"><table role="presentation" width="100%" style="max-width:520px;margin:0 auto;background:#fff;border-radius:14px;overflow:hidden">
+    <tr><td style="height:6px;background:#E6007E"></td></tr>
+    <tr><td style="padding:24px 28px"><img src="${LOGO}" alt="ClickBSL" style="height:32px">
+    <h2 style="margin:18px 0 6px">${esc(subject)}</h2>
+    <p style="margin:0 0 14px">${first ? "Hi " + esc(first) + ", " : ""}${esc(lead)}</p>
+    ${middle}
+    <p style="color:#5a6b86;font-size:13px;margin:18px 0 0">${foot}</p></td></tr>
+    <tr><td style="background:#04193f;color:#fff;padding:14px 28px;font-size:12px">ClickBSL · BSL interpreting and communication support</td></tr></table></div>`;
+}
+const button = (href: string, text: string) => `<p style="margin:18px 0"><a href="${esc(href)}" style="background:#E6007E;color:#fff;text-decoration:none;font-weight:bold;padding:12px 22px;border-radius:10px;display:inline-block">${esc(text)}</a></p>`;
+
+// an interpreter's or CSW's NRCPD, DBS or insurance is about to run out (or has)
+function docContent(m: any, cfg: any) {
+  const doc = DOC[m.detail?.doc] || "document", days = Number(m.detail?.days ?? 0), date = ukDate(m.detail?.expiry);
+  const first = String(m.to_name || "").split(" ")[0];
+  const portal = cfg.portal_urls?.interpreter;
+  const subject = days > 0 ? `Your ${doc} expires in ${days} day${days === 1 ? "" : "s"}` : `Your ${doc} has expired`;
+  const lead = days > 0
+    ? `Your ${doc} runs out on ${date}. Please upload the renewed one in your portal (Documents → Upload a renewed document) so we can keep offering you work.`
+    : `Your ${doc} ran out on ${date}. Until we've checked a renewed one, we can't offer you sessions after that date. Please upload it in your portal (Documents → Upload a renewed document).`;
+  const sms = `ClickBSL: your ${doc} ${days > 0 ? `expires on ${date}` : `expired on ${date}`}. Please upload the renewal in your portal${portal ? `: ${portal}` : ""}`;
+  const html = wrap(subject, first, lead, portal ? button(portal, "Upload a renewed document") : "", "Already renewed? Upload it and we'll check it. Questions? Reply to this message.");
+  return { subject, html, sms: sms.slice(0, 600), push: { title: subject, body: sms.replace(/^ClickBSL: /, "") } };
+}
 
 async function ghl(method: string, path: string, body?: unknown, version = "2021-07-28") {
   const res = await fetch(BASE + path, { method, headers: { Authorization: `Bearer ${TOKEN}`, Version: version, Accept: "application/json", "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
@@ -71,7 +102,16 @@ function content(m: any, b: any, cfg: any) {
       sms = m.detail?.removed ? `ClickBSL: you're no longer needed for job ${b.reference} on ${when}.` : `ClickBSL: booking ${b.reference} on ${when} has been cancelled.`;
       break;
     default: { // reminder
-      const soon = m.hours_before >= 24 ? (m.hours_before === 24 ? "tomorrow" : `in ${Math.round(m.hours_before / 24)} days`) : `in ${m.hours_before} hour${m.hours_before === 1 ? "" : "s"}`;
+      const mins = m.minutes_before ?? (m.hours_before ?? 0) * 60;
+      if (mins < 60) { // "join now", remote sessions only
+        subject = `Starting in ${mins} minutes: join now`;
+        lead = link ? `Your ${isPro ? "job" : pro + " session"} starts in ${mins} minutes (${when}). Use the button below to join.`
+                    : `Your ${isPro ? "job" : pro + " session"} starts in ${mins} minutes (${when}). Open the ClickBSL app or your portal to join.`;
+        sms = `ClickBSL: ${isPro ? `job with ${who}` : `your ${pro}`} starts in ${mins} min. ${link ? `Join now: ${link}` : "Open the ClickBSL app or your portal to join."}`;
+        break;
+      }
+      const h = mins / 60, d = h / 24;
+      const soon = h >= 24 ? (h === 24 ? "tomorrow" : d === 7 ? "in a week" : `in ${Number.isInteger(d) ? d : Math.round(d)} days`) : `in ${Math.round(h)} hour${Math.round(h) === 1 ? "" : "s"}`;
       subject = `Reminder: ${isPro ? "job" : pro} ${soon}`;
       lead = `A reminder that your ${isPro ? "job" : pro + " booking"} is ${soon}: ${when}.`;
       sms = `ClickBSL reminder: ${isPro ? `job with ${who}` : `your ${pro}`} ${soon}, ${when}, ${where}.${link ? ` Join: ${link}` : ""}${isPro && b.ask_for ? ` Ask for ${b.ask_for}.` : ""}`;
@@ -82,16 +122,10 @@ function content(m: any, b: any, cfg: any) {
   if (who && m.kind !== "requested") rows.push([isPro ? "Client" : label(pro), who]);
   if (isPro && b.ask_for) rows.push(["Ask for", b.ask_for]);
   rows.push(["Reference", b.reference]);
-  const html = `<div style="background:#f3f6fb;padding:24px 0;font-family:Arial,sans-serif;color:#04193f"><table role="presentation" width="100%" style="max-width:520px;margin:0 auto;background:#fff;border-radius:14px;overflow:hidden">
-    <tr><td style="height:6px;background:#E6007E"></td></tr>
-    <tr><td style="padding:24px 28px"><img src="${LOGO}" alt="ClickBSL" style="height:32px">
-    <h2 style="margin:18px 0 6px">${esc(subject)}</h2>
-    <p style="margin:0 0 14px">${first ? "Hi " + esc(first) + ", " : ""}${esc(lead)}</p>
-    ${m.kind === "cancelled" && !isPro ? "" : `<table role="presentation" style="width:100%;font-size:15px">${rows.map(([k, v]) => `<tr><td style="padding:6px 0;color:#5a6b86;width:100px;vertical-align:top">${k}</td><td style="padding:6px 0;font-weight:bold">${esc(v)}</td></tr>`).join("")}</table>`}
-    ${link && m.kind !== "cancelled" ? `<p style="margin:18px 0"><a href="${esc(link)}" style="background:#E6007E;color:#fff;text-decoration:none;font-weight:bold;padding:12px 22px;border-radius:10px;display:inline-block">Join the call</a></p>` : ""}
-    ${portal ? `<p style="margin:14px 0 0"><a href="${esc(portal)}" style="color:#004899">${isPro ? "Open your portal" : "See your bookings"}</a></p>` : ""}
-    <p style="color:#5a6b86;font-size:13px;margin:18px 0 0">Need to change something? Reply to this message.</p></td></tr>
-    <tr><td style="background:#04193f;color:#fff;padding:14px 28px;font-size:12px">ClickBSL · BSL interpreting and communication support</td></tr></table></div>`;
+  const middle = `${m.kind === "cancelled" && !isPro ? "" : `<table role="presentation" style="width:100%;font-size:15px">${rows.map(([k, v]) => `<tr><td style="padding:6px 0;color:#5a6b86;width:100px;vertical-align:top">${k}</td><td style="padding:6px 0;font-weight:bold">${esc(v)}</td></tr>`).join("")}</table>`}
+    ${link && m.kind !== "cancelled" ? button(link, m.kind === "reminder" ? "Join now" : "Join the call") : ""}
+    ${portal ? `<p style="margin:14px 0 0"><a href="${esc(portal)}" style="color:#004899">${isPro ? "Open your portal" : "See your bookings"}</a></p>` : ""}`;
+  const html = wrap(subject, first, lead, middle, "Need to change something? Reply to this message.");
   return { subject, html, sms: sms.slice(0, 600), push: { title: subject, body: sms.replace(/^ClickBSL( reminder)?: /, "") } };
 }
 
@@ -117,13 +151,16 @@ Deno.serve(async () => {
         if (M.mode !== "live" && !m.detail?.force && !testTo.has(String(m.to_email || "").toLowerCase())) {
           await done({ status: "held", error: "Test mode: only sent to test recipients" }); out.held++; continue;
         }
-        const { data: b } = await db.from("bookings").select("*").eq("id", m.booking_id).maybeSingle();
-        if (!b) { await done({ status: "cancelled", error: "booking gone" }); out.skipped++; continue; }
-        if (b.status === "cancelled" && m.kind !== "cancelled") { await done({ status: "cancelled", error: "booking cancelled" }); out.skipped++; continue; }
+        const isDoc = m.kind === "document";
+        const { data: b } = isDoc ? { data: null } : await db.from("bookings").select("*").eq("id", m.booking_id).maybeSingle();
+        if (!isDoc && !b) { await done({ status: "cancelled", error: "booking gone" }); out.skipped++; continue; }
+        if (b && b.status === "cancelled" && m.kind !== "cancelled") { await done({ status: "cancelled", error: "booking cancelled" }); out.skipped++; continue; }
         const { data: person } = m.person_id ? await db.from("people").select("*").eq("id", m.person_id).maybeSingle() : { data: null };
-        const c = content(m, b, cfg);
+        // renewed since this was queued: nothing to say
+        if (isDoc && person && person[`${m.detail?.doc}_expiry`] !== m.detail?.expiry) { await done({ status: "cancelled", error: "Document renewed" }); out.skipped++; continue; }
+        const c = isDoc ? docContent(m, cfg) : content(m, b, cfg);
         const via: string[] = [], errs: string[] = [];
-        const chain = route(m.channel || person?.contact_preference || b.contact_preference, m, M.channels);
+        const chain = route(m.channel || person?.contact_preference || b?.contact_preference, m, M.channels);
         let cid = "";
         if (chain.length) cid = await contactId(m, person);
         // texts need the number on the CRM contact itself
@@ -141,7 +178,7 @@ Deno.serve(async () => {
           } catch (e) { errs.push(`${ch}: ${(e as Error).message}`); }
         }
         // a written record by email for confirmations, changes and cancellations
-        if (via.length && via[0] !== "email" && M.email_copy !== false && m.to_email && M.channels?.email !== false && m.kind !== "reminder") {
+        if (via.length && via[0] !== "email" && M.email_copy !== false && m.to_email && M.channels?.email !== false && m.kind !== "reminder" && !isDoc) {
           try { await ghl("POST", "/conversations/messages", { type: "Email", contactId: cid, subject: c.subject, html: c.html }, "2021-04-15"); via.push("email"); }
           catch (e) { errs.push(`email copy: ${(e as Error).message}`); }
         }
@@ -150,7 +187,7 @@ Deno.serve(async () => {
           const { data: toks } = await db.from("push_tokens").select("token").eq("person_id", person.id);
           if (toks?.length) {
             const r = await fetch("https://exp.host/--/api/v2/push/send", { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" },
-              body: JSON.stringify(toks.map((t) => ({ to: t.token, title: c.push.title, body: c.push.body, data: { kind: "booking", bookingId: b.id }, sound: "default" }))) });
+              body: JSON.stringify(toks.map((t) => ({ to: t.token, title: c.push.title, body: c.push.body, data: isDoc ? { kind: "document", doc: m.detail?.doc } : { kind: "booking", bookingId: b.id }, sound: "default" }))) });
             if (r.ok) via.push("push"); else errs.push(`push: ${r.status}`);
           }
         }
