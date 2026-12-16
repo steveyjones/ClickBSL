@@ -65,7 +65,7 @@ async function contactId(m: any, person: any): Promise<string> {
 }
 
 function content(m: any, b: any, cfg: any) {
-  const pro = b.support_type === "csw" ? "CSW" : "interpreter";
+  const pro = b.support_type === "csw" ? "CSW" : b.support_type === "note_taker" ? "note-taker" : "interpreter";
   const isPro = m.role === "interpreter" || m.role === "coworker";
   const date = b.start_date ? new Date(b.start_date + "T12:00:00Z").toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" }) : "date to be confirmed";
   const when = `${date}${b.start_time ? " at " + b.start_time : ""}`;

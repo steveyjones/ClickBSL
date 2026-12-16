@@ -10,12 +10,12 @@ Deno.serve(async (req) => {
     const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
     const { data: call } = await db.from("calls").select("id,status,mode,client_name,support_type").eq("id", id).maybeSingle();
     if (!call || call.status !== "waiting") return json({ skipped: true });
-    const type = call.support_type === "csw" ? "csw" : "interpreter";
+    const type = ["csw", "note_taker"].includes(call.support_type) ? call.support_type : "interpreter";
     const { data: online } = await db.from("people").select("id").contains("roles", ["interpreter"]).contains("professions", [type]).eq("on_demand_online", true);
     const ids = (online ?? []).map((p) => p.id);
     if (!ids.length) return json({ sent: 0, reason: "nobody online" });
     const { data: tokens } = await db.from("push_tokens").select("token").in("person_id", ids);
-    const who = type === "csw" ? "a CSW" : "an interpreter";
+    const who = type === "csw" ? "a CSW" : type === "note_taker" ? "an electronic note-taker" : "an interpreter";
     const messages = (tokens ?? []).map((t) => ({
       to: t.token,
       title: "Incoming ClickBSL call",

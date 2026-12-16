@@ -38,7 +38,7 @@ const UNIT: Record<string, string> = { half_day: "half day", full_day: "full day
 const money2 = (n: number) => `£${n.toFixed(2)}`;
 const hrsTxt = (m: number) => { const h = Math.round(m / 60 * 100) / 100; return `${h} hr${h === 1 ? "" : "s"}`; };
 function lineItems(l: any): { name: string; description: string; amount: number }[] {
-  const role = l.support_type === "csw" ? "Communication support worker" : "BSL interpreter";
+  const role = l.support_type === "csw" ? "Communication support worker" : l.support_type === "note_taker" ? "Electronic note-taker" : "BSL interpreter";
   const who = l.worker ? ` – ${l.worker}` : "";
   const when = [l.ts_start && l.ts_end ? `${l.ts_start}–${l.ts_end}` : l.start_time, SVC[l.service]].filter(Boolean).join(" · ");
   const tail = [l.reference, l.deaf_person && `for ${l.deaf_person}`].filter(Boolean).join(" · ");
