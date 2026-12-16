@@ -192,3 +192,9 @@ begin
 end $$;
 revoke all on function public.amend_booking(uuid, jsonb) from public, anon;
 grant execute on function public.amend_booking(uuid, jsonb) to authenticated;
+
+-- Applied 16 Dec (booking_changes_grants): the Bookings page reads this table and marks rows seen.
+-- RLS above limits reads to people who can see the booking and updates to staff; only seen_at/seen_by can change.
+grant select on public.booking_changes to authenticated;
+grant update (seen_at, seen_by) on public.booking_changes to authenticated;
+revoke truncate, references, trigger on public.booking_changes from anon, authenticated;
