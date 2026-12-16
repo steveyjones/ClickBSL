@@ -1,4 +1,4 @@
-import { useFocusEffect } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Alert, Pressable, Text, View } from 'react-native';
 import { VideoPick } from '@/components/VideoPick';
@@ -10,12 +10,17 @@ import { niceError, supabase } from '@/lib/supabase';
 import { C, F } from '@/lib/theme';
 
 type B = { id: string; reference: string; service: string; status: string; starts_at: string | null; start_date: string | null; start_time: string | null;
-  duration_minutes: number; interpreter_name: string | null; town: string | null; platform: string | null };
+  duration_minutes: number; interpreter_name: string | null; town: string | null; platform: string | null;
+  series_id: string | null; series_index: number | null; repeats: string };
+
+const REPEAT: Record<string, string> = { weekly: 'Weekly', fortnightly: 'Every two weeks', monthly: 'Monthly' };
+const DONE = ['cancelled', 'in_progress', 'completed', 'timesheet_in', 'invoiced', 'paid'];
 
 const statusColour = (s: string) => (['confirmed', 'completed', 'paid', 'invoiced'].includes(s) ? C.good : s === 'cancelled' ? C.muted : ['unfilled'].includes(s) ? C.warn : C.blue);
 
 export default function Bookings() {
   const { person } = useSession();
+  const router = useRouter();
   const [rows, setRows] = useState<B[] | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [fb, setFb] = useState<Record<string, { rating: number; message: string | null }>>({});
@@ -28,7 +33,7 @@ export default function Bookings() {
   const load = useCallback(async () => {
     if (!person) return;
     const { data } = await supabase.from('bookings')
-      .select('id,reference,service,status,starts_at,start_date,start_time,duration_minutes,interpreter_name,town,platform')
+      .select('id,reference,service,status,starts_at,start_date,start_time,duration_minutes,interpreter_name,town,platform,series_id,series_index,repeats')
       .or(`client_id.eq.${person.id},booker_id.eq.${person.id}`).order('starts_at', { ascending: false }).limit(100);
     setRows((data as B[]) ?? []);
     const { data: f } = await supabase.from('support_requests').select('booking_id,rating,message').eq('person_id', person.id).eq('kind', 'feedback');
@@ -41,12 +46,18 @@ export default function Bookings() {
   const past = (rows ?? []).filter((b) => !upcoming.includes(b));
 
   function cancel(b: B) {
-    Alert.alert('Cancel this booking?', `${when(b)} · ${b.reference}\n\nCancelling with less than 48 hours’ notice may be charged.`, [
+    const later = b.series_id ? (rows ?? []).filter((x) => x.series_id === b.series_id && (x.series_index ?? 0) >= (b.series_index ?? 0) && !DONE.includes(x.status)).length : 0;
+    Alert.alert(b.series_id ? 'Cancel this session?' : 'Cancel this booking?',
+      `${when(b)} · ${b.reference}\n\n${b.series_id ? 'This is part of a repeating booking. ' : ''}Cancelling with less than 48 hours’ notice may be charged.`, [
       { text: 'Keep it', style: 'cancel' },
-      { text: 'Cancel booking', style: 'destructive', onPress: async () => {
+      { text: b.series_id ? 'Cancel just this one' : 'Cancel booking', style: 'destructive', onPress: async () => {
         const { error } = await supabase.rpc('cancel_booking', { p_booking: b.id, p_reason: 'Cancelled in app' });
         if (error) Alert.alert('Couldn’t cancel', niceError(error)); else load();
       } },
+      ...(later > 1 ? [{ text: `Cancel this and the ${later - 1} after it`, style: 'destructive' as const, onPress: async () => {
+        const { error } = await supabase.rpc('cancel_series', { p_booking: b.id, p_reason: 'Cancelled in app' });
+        if (error) Alert.alert('Couldn’t cancel', niceError(error)); else load();
+      } }] : []),
     ]);
   }
 
@@ -75,8 +86,11 @@ export default function Bookings() {
       <P muted style={{ marginTop: 6 }}>
         {SERVICE_LABEL[b.service] ?? b.service} · {b.duration_minutes} min{b.town ? ` · ${b.town}` : ''} · {b.reference}
       </P>
+      {b.series_id ? <P muted style={{ marginTop: 2 }}>{REPEAT[b.repeats] ?? 'Repeats'}{b.series_index ? ` · session ${b.series_index}` : ''}</P> : null}
       <P style={{ marginTop: 4 }}>{b.interpreter_name ? `Interpreter: ${b.interpreter_name}` : 'Interpreter not yet assigned'}</P>
-      {canCancel ? <Button title="Cancel booking" kind="ghost" onPress={() => cancel(b)} style={{ marginTop: 12 }} /> : null}
+      {canCancel && ['requested', 'offered', 'confirmed', 'unfilled'].includes(b.status) && b.service !== 'on_demand'
+        ? <Button title="Change booking" kind="ghost" onPress={() => router.push(`/amend/${b.id}`)} style={{ marginTop: 12 }} /> : null}
+      {canCancel ? <Button title="Cancel booking" kind="ghost" onPress={() => cancel(b)} style={{ marginTop: 8 }} /> : null}
       {!canCancel && canRate(b) && open !== b.id ? (
         <Row style={{ marginTop: 10, justifyContent: 'space-between' }}>
           {fb[b.id] ? <Text style={{ color: C.pink, fontSize: 18 }} accessibilityLabel={`You rated ${fb[b.id].rating} out of 5`}>{'★'.repeat(fb[b.id].rating)}<Text style={{ color: C.line }}>{'★'.repeat(5 - fb[b.id].rating)}</Text></Text> : <View />}
