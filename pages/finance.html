@@ -238,7 +238,7 @@ function loginView() {
        <input id="cb-email" type="email" placeholder="you@example.com" value="${esc(L.email || '')}" autocomplete="email">
        <button data-act="send-code" ${L.busy ? 'disabled' : ''}>${L.busy ? 'Sending…' : 'Email me a code'}</button>
        <p class="muted small"><a href="#" data-act="use-password">ClickBSL staff: sign in with your password</a></p>`
-    : `<h1>Check your email</h1><p class="muted">We sent a code to <b>${esc(L.email)}</b>. Enter it below, or click the link in the email.</p>
+    : `<h1>Check your email</h1><p class="muted">We sent a code to <b>${esc(L.email)}</b> from ClickBSL Team. Enter it below. It can take a minute to arrive, so check your junk folder too.</p>
        <input id="cb-code" inputmode="numeric" autocomplete="one-time-code" placeholder="Code">
        <div class="row"><button data-act="verify" ${L.busy ? 'disabled' : ''}>${L.busy ? 'Checking…' : 'Sign in'}</button><button class="sec" data-act="restart">Use a different email</button></div>`;
   return frame(`<div class="login"><img src="${LOGO}" alt="" style="height:34px;margin-bottom:18px;filter:none">${L.err ? `<div class="msg err">${esc(L.err)}</div>` : ''}${body}</div>`);
