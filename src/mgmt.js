@@ -35,9 +35,12 @@ function period() {
   else { from = new Date(t.getFullYear(), t.getMonth(), 1); to = new Date(t.getFullYear(), t.getMonth() + 1, 1); prevFrom = new Date(t.getFullYear(), t.getMonth() - 1, 1); }
   return { p, from, to, prevFrom };
 }
+// Filled = an interpreter is on it. Imported/agency bookings carry only interpreter_name (no portal account),
+// and anything already worked or invoiced was covered.
+const isFilled = b => !!(b.interpreter_id || (b.interpreter_name || '').trim() || ['completed', 'timesheet_in', 'invoiced', 'paid'].includes(b.status));
 function stats(list) {
   const live = list.filter(b => b.status !== 'cancelled');
-  const filled = live.filter(b => b.interpreter_id);
+  const filled = live.filter(isFilled);
   return {
     n: live.length, mins: live.reduce((s, b) => s + (b.duration_minutes || 0), 0),
     revenue: live.reduce((s, b) => s + Number(b.charge_total || 0), 0),
@@ -131,7 +134,13 @@ function overviewView(D) {
   const prev = stats(D.bookings.filter(b => inP(b, P.prevFrom, P.from)));
   const alerts = D.funding.filter(fundAlert);
   const owed = D.ledger.filter(l => l.direction === 'debit' && ['charge', 'minutes_used'].includes(l.entry_type) && ['pending', 'posted', 'invoiced'].includes(l.status)).reduce((s, l) => s + Number(l.amount || 0), 0);
-  const fundLeft = D.funding.filter(f => ['active', 'low'].includes(f.status)).reduce((s, f) => s + Number(f.amount_remaining || 0), 0);
+  // Owed: split what is on invoices already sent from charges still in draft invoices or not yet invoiced.
+  const sentOwed = (D.invoices || []).filter(i => ['sent', 'part_paid'].includes(i.status)).reduce((s, i) => s + Math.max(0, Number(i.total) - Number(i.amount_paid || 0)), 0);
+  const notSent = Math.max(0, owed - sentOwed);
+  // Funding left = whole remaining value of every active award. AtW awards usually cover up to 3 years, so this is large.
+  const fundAct = D.funding.filter(f => ['active', 'low'].includes(f.status) && f.amount_remaining != null);
+  const fundLeft = fundAct.reduce((s, f) => s + Number(f.amount_remaining || 0), 0);
+  const gbpShort = v => v >= 1e6 ? '£' + (v / 1e6).toFixed(2) + 'm' : v >= 1e4 ? '£' + Math.round(v / 1e3) + 'k' : gbp(Math.round(v));
   const fillRag = cur.fill == null ? '' : cur.fill >= 90 ? 'g' : cur.fill >= 75 ? 'a' : 'r';
   const bySvc = {}, byStatus = {};
   for (const b of cur.live) { bySvc[b.service] = (bySvc[b.service] || 0) + Number(b.charge_total || 0); }
@@ -139,7 +148,7 @@ function overviewView(D) {
   const maxSvc = Math.max(1, ...Object.values(bySvc)), maxSt = Math.max(1, ...Object.values(byStatus));
   const t0 = today(), w1 = addDays(t0, 8);
   const attention = [
-    ...D.bookings.filter(b => !b.interpreter_id && !['cancelled', 'completed', 'timesheet_in', 'invoiced', 'paid'].includes(b.status) && startOf(b) && startOf(b) >= t0 && startOf(b) < w1)
+    ...D.bookings.filter(b => !isFilled(b) && b.status !== 'cancelled' && startOf(b) && startOf(b) >= t0 && startOf(b) < w1)
       .map(b => ['r', `Unfilled: ${b.reference} · ${b.client_name || ''}`, when(b)]),
     ...alerts.map(f => [fundAlert(f) === 'ending' ? 'a' : 'r', `Funding ${fundAlert(f) === 'ending' ? 'ending' : fundAlert(f)}: ${f.holder_name || f.reference}`, 'ends ' + fdatey(f.end_date)]),
     ...D.interpreters.flatMap(p => [['NRCPD', p.nrcpd_expiry], ['DBS', p.dbs_expiry], ['Insurance', p.insurance_expiry]]
@@ -158,8 +167,8 @@ function overviewView(D) {
     ${tile('Revenue (booked)', gbp(cur.revenue), delta(cur.revenue, prev.revenue))}
     ${tile('Fill rate', cur.fill == null ? '–' : cur.fill + '%', 'target 90%', fillRag)}
     ${tile('Cancellations', num(cur.cancelled), cur.n + cur.cancelled ? Math.round(100 * cur.cancelled / (cur.n + cur.cancelled)) + '% of bookings' : '', cur.cancelled ? 'a' : 'g')}
-    ${tile('Funding alerts', alerts.length, gbp(fundLeft) + ' funding left across clients', alerts.length ? 'a' : 'g')}
-    ${tile('Owed to ClickBSL', gbp(owed), 'charges not yet paid', owed ? 'a' : 'g')}
+    ${tile('Funding alerts', alerts.length, `${gbpShort(fundLeft)} left on ${fundAct.length} active award${fundAct.length === 1 ? '' : 's'} (whole award terms, up to 3 years)`, alerts.length ? 'a' : 'g')}
+    ${tile('Owed to ClickBSL', gbp(owed), `${gbp(sentOwed)} on sent invoices · ${gbp(notSent)} not sent yet`, owed ? 'a' : 'g')}
   </div>
   ${financeCard(D, P)}
   <div class="grid g3">
