@@ -175,6 +175,10 @@ async function savePref() {
 }
 const cswSkill = k => (CSW_SKILLS.find(x => x[0] === k) || [k, label(k)])[1];
 const when = b => `${fdate(b.start_date)} · ${esc(b.start_time || '')}`;
+// repeating bookings: each session is its own booking, linked by series_id (s = its booking_series row, if loaded)
+const REPEAT_LABEL = { weekly: 'Weekly', fortnightly: 'Every two weeks', monthly: 'Monthly' };
+const seriesTag = (b, s) => b.series_id ? `<span class="b" title="Part of a repeating booking">${REPEAT_LABEL[b.repeats] || 'Repeats'}${b.series_index ? ' · session ' + b.series_index + (s && s.max_sessions ? ' of ' + s.max_sessions : '') : ''}</span>` : '';
+const seriesUntil = s => !s ? '' : s.max_sessions ? s.max_sessions + ' sessions' : s.ends_on ? 'until ' + fdatey(s.ends_on) : 'until cancelled';
 const where = b => b.service === 'onsite' ? esc([b.town, b.postcode].filter(Boolean).join(', ') || 'In person') : esc(label(b.platform || 'video'));
 const funded = f => f.award_amount ? Math.min(100, Math.round(100 * (f.amount_used || 0) / f.award_amount)) : (f.minutes_allowance ? Math.min(100, Math.round(100 * (f.minutes_used || 0) / f.minutes_allowance)) : 0);
 // money/minutes still free once booked-ahead sessions are held back

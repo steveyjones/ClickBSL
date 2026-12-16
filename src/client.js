@@ -9,11 +9,12 @@ async function LOAD() {
   ]);
   const ids = bookings.map(b => b.id);
   const sheets = ids.length ? await q(sb.from('timesheets').select('id, booking_id, start_time, end_time, worked_minutes, status, submitted_at').in('booking_id', ids).in('status', ['submitted'])) : [];
+  const series = bookings.some(b => b.series_id) ? await sb.from('booking_series').select('*').in('id', [...new Set(bookings.map(b => b.series_id).filter(Boolean))]).then(r => r.data || [], () => []) : [];
   const [invoices, info] = await Promise.all([
     q(sb.from('invoices').select('*').eq('person_id', me).in('status', ['sent', 'part_paid', 'paid']).order('issue_date', { ascending: false }).limit(24)),
     sb.rpc('invoice_pay_info').then(r => r.data || {}),
   ]);
-  return { V, subj: V.subject, bookings, funding, sheets, invoices, info };
+  return { V, subj: V.subject, bookings, funding, sheets, invoices, info, series };
 }
 
 function VIEW(D) {
@@ -27,13 +28,16 @@ function VIEW(D) {
   const left = act.reduce((s, f) => s + Number(f.amount_remaining || 0), 0);
   const C = S.ui.cancel;
 
-  const row = (b, canCancel) => `<tr><td><b>${when(b)}</b><div class="muted small">${hrs(b.duration_minutes)} · ${esc(b.reference)}</div></td>
+  const sOf = b => (D.series || []).find(s => s.id === b.series_id);
+  const laterCount = b => D.bookings.filter(x => x.series_id === b.series_id && (x.series_index || 0) >= (b.series_index || 0) && !['cancelled', 'in_progress', 'completed', 'timesheet_in', 'invoiced', 'paid'].includes(x.status)).length;
+  const row = (b, canCancel) => `<tr><td><b>${when(b)}</b><div class="muted small">${hrs(b.duration_minutes)} · ${esc(b.reference)}</div>${b.series_id ? `<div>${seriesTag(b, sOf(b))}</div>` : ''}</td>
     <td>${svc(b.service)} · ${who(b)}<div class="muted small">${where(b)}</div></td>
     <td>${b.interpreter_name ? esc(b.interpreter_name) + (b.coworker_name ? ' + ' + esc(b.coworker_name) : '') : '<span class="muted">Being arranged</span>'}${b.meeting_link ? `<div><a href="${esc(b.meeting_link)}" target="_blank" rel="noopener">Join link</a></div>` : ''}</td>
     <td>${badge(b.status)}</td>
     <td style="text-align:right">${canCancel && !['completed', 'timesheet_in', 'invoiced', 'paid'].includes(b.status) ? `<button class="sm sec" data-act="cancel" data-id="${b.id}">Cancel</button>` : ''}</td></tr>
     ${C === b.id ? `<tr><td colspan="5"><div class="msg">${startOf(b) && startOf(b) - now < 48 * 36e5 ? '<b>This booking is within 48 hours. If an interpreter is already booked, a late-cancellation charge applies.</b><br>' : ''}
-      <div class="row"><input id="cx-reason" placeholder="Reason (optional)" style="flex:1;min-width:200px"><button class="sm mag" data-act="confirm-cancel" data-id="${b.id}">Yes, cancel booking</button><button class="sm sec" data-act="keep">Keep it</button></div></div></td></tr>` : ''}`;
+      <div class="row"><input id="cx-reason" placeholder="Reason (optional)" style="flex:1;min-width:200px"><button class="sm mag" data-act="confirm-cancel" data-id="${b.id}">${b.series_id ? 'Cancel just this session' : 'Yes, cancel booking'}</button>${b.series_id && laterCount(b) > 1 ? `<button class="sm mag" data-act="confirm-cancel-series" data-id="${b.id}">Cancel this and the ${laterCount(b) - 1} after it</button>` : ''}<button class="sm sec" data-act="keep">Keep it</button></div>
+      ${b.series_id ? `<div class="muted small" style="margin-top:6px">This is part of a repeating booking (${esc((REPEAT_LABEL[b.repeats] || '').toLowerCase())}, ${esc(seriesUntil(sOf(b)))}). Cancelling this and the later sessions stops the repeats.</div>` : ''}</div></td></tr>` : ''}`;
 
   return viewAsBar(D.V, 'client') + `<div class="row" style="justify-content:space-between"><div><h1>Hi ${esc(D.subj.first_name || '')}</h1><div class="muted">Your ClickBSL bookings and funding</div></div>
     ${BOOK_URL ? `<a class="btn" href="${esc(BOOK_URL)}" style="background:#E6007E">Book support</a>` : ''}</div>
@@ -69,6 +73,12 @@ async function ACT(act, t) {
   if (act === 'ts-query') { S.ui.query = t.dataset.id; return draw(); }
   if (act === 'cancel') { S.ui.cancel = t.dataset.id; return draw(); }
   if (act === 'keep') { S.ui.cancel = null; return draw(); }
+  if (act === 'confirm-cancel-series') {
+    const { data, error } = await sb.rpc('cancel_series', { p_booking: t.dataset.id, p_reason: root.querySelector('#cx-reason')?.value || '' });
+    if (error) return flash(error.message, true);
+    S.ui.cancel = null; await load();
+    return flash(`${data.cancelled} sessions cancelled and the repeats stopped.${data.late ? ' One or more were short notice with an interpreter already booked, so the late-cancellation charge applies to those.' : ''}`);
+  }
   if (act === 'confirm-cancel') {
     const { data, error } = await sb.rpc('cancel_booking', { p_booking: t.dataset.id, p_reason: root.querySelector('#cx-reason')?.value || '' });
     if (error) return flash(error.message, true);

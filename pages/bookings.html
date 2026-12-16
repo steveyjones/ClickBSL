@@ -175,6 +175,10 @@ async function savePref() {
 }
 const cswSkill = k => (CSW_SKILLS.find(x => x[0] === k) || [k, label(k)])[1];
 const when = b => `${fdate(b.start_date)} · ${esc(b.start_time || '')}`;
+// repeating bookings: each session is its own booking, linked by series_id (s = its booking_series row, if loaded)
+const REPEAT_LABEL = { weekly: 'Weekly', fortnightly: 'Every two weeks', monthly: 'Monthly' };
+const seriesTag = (b, s) => b.series_id ? `<span class="b" title="Part of a repeating booking">${REPEAT_LABEL[b.repeats] || 'Repeats'}${b.series_index ? ' · session ' + b.series_index + (s && s.max_sessions ? ' of ' + s.max_sessions : '') : ''}</span>` : '';
+const seriesUntil = s => !s ? '' : s.max_sessions ? s.max_sessions + ' sessions' : s.ends_on ? 'until ' + fdatey(s.ends_on) : 'until cancelled';
 const where = b => b.service === 'onsite' ? esc([b.town, b.postcode].filter(Boolean).join(', ') || 'In person') : esc(label(b.platform || 'video'));
 const funded = f => f.award_amount ? Math.min(100, Math.round(100 * (f.amount_used || 0) / f.award_amount)) : (f.minutes_allowance ? Math.min(100, Math.round(100 * (f.minutes_used || 0) / f.minutes_allowance)) : 0);
 // money/minutes still free once booked-ahead sessions are held back
@@ -406,6 +410,7 @@ async function LOAD() {
     q(sb.from('payment_events').select('*').order('received_at', { ascending: false }).limit(10)),
     q(sb.from('compliance_documents').select('*').eq('status', 'pending').order('submitted_at')),
   ]);
+  const series = await sb.from('booking_series').select('*').order('first_date', { ascending: false }).limit(500).then(r => r.data || [], () => []);
   const proposals = await sb.from('proposals').select('*').order('created_at', { ascending: false }).limit(200).then(r => r.data || [], () => []);
   const messages = await sb.from('messages').select('id,booking_id,role,kind,hours_before,minutes_before,detail,to_name,to_email,to_phone,send_at,status,sent_via,error,sent_at').gte('created_at', new Date(Date.now() - 14 * 864e5).toISOString()).order('send_at', { ascending: false }).limit(300).then(r => r.data || [], () => []);
   const paths = sheets.flatMap(t => (t.expenses || []).map(e => e.receipt_path).filter(Boolean));
@@ -414,7 +419,7 @@ async function LOAD() {
   const cfg = Object.fromEntries((settings || []).map(r => [r.key, r.value]));
   const docUrls = {};
   if (docs.length) { const { data } = await sb.storage.from('compliance').createSignedUrls(docs.map(d => d.file_path), 3600); (data || []).forEach(u => { if (u.signedUrl) docUrls[u.path] = u.signedUrl; }); }
-  return { bookings, funding, interpreters: people, offers, avail, sheets, receiptUrls: urls, cfg, payments, docs, docUrls, messages, proposals };
+  return { bookings, funding, interpreters: people, offers, avail, sheets, receiptUrls: urls, cfg, payments, docs, docUrls, messages, proposals, series };
 }
 
 // still needs someone: no lead interpreter, or a co-worked job with no co-worker yet
@@ -491,6 +496,7 @@ function VIEW(D) {
       <div class="muted small">${esc(label(sel.appointment_type))}${sel.preferred_interpreter ? ' · asked for ' + esc(sel.preferred_interpreter) : ''}${sel.interpreter_preference && !['any', 'specific'].includes(sel.interpreter_preference) ? ' · ' + esc(sel.interpreter_preference) + ' interpreter' : ''}${sel.funding_type ? ' · funding: ' + esc(label(sel.funding_type)) : ''}</div></div>
       <button class="mag" data-act="send-offers" ${Object.values(S.ui.pick).some(Boolean) ? '' : 'disabled'}>Send offers</button></div>
       ${sel.notes ? `<div class="msg small">${esc(sel.notes)}</div>` : ''}
+      ${serPanel(sel, D)}
       ${(() => { const f = D.funding.find(x => x.id === sel.funding_id) || D.funding.find(x => x.holder_id && x.holder_id === sel.client_id && ['active', 'low'].includes(x.status)); return f && fundAvail(f) != null && fundAvail(f) < 0 ? `<div class="msg small" style="border-color:#d43b3b">Funding ${esc(f.reference)} is overbooked: upcoming sessions need more than is left (${f.award_amount != null ? gbp(f.amount_remaining) + ' left, ' + gbp(f.amount_reserved) + ' held' : num(f.minutes_remaining) + ' min left, ' + num(f.minutes_reserved) + ' held'}). Check with the client before confirming.</div>` : ''; })()}
       ${(() => { const low = r.filter(m => !m.blocked && E[m.p.id] && E[m.p.id].margin != null && E[m.p.id].margin < minM);
         if (sel.margin_approved_at) return `<div class="small" style="margin-top:6px"><span class="b g">Margin approved</span> ${esc(sel.margin_approval_reason || '')} <span class="muted">· ${new Date(sel.margin_approved_at).toLocaleDateString('en-GB')}</span></div>`;
@@ -504,9 +510,9 @@ function VIEW(D) {
         <td>${m.blocked ? '<span class="b r">No</span>' : `<b>${m.score}</b>`}</td>
         <td class="small">${esc(m.blocked || m.reasons.join(' · '))}</td>
         <td class="small">${E[m.p.id] ? `${E[m.p.id].internal_cost > 0 ? 'Employed · cost ' + gbp2(E[m.p.id].internal_cost) : gbp2(E[m.p.id].pay)}<div><span class="b ${E[m.p.id].margin == null ? '' : E[m.p.id].margin < 0 ? 'r' : E[m.p.id].margin < minM ? 'a' : 'g'}">${E[m.p.id].margin == null ? '–' : E[m.p.id].margin + '%'}</span>${E[m.p.id].margin != null && E[m.p.id].margin < 0 ? ' below cost' : E[m.p.id].margin != null && E[m.p.id].margin < minM ? ' below target' : ''}</div>` : m.blocked ? '' : '<span class="muted">…</span>'}</td>
-        <td style="white-space:nowrap">${m.offer ? badge(m.offer.status) + ' ' : ''}${!m.blocked && (!m.offer || m.offer.status === 'sent') ? `<button class="sm sec" data-act="assign" data-id="${m.p.id}" title="They've agreed (e.g. by phone): book them now, no offer needed">Assign now</button>` : ''}</td></tr>`).join('')}</table>`
+        <td style="white-space:nowrap">${m.offer ? badge(m.offer.status) + ' ' : ''}${!m.blocked && (!m.offer || m.offer.status === 'sent') ? `<button class="sm sec" data-act="assign" data-id="${m.p.id}" title="They've agreed (e.g. by phone): book them now, no offer needed">Assign now</button>${sel.series_id ? ` <button class="sm sec" data-act="ser-assign" data-id="${m.p.id}" title="Book them on this session and every later one in the series that still needs someone">Assign to series</button>` : ''}` : ''}</td></tr>`).join('')}</table>`
       : '<div class="empty">No interpreters on file yet. Add people with the interpreter role in Supabase.</div>'}
-      <p class="muted small">Offers are recorded here and shown in the interpreter's portal. The first to accept gets the job. If someone has already agreed (for example on the phone), use <b>Assign now</b> to book them straight away.</p></div>`;
+      <p class="muted small">Offers are recorded here and shown in the interpreter's portal. The first to accept gets the job. If someone has already agreed (for example on the phone), use <b>Assign now</b> to book them straight away${sel.series_id ? ', or <b>Assign to series</b> to book them for this and every later session' : ''}.</p></div>`;
   }
 
   return `<div class="row" style="justify-content:space-between"><div><h1>Bookings</h1><div class="muted">${now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</div></div>
@@ -522,7 +528,7 @@ function VIEW(D) {
   </div>
   <div class="grid" style="grid-template-columns:minmax(320px,1fr) 2fr">
     <div class="card"><h2>Unfilled queue</h2>${unfilled.length ? `<table><tr><th>When</th><th>Client</th><th>Type</th></tr>
-      ${unfilled.map(b => `<tr class="click ${b.id === S.ui.sel ? 'sel' : ''}" data-act="sel" data-id="${b.id}"><td><b>${when(b)}</b><div class="muted small">${esc(b.reference)}</div></td><td>${esc(b.client_name || '–')}<div class="muted small">${esc(b.organisation || '')}</div></td><td>${svc(b.service)}<div>${b.interpreter_id ? '<span class="b a">Needs co-worker</span>' : badge(b.status)}</div></td></tr>`).join('')}</table>` : '<div class="empty">Nothing unfilled. 🎉</div>'}</div>
+      ${unfilled.map(b => `<tr class="click ${b.id === S.ui.sel ? 'sel' : ''}" data-act="sel" data-id="${b.id}"><td><b>${when(b)}</b><div class="muted small">${esc(b.reference)}</div>${b.series_id ? `<div>${seriesTag(b, serOf(b, D))}</div>` : ''}</td><td>${esc(b.client_name || '–')}<div class="muted small">${esc(b.organisation || '')}</div></td><td>${svc(b.service)}<div>${b.interpreter_id ? '<span class="b a">Needs co-worker</span>' : badge(b.status)}</div></td></tr>`).join('')}</table>` : '<div class="empty">Nothing unfilled. 🎉</div>'}</div>
     ${matches || '<div class="card"><div class="empty">Pick a booking from the queue to see matches.</div></div>'}
   </div>
   <div class="grid g2" style="margin-top:16px">
@@ -543,7 +549,7 @@ function VIEW(D) {
       </div>`; }).join('') + `<p class="muted small">Approving posts the client charge and interpreter pay to the ledger and takes the charge off the client's funding. Rates: ${esc(rc.version || 'rate card')}.</p>` : '<div class="empty">No timesheets waiting.</div>'}</div>
   </div>
   <div class="card" style="margin-top:16px"><h2>Confirmed, next 14 days</h2>${upcoming.length ? `<table><tr><th>When</th><th>Client</th><th>Interpreter</th><th>Type</th><th>Where</th><th>Status</th></tr>
-    ${upcoming.map(b => `<tr><td><b>${when(b)}</b><div class="muted small">${esc(b.reference)}</div></td><td>${esc(b.client_name || '')}</td><td>${esc(b.interpreter_name || '')}${b.coworker_name ? '<div class="muted small">+ ' + esc(b.coworker_name) + '</div>' : ''}</td><td>${svc(b.service)}</td><td>${where(b)}</td><td>${badge(b.status)}</td></tr>`).join('')}</table>` : '<div class="empty">Nothing confirmed in the next 14 days.</div>'}</div>  ${paymentsCard(D)}${messagesCard(D)}
+    ${upcoming.map(b => `<tr><td><b>${when(b)}</b><div class="muted small">${esc(b.reference)}</div></td><td>${esc(b.client_name || '')}</td><td>${esc(b.interpreter_name || '')}${b.coworker_name ? '<div class="muted small">+ ' + esc(b.coworker_name) + '</div>' : ''}</td><td>${svc(b.service)}</td><td>${where(b)}</td><td>${badge(b.status)}</td></tr>`).join('')}</table>` : '<div class="empty">Nothing confirmed in the next 14 days.</div>'}</div>  ${seriesCard(D)}${paymentsCard(D)}${messagesCard(D)}
   <div class="card" style="margin-top:16px"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Interpreters &amp; CSWs</h2><button class="sm" data-act="team-new">${S.ui.teamNew ? 'Close' : 'Add interpreter or CSW'}</button></div>
     ${docsCard(D)}
     ${S.ui.teamNew ? `${S.ui.editId ? `<h3 style="margin:14px 0 0">Editing ${esc([S.ui.pre.first_name, S.ui.pre.last_name].filter(Boolean).join(' '))}</h3>` : appPicker()}<div class="grid g3" style="margin:14px 0">
@@ -588,6 +594,7 @@ function appPicker() {
 async function ACT(act, t) {
   if (S.ui.nb && act !== 'nb-open') nbKeep();
   if (act.startsWith('nb-') || act === 'assign') return NB_ACT(act, t);
+  if (act.startsWith('ser-')) return SER_ACT(act, t);
   if (act.startsWith('pq-')) return PQ_ACT(act, t);
   if (act === 'msg-retry') { const m = (D0().messages || []).find(x => x.id === t.dataset.id); if (m && m.status === 'held' && !confirm(`Send this held message to ${m.to_name || m.to_email || m.to_phone || 'this person'} for real? Test mode held it, so it will reach a real inbox or phone.`)) return; const { error } = await sb.rpc('message_retry', { p_id: t.dataset.id }); if (error) return flash(error.message, true); await load(); return flash('Queued: it goes within 2 minutes.'); }
   if (act === 'msg-mode') {
@@ -833,6 +840,10 @@ function nbCard(D) {
       ${b.service === 'onsite' ? `<input id="nb-address" placeholder="Address" value="${esc(nv('nb-address'))}"><input id="nb-town" placeholder="Town" value="${esc(nv('nb-town'))}"><input id="nb-postcode" placeholder="Postcode" value="${esc(nv('nb-postcode'))}"><input id="nb-askfor" placeholder="Ask for (on arrival)" value="${esc(nv('nb-askfor'))}">`
         : `<label class="small">Platform<br>${sel('nb-platform', [['clickbsl_video', 'ClickBSL video'], ['zoom', 'Zoom'], ['teams', 'Microsoft Teams'], ['google_meet', 'Google Meet'], ['phone', 'Phone call']], nv('nb-platform') || 'clickbsl_video')}</label><label class="small" style="grid-column:span 2">Meeting link (if they have one)<br><input id="nb-link" value="${esc(nv('nb-link'))}" style="width:100%"></label>`}
       <label class="small" style="grid-column:1/-1">Notes for the team and interpreter<br><textarea id="nb-notes">${esc(nv('nb-notes'))}</textarea></label>
+      <label class="small">Repeats<br>${sel('nb-repeat', [['once', 'Just this once'], ['weekly', 'Every week'], ['fortnightly', 'Every two weeks'], ['monthly', 'Every month']], nv('nb-repeat') || 'once')}</label>
+      ${(nv('nb-repeat') || 'once') !== 'once' ? `<label class="small">Until<br>${sel('nb-until', [['count', 'A number of sessions'], ['date', 'A date'], ['ongoing', 'Until cancelled']], nv('nb-until') || 'count')}</label>
+        ${(nv('nb-until') || 'count') === 'count' ? `<label class="small">Sessions in total<br><input id="nb-count" type="number" min="2" max="104" value="${esc(nv('nb-count') || '6')}"></label>`
+          : (nv('nb-until') || 'count') === 'date' ? `<label class="small">Last date<br><input id="nb-untildate" type="date" value="${esc(nv('nb-untildate'))}"></label>` : '<div class="small muted" style="align-self:end">Sessions are kept booked 12 weeks ahead, until someone cancels the rest.</div>'}` : ''}
     </div>
     <h3 style="font-size:14px;margin:6px 0 0">Interpreter</h3>
     <div style="${f3}">
@@ -876,7 +887,11 @@ async function NB_ACT(act, t) {
     if (!b.start_date || !b.start_time) return flash('Add the date and start time.', true);
     if (b.service === 'onsite' && !nv('nb-postcode') && !nv('nb-address')) return flash('Add the address for an in-person booking.', true);
     const who = nv('nb-who'), whoName = who ? (rank(b, D0()).find(x => x.p.id === who) || {}).name : '';
-    if (who && !confirm(`Book ${whoName} now? Only do this if they have agreed. The client and ${whoName} will both get a confirmation.`)) return;
+    const rpt = nv('nb-repeat') || 'once', untilKind = nv('nb-until') || 'count';
+    const rCount = rpt !== 'once' && untilKind === 'count' ? Number(nv('nb-count') || 0) : null, rUntil = rpt !== 'once' && untilKind === 'date' ? nv('nb-untildate') || null : null;
+    if (rpt !== 'once' && untilKind === 'count' && !(rCount >= 2)) return flash('A repeating booking needs at least 2 sessions.', true);
+    if (rpt !== 'once' && untilKind === 'date' && (!rUntil || rUntil <= b.start_date)) return flash('Add a last date after the first session.', true);
+    if (who && !confirm(`Book ${whoName} now${rpt !== 'once' ? ' for every session' : ''}? Only do this if they have agreed. The client and ${whoName} will both get a confirmation.`)) return;
     const p = nbPayload(c, b, who);
     N.busy = true; draw();
     const { data, error } = await sb.rpc('staff_create_booking', { p });
@@ -884,10 +899,22 @@ async function NB_ACT(act, t) {
     S.ui.nb.busy = false;
     if (error) { draw(); return flash(error.message, true); }
     S.ui.nb = null;
+    let serMsg = '';
+    if (rpt !== 'once') {
+      const sr = await sb.rpc('start_series', { p_booking: data.id, p_repeats: rpt, p_until: rUntil, p_count: rCount });
+      if (sr.error) serMsg = ` It couldn't be made to repeat: ${sr.error.message}.`;
+      else {
+        serMsg = ` ${sr.data.sessions} sessions booked${sr.data.status === 'active' ? ' so far (more are added as the weeks go by)' : ''}.${sr.data.stopped_reason ? ' ' + sr.data.stopped_reason + '.' : ''}`;
+        if (who && data.status === 'confirmed') {
+          const ar = await sb.rpc('staff_assign_series', { p_booking: data.id, p_person: who, p_note: nv('nb-note') || null });
+          if (!ar.error && ar.data.skipped.length) serMsg += ` ${whoName} couldn't be booked on ${ar.data.skipped.map(x => x.reference).join(', ')}: they're in the Unfilled queue.`;
+        }
+      }
+    }
     if (data.status !== 'confirmed') S.ui.sel = data.id;
     await load();
-    if (data.assign_error) return flash(`${data.reference} created, but ${whoName || 'the interpreter'} couldn't be assigned: ${data.assign_error}. It's in the Unfilled queue.`, true);
-    return flash(data.status === 'confirmed' ? `${data.reference} booked and confirmed with ${whoName}.` : `${data.reference} created. ${who ? 'It still needs a co-worker' : 'Pick interpreters on the right to send offers'}.`);
+    if (data.assign_error) return flash(`${data.reference} created, but ${whoName || 'the interpreter'} couldn't be assigned: ${data.assign_error}. It's in the Unfilled queue.${serMsg}`, true);
+    return flash((data.status === 'confirmed' ? `${data.reference} booked and confirmed with ${whoName}.` : `${data.reference} created. ${who ? 'It still needs a co-worker' : 'Pick interpreters on the right to send offers'}.`) + serMsg);
   }
   if (act === 'nb-proposal') {
     const N = S.ui.nb, c = nbClient(), b = nbDraft();
@@ -919,6 +946,93 @@ async function NB_ACT(act, t) {
   }
 }
 
+// ---- Repeating bookings (series) ----
+const serOf = (b, D) => b && b.series_id ? (D.series || []).find(s => s.id === b.series_id) || null : null;
+const serSessions = (s, D) => D.bookings.filter(b => b.series_id === s.id).sort((a, b) => (a.series_index || 0) - (b.series_index || 0));
+const SER_DONE = ['cancelled', 'completed', 'timesheet_in', 'invoiced', 'paid'];
+// series line on the selected (unfilled) booking: what it is, and change / cancel later sessions, or make a one-off repeat
+function serPanel(b, D) {
+  const s = serOf(b, D);
+  if (!b.series_id) {
+    if (S.ui.serStart !== b.id) return `<div class="small" style="margin-top:6px"><button class="sm sec" data-act="ser-start-open" data-id="${b.id}">Make this repeat</button></div>`;
+    return `<div class="msg small" style="margin-top:8px"><b>Make ${esc(b.reference)} repeat</b> (same day and time; each session becomes its own booking)
+      <div class="row" style="margin-top:6px"><select id="ser-rpt"><option value="weekly">Every week</option><option value="fortnightly">Every two weeks</option><option value="monthly">Every month</option></select>
+      <input id="ser-count" type="number" min="2" max="104" placeholder="Sessions in total" style="width:150px"> <span class="muted">or last date</span> <input id="ser-until" type="date">
+      <button class="sm" data-act="ser-start-go" data-id="${b.id}">Create repeats</button><button class="sm sec" data-act="ser-start-open">Cancel</button></div>
+      <div class="muted">Leave both empty to repeat until cancelled (kept booked 12 weeks ahead).</div></div>`;
+  }
+  const all = s ? serSessions(s, D) : [], later = all.filter(x => (x.series_index || 0) >= (b.series_index || 0) && !SER_DONE.includes(x.status));
+  return `<div class="small" style="margin-top:8px;padding:8px 10px;background:#f6f8fc;border-radius:10px">${seriesTag(b, s)} <b>${esc(REPEAT_LABEL[b.repeats] || '')}</b> ${s ? '· ' + esc(seriesUntil(s)) + ' · ' + esc(s.reference) : ''}
+    · ${later.length} session${later.length === 1 ? '' : 's'} from this one${later.length ? ', ' + later.filter(x => !OPEN(x)).length + ' filled' : ''}
+    ${s && s.stopped_reason ? `<div style="color:#b3261e">${esc(s.stopped_reason)}</div>` : ''}
+    <div class="row" style="margin-top:6px"><button class="sm sec" data-act="ser-edit" data-id="${b.id}">Change this and later sessions</button><button class="sm sec" data-act="ser-cancel" data-id="${b.id}">Cancel this and later sessions</button></div>
+    ${S.ui.serEdit === b.id ? serEditForm(b) : ''}</div>`;
+}
+function serEditForm(b) {
+  return `<div class="row" style="margin-top:8px;flex-wrap:wrap;gap:8px"><label class="small">Start time<br><input id="se-time" type="time" step="300" value="${esc(b.start_time || '')}"></label>
+    <label class="small">Length<br><select id="se-len">${NB_LEN.map(([v, l]) => `<option value="${v}" ${Number(b.duration_minutes) === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+    ${b.service === 'onsite' ? `<label class="small">Address<br><input id="se-address" value="${esc(b.address || '')}"></label><label class="small">Town<br><input id="se-town" value="${esc(b.town || '')}"></label><label class="small">Postcode<br><input id="se-postcode" value="${esc(b.postcode || '')}" style="width:100px"></label>`
+      : `<label class="small">Meeting link<br><input id="se-link" value="${esc(b.meeting_link || '')}" style="width:260px"></label>`}
+    <button class="sm" data-act="ser-save" data-id="${b.id}" style="align-self:end">Save for this and later sessions</button></div>
+    <div class="muted small">Booked interpreters and the client get one "changed" message. To move the day, cancel the rest and book a new series.</div>`;
+}
+function seriesCard(D) {
+  const now = new Date();
+  const list = (D.series || []).filter(s => s.status === 'active' || serSessions(s, D).some(b => startOf(b) && startOf(b) >= now && !SER_DONE.includes(b.status)));
+  if (!list.length) return '';
+  return `<div class="card" style="margin-top:16px"><h2>Repeating bookings</h2><table><tr><th>Client</th><th>Pattern</th><th>Next</th><th>Coming up</th><th></th></tr>
+    ${list.map(s => { const all = serSessions(s, D), up = all.filter(b => startOf(b) && startOf(b) >= now && !SER_DONE.includes(b.status)), nx = up[0], open = up.filter(OPEN), c = all[0] || {};
+      return `<tr><td><b>${esc(c.client_name || c.deaf_person_name || '')}</b><div class="muted small">${esc(s.reference)}${c.organisation ? ' · ' + esc(c.organisation) : ''}</div></td>
+      <td>${esc(REPEAT_LABEL[s.repeats] || s.repeats)} · ${esc(s.start_time || c.start_time || '')}<div class="muted small">${esc(seriesUntil(s))}${s.status !== 'active' ? ' · ' + esc(s.status) : ''}</div>${s.stopped_reason ? `<div class="small" style="color:#b3261e">${esc(s.stopped_reason)}</div>` : ''}</td>
+      <td>${nx ? when(nx) + '<div class="muted small">' + esc(nx.interpreter_name || 'No interpreter yet') + '</div>' : '<span class="muted">–</span>'}</td>
+      <td>${up.length} session${up.length === 1 ? '' : 's'}<div>${open.length ? `<span class="b a">${open.length} unfilled</span>` : up.length ? '<span class="b g">All filled</span>' : ''}</div></td>
+      <td style="text-align:right;white-space:nowrap">${open.length ? `<button class="sm" data-act="ser-open" data-id="${open[0].id}">Fill</button> ` : ''}${nx ? `<button class="sm sec" data-act="ser-cancel" data-id="${nx.id}">Cancel the rest</button>` : ''}</td></tr>`; }).join('')}</table>
+    <p class="muted small">Each session is its own booking with its own reference. New sessions are added each night, 12 weeks ahead, until the series ends. Pick an unfilled session to send offers, or use <b>Assign to series</b> to book one interpreter for all of them.</p></div>`;
+}
+async function SER_ACT(act, t) {
+  const D = D0(), id = t.dataset.id, b = id && D.bookings.find(x => x.id === id);
+  if (act === 'ser-start-open') { S.ui.serStart = S.ui.serStart === id || !id ? null : id; return draw(); }
+  if (act === 'ser-start-go') {
+    const v = k => root.querySelector('#' + k)?.value || '';
+    const count = v('ser-count') ? Number(v('ser-count')) : null, until = v('ser-until') || null;
+    if (count !== null && count < 2) return flash('A series needs at least 2 sessions.', true);
+    const { data, error } = await sb.rpc('start_series', { p_booking: id, p_repeats: v('ser-rpt'), p_until: until, p_count: count });
+    if (error) return flash(error.message, true);
+    S.ui.serStart = null; await load();
+    return flash(`${b.reference} now repeats: ${data.sessions} sessions booked${data.status === 'active' ? ' so far' : ''}.${data.stopped_reason ? ' ' + data.stopped_reason + '.' : ''}`);
+  }
+  if (act === 'ser-edit') { S.ui.serEdit = S.ui.serEdit === id ? null : id; return draw(); }
+  if (act === 'ser-save') {
+    const p = {}, v = k => root.querySelector('#' + k);
+    if (v('se-time') && v('se-time').value !== (b.start_time || '')) p.start_time = v('se-time').value;
+    if (v('se-len') && Number(v('se-len').value) !== Number(b.duration_minutes)) p.duration_minutes = Number(v('se-len').value);
+    [['se-address', 'address'], ['se-town', 'town'], ['se-postcode', 'postcode'], ['se-link', 'meeting_link']].forEach(([k, f]) => { if (v(k) && v(k).value.trim() !== (b[f] || '')) p[f] = v(k).value.trim(); });
+    if (!Object.keys(p).length) return flash('Nothing has changed.', true);
+    const { data, error } = await sb.rpc('staff_update_series', { p_booking: id, p });
+    if (error) return flash(error.message, true);
+    S.ui.serEdit = null; await load(); return flash(`Changed ${data.changed} session${data.changed === 1 ? '' : 's'}.`);
+  }
+  if (act === 'ser-cancel') {
+    const later = D.bookings.filter(x => x.series_id === b.series_id && (x.series_index || 0) >= (b.series_index || 0) && !SER_DONE.includes(x.status) && x.status !== 'in_progress');
+    const reason = prompt(`Cancel ${later.length} session${later.length === 1 ? '' : 's'} (${b.reference} on ${fdate(b.start_date)} and every later one) and stop the series?\n\nThe client gets one cancellation message. Sessions within the late-cancellation window with an interpreter booked are charged as usual.\n\nReason (kept on the record):`, '');
+    if (reason === null) return;
+    const { data, error } = await sb.rpc('cancel_series', { p_booking: id, p_reason: reason || 'Series cancelled by the bookings team' });
+    if (error) return flash(error.message, true);
+    S.ui.serEdit = null; await load(); return flash(`${data.cancelled} session${data.cancelled === 1 ? '' : 's'} cancelled${data.late ? `, ${data.late} with a late-cancellation charge` : ''}. The series has stopped.`);
+  }
+  if (act === 'ser-open') { S.ui.sel = id; S.ui.pick = {}; draw(); root.querySelector('.card .sel')?.scrollIntoView({ block: 'center' }); return; }
+  if (act === 'ser-assign') {
+    const sb0 = D.bookings.find(x => x.id === S.ui.sel), m = sb0 && rank(sb0, D).find(x => x.p.id === id);
+    if (!sb0 || !m) return;
+    const note = prompt(`Book ${m.name} on ${sb0.reference} and every later session in this series that still needs someone? Only do this if they have agreed to the whole series. Sessions they can't do (a clash, time off, documents expiring) are left in the queue.\n\nHow did they agree? (kept on the record)`, 'Agreed to the series by phone');
+    if (note === null) return;
+    const { data, error } = await sb.rpc('staff_assign_series', { p_booking: sb0.id, p_person: id, p_note: note });
+    if (error) return flash(error.message, true);
+    S.ui.pick = {}; await load();
+    const sk = data.skipped || [];
+    return flash(`${m.name} is booked on ${data.assigned.length} session${data.assigned.length === 1 ? '' : 's'}.` + (sk.length ? ` Not booked on ${sk.map(x => `${x.reference} (${x.why})`).join('; ')}.` : ''), !!sk.length && !data.assigned.length);
+  }
+}
 // ===== Proposals: sessions saved here are booked automatically once the client accepts the proposal in the CRM =====
 const PQ_OPEN = ['draft', 'sent', 'failed'];
 function nbProposalRow(D, c) {
