@@ -7,7 +7,7 @@
 //   { action: "monthly_run" }            (cron, 1st of the month) put new drafts in the CRM and email finance a summary; at most once every 6 hours
 //   { action: "health_alert" }           (nightly health check) email the latest problems to finance, once per check; reads them from the database, never from the request
 //   { action: "sync_products" }          make each CRM product's price match the Finance → Prices tab (creates the price if missing)
-//   { action: "atw_run" }                (cron, alternate Mondays) put new Access to Work drafts in the CRM and email finance which are ready and which are held; at most once every 6 hours
+//   { action: "atw_run" }                (cron, 1st and 15th of the month: periods are 1st–14th and 15th–month end) put new Access to Work drafts in the CRM and email finance which are ready and which are held; at most once every 6 hours
 // Access to Work invoices: "send" re-runs the check (atw_check_invoice) and refuses while it finds problems, unless finance overrode it with a reason.
 // After a successful send, the award's manager gets a one-off heads-up that Access to Work will email them to confirm the claim.
 //   { action: "atw_renumber" }           (finance) give Access to Work drafts already in the CRM George's number, e.g. INV-034-A-1-Dec
@@ -151,12 +151,12 @@ async function push(inv: any) {
 
 // Access to Work invoice numbers in George's layout: INV-034-A-1-Dec, INV-044-A-2-Dec.
 // 034 = the CRM's own running number (3 digits), A = Access to Work,
-// 1 or 2 = first or second half of the month (by the last session date), Dec = month of the last session.
+// 1 or 2 = which half of the month (1 = 1st–14th, 2 = 15th–month end, by the last session date), Dec = month of the last session.
 function atwNumberFor(inv: any, seq: unknown): string | null {
   const n = parseInt(String(seq ?? "").replace(/^\D*/, ""), 10);
   if (!Number.isFinite(n) || !inv.period_end) return null;
   const end = new Date(inv.period_end + "T12:00:00Z");
-  const half = end.getUTCDate() <= 15 ? 1 : 2;
+  const half = end.getUTCDate() <= 14 ? 1 : 2;
   const mon = end.toLocaleDateString("en-GB", { month: "short", timeZone: "UTC" }).slice(0, 3);
   return `${String(n).padStart(3, "0")}-A-${half}-${mon}`;
 }
@@ -327,7 +327,7 @@ async function atwRun() {
     }
   }
   if (!(drafts ?? []).length) return { drafts: 0 };
-  const html = `<p>Hi,</p><p>This fortnight's Access to Work invoices are in <b>Finance → Access to Work</b>.</p>
+  const html = `<p>Hi,</p><p>The Access to Work invoices for the last half-month are in <b>Finance → Access to Work</b>.</p>
     ${ready.length ? `<p><b>Ready to send (${ready.length}):</b></p><ul>${ready.join("")}</ul>` : ""}
     ${held.length ? `<p><b>Needs fixing before it can go (${held.length}):</b></p><ul>${held.join("")}</ul>` : ""}
     ${fails.length ? `<p><b>Couldn't put these in the CRM:</b></p><ul>${fails.join("")}</ul>` : ""}
