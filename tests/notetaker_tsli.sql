@@ -35,9 +35,9 @@ begin
     then 'ok: note-taker priced from the CSW line' else 'FAIL note-taker price' end || E'\n';
 
   -- Staff: Assign now refuses a TSLI for an operation; a phone booking keeps its purpose and summary
-  perform set_config('request.jwt.claims', json_build_object('sub', ua, 'role', 'authenticated')::text, true);
+  perform set_config('request.jwt.claims', json_build_object('sub', ua, 'role', 'authenticated', 'aal', 'aal2')::text, true);
   begin perform staff_assign(b1, ts, null); r := r || 'FAIL TSLI assigned to an operation' || E'\n';
-  exception when others then r := r || 'ok: ' || sqlerrm || E'\n'; end;
+  exception when others then r := r || case when sqlerrm like '%TSLI%' then 'ok: ' else 'FAIL wrong reason: ' end || sqlerrm || E'\n'; end;
   j := staff_create_booking(jsonb_build_object('client_id', adm, 'service', 'remote', 'support_type', 'note_taker', 'appointment_type', 'work',
     'booking_purpose', 'training', 'summary', 'Fire safety course', 'start_date', current_date + 10, 'start_time', '10:00', 'duration_minutes', 120));
   select * into nb from bookings where id = (j->>'id')::uuid;
