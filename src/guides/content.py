@@ -141,19 +141,25 @@ GUIDES['applications'] = dict(
     steps_sub='Applicants stay in CRM until they\'re approved. Only then are they added to the portals.',
     steps=[
         dict(who='applicant', icon='form', short='Apply online', title='They apply on the website',
-             body=P('Nine short steps, about 10 minutes: application type, details, work, registration, availability, insurance, DBS, documents and declaration.')
-             + UL('Interpreters (RSLI, TSLI, Deaf interpreters)', 'CSWs, electronic note-takers and other support professionals (they follow the same rules: DBS, right to work, insurance and 2 referees)'),
+             body=P('Nine short steps, about 10 minutes: application type, details, work, registration, availability, insurance, DBS, documents and declaration. There are three types:')
+             + UL('<b>Interpreter</b>: they say whether they are an <b>RSLI</b> (registered) or <b>TSLI</b> (trainee). Deaf interpreters apply here too', '<b>CSW</b>, and other support professionals', '<b>Electronic note-taker</b>: the same rules as CSWs (DBS, right to work, insurance and 2 referees)')
+             + P('Specialisms are medical, education, employment and conferences. Legal, mental health and social care aren\'t offered.'),
              where='Website → <b>Interpreters → Apply</b>'),
         dict(who='system', icon='cloud', short='Saved to CRM', title='Everything lands in CRM',
-             body=UL('A CRM contact is created or updated with every answer', 'Documents go into the contact\'s file fields', 'Tags show the type: <b>lsp-rsli</b>, <b>lsp-tsli</b>, <b>lsp-csw</b>, <b>lsp-deaf-interpreter</b>', 'A note holds the full application, with a CHECK line if DBS isn\'t Enhanced', 'The applicant gets a "Thanks for applying" email with their reference'),
+             body=UL('A CRM contact is created or updated with every answer', 'Documents go into the contact\'s file fields', 'Tags show the type: <b>lsp-app-interpreter</b>, <b>lsp-app-csw</b> or <b>lsp-app-notetaker</b>, and the level: <b>lsp-rsli</b> or <b>lsp-tsli</b>', 'A note holds the full application, with a CHECK line if DBS isn\'t Enhanced', 'The applicant gets a "Thanks for applying" email with their reference'),
              where='CRM → <b>Contacts</b> (search the name or tag)'),
+        dict(who='team', icon='check', short='Track status', title='Every application has a status',
+             body=P('Bookings page → <b>Interpreters, CSWs &amp; note-takers → Applications</b> lists everyone who has applied, with what they applied as (including RSLI or TSLI) and a status:')
+             + UL('<b>New</b>: not looked at yet', '<b>On hold</b>: waiting for something, such as a missing document or a reference', '<b>Rejected</b>: not going ahead. This doesn\'t email them', '<b>Approved</b>: added to the portals')
+             + P('Change it with the buttons on each row. You can add a reason, and the status and reason go on their CRM contact as a tag and a note.'),
+             where='Bookings page → <b>Applications</b>'),
         dict(who='team', icon='shield', short='Check compliance', title='Check the paperwork',
              body=UL('NRCPD (or other) registration and expiry. <b>Look them up on the public NRCPD register</b> and check the name, number and expiry match', 'Enhanced DBS. If they\'re on the DBS Update Service, <b>run the free online status check</b> with their certificate number', 'Professional indemnity insurance of at least £1 million, in their name, with the expiry they gave', 'Qualifications, CV and ID photo', 'CSWs: references and right to work'),
              where='CRM contact → files and note'),
         dict(who='team', icon='video', short='Onboarding call', title='Onboarding call',
              body=P('A short call to welcome them, agree rates and explain offers, the app and timesheets. Send anything missing back to them first.')),
         dict(who='team', icon='key', short='Add to portals', title='Add them to the portals',
-             body=P('On the Bookings page, <b>Interpreters, CSWs &amp; note-takers → Add</b>, then choose them under <b>Fill from an application</b>. Their details, services, specialisms and NRCPD, DBS and insurance dates fill in from the CRM. Tick what they work as (interpreter, CSW or note-taker), set <b>RSLI</b> or <b>TSLI</b> for interpreters, add anything missing, and save.')
+             body=P('In <b>Applications</b>, press <b>Approve &amp; add</b> on their row (or use <b>Add</b> and choose them under <b>Fill from an application</b>). Their details, what they work as (interpreter, CSW or note-taker), <b>RSLI</b> or <b>TSLI</b>, services, specialisms and NRCPD, DBS and insurance dates fill in from the application. Check it, add anything missing, and save. Saving marks the application <b>Approved</b>.')
              + P('They can then sign in to the interpreter portal and the app with a code sent to that email.'),
              where='Bookings page → <b>Interpreters, CSWs &amp; note-takers</b>'),
         dict(who='system', icon='bell', short='Stay compliant', title='Keeping them compliant',
@@ -163,15 +169,17 @@ GUIDES['applications'] = dict(
              + UL('It appears on the Bookings page under <b>Documents to check</b>, and the file and a note go on their CRM contact', 'Open the file and run the same checks as above: NRCPD register, DBS Update Service, insurance in their name', '<b>Accept</b> updates their dates in the portals and the CRM. <b>Send back</b> asks them to upload again, with your reason'),
              where='Bookings page → <b>Documents to check</b>'),
     ],
-    lanes=[('applicant', ['Applies with documents', 'Replies with anything missing', 'Joins the onboarding call', 'Uploads renewed documents in their portal']),
-           ('team', ['Checks registration, DBS and insurance', 'Contacts referees (CSWs)', 'Runs the onboarding call', 'Adds them to the portals', 'Checks and accepts renewed documents']),
+    lanes=[('applicant', ['Applies as an interpreter (RSLI or TSLI), CSW or note-taker', 'Replies with anything missing', 'Joins the onboarding call', 'Uploads renewed documents in their portal']),
+           ('team', ['Sets the status: new, on hold, rejected or approved', 'Checks registration, DBS and insurance', 'Contacts referees (CSWs)', 'Runs the onboarding call', 'Adds them to the portals', 'Checks and accepts renewed documents']),
            ('system', ['Saves the application to CRM', 'Sends the confirmation email', 'Flags expiring documents', 'Reminds them 60, 30 and 7 days before a document expires', 'Lowers matches if NRCPD has expired'])],
     rules_sub='What every interpreter or CSW needs before their first job.',
     rules=[('shield', 'Enhanced', 'DBS', 'Enhanced DBS for everyone. The note flags it if not.'),
            ('pound', '£1m', 'Insurance', 'Professional indemnity insurance of at least £1 million.'),
            ('doc', 'In date', 'Registration', 'NRCPD or equivalent registration, with expiry date recorded.'),
            ('users', '2', 'References', 'CSWs and notetakers give two referees.')],
-    faq=[('A document is missing or blurry', P('Reply to the applicant and ask them to send it. Add it to their CRM contact when it arrives.')),
+    faq=[('A document is missing or blurry', P('Reply to the applicant and ask them to send it, and put the application <b>On hold</b> so everyone knows it\'s waiting. Add the document to their CRM contact when it arrives.')),
+         ('An application shows no RSLI or TSLI', P('Older applications didn\'t ask. Check the NRCPD register and choose the level on the form before saving. A TSLI isn\'t offered operations, mental health, legal or police work.')),
+         ('Does rejecting someone tell them?', P('No. It only sets the status and adds a note on their CRM contact. Email them from the CRM if you want to let them know.')),
          ('They can\'t sign in to the portal', P('Check they were added on the Bookings page with the exact email they are using.')),
          ('Their DBS or insurance has expired', P('Ask them to upload the new certificate in their portal, then check and accept it under Documents to check. Until then they will show in Needs attention.')),
          ('Can I change when document reminders go out?', P('Yes. Bookings page → <b>Booking messages → Document reminders</b>, in days before expiry (0 = the day it expires). Someone added with only 20 days left gets the 30-day reminder, not all of them.')),

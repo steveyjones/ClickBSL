@@ -953,8 +953,8 @@ function VIEW(D) {
   </div>
   <div class="card" style="margin-top:16px"><h2>Confirmed, next 14 days</h2>${upcoming.length ? `<table><tr><th>When</th><th>Client</th><th>Interpreter</th><th>Type</th><th>Where</th><th>Status</th></tr>
     ${upcoming.map(b => `<tr><td><b>${when(b)}</b><div class="muted small">${esc(b.reference)}</div></td><td>${esc(b.client_name || '')}</td><td>${esc(b.interpreter_name || '')}${b.coworker_name ? '<div class="muted small">+ ' + esc(b.coworker_name) + '</div>' : ''}</td><td>${svc(b.service)}</td><td>${where(b)}</td><td>${badge(b.status)}</td></tr>`).join('')}</table>` : '<div class="empty">Nothing confirmed in the next 14 days.</div>'}</div>  ${seriesCard(D)}${paymentsCard(D)}${messagesCard(D)}
-  <div class="card" style="margin-top:16px"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Interpreters, CSWs &amp; note-takers</h2><button class="sm" data-act="team-new">${S.ui.teamNew ? 'Close' : 'Add interpreter, CSW or note-taker'}</button></div>
-    ${docsCard(D)}
+  <div class="card" style="margin-top:16px"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Interpreters, CSWs &amp; note-takers</h2><div class="row"><button class="sm sec" data-act="apps-open">${S.ui.appsOpen ? 'Hide applications' : 'Applications'}</button><button class="sm" data-act="team-new">${S.ui.teamNew ? 'Close' : 'Add interpreter, CSW or note-taker'}</button></div></div>
+    ${docsCard(D)}${S.ui.appsOpen ? appsCard() : ''}
     ${S.ui.teamNew ? `${S.ui.editId ? `<h3 style="margin:14px 0 0">Editing ${esc([S.ui.pre.first_name, S.ui.pre.last_name].filter(Boolean).join(' '))}</h3>` : appPicker()}<div class="grid g3" style="margin:14px 0">
       <input id="tn-first" placeholder="First name" value="${pv('first_name')}"><input id="tn-last" placeholder="Last name" value="${pv('last_name')}"><input id="tn-email" type="email" placeholder="Email (used to sign in)" value="${pv('email')}">
       <input id="tn-phone" placeholder="Mobile" value="${pv('phone')}"><select id="tn-gender"><option value="">Gender (optional)</option><option value="female" ${pv('gender') === 'female' ? 'selected' : ''}>Female</option><option value="male" ${pv('gender') === 'male' ? 'selected' : ''}>Male</option></select><input id="tn-postcode" placeholder="Base postcode" value="${pv('base_postcode')}">
@@ -984,15 +984,40 @@ function docsCard(D) {
     <p class="muted small" style="margin:6px 0 0">Check the file matches the expiry date before accepting. Accepting updates their record and the CRM.</p></div>`;
 }
 const pv = k => esc(S.ui.pre && S.ui.pre[k] != null ? S.ui.pre[k] : '');
+const APP_STATUS = { new: ['', 'New'], on_hold: ['a', 'On hold'], rejected: ['r', 'Rejected'], approved: ['g', 'Approved'] };
+const appWho = x => [...(x.professions || []).map(v => supShort(v)), x.interpreter_level].filter(Boolean).join(' · ') || esc(x.app_type || 'Applicant');
+async function loadApps() {
+  S.ui.apps = 'loading'; draw();
+  try {
+    const { data, error } = await sb.functions.invoke('lsp-applicants');
+    S.ui.apps = error || !data || data.error ? { error: (data && data.error) || (error && error.message) || 'unknown' } : data.applicants;
+  } catch (e) { S.ui.apps = { error: e.message || String(e) }; }
+}
+// every application from the website, with its status: New, On hold, Rejected or Approved (added to the portals)
+function appsCard() {
+  const a = S.ui.apps;
+  const box = inner => `<div style="margin:14px 0;padding:12px 14px;border-radius:12px;background:#f3f6fb"><div class="row" style="justify-content:space-between"><b>Applications</b>${Array.isArray(a) ? `<label class="small"><input type="checkbox" data-change="apps-all" ${S.ui.appsAll ? 'checked' : ''}> Show approved and rejected</label>` : ''}</div>${inner}</div>`;
+  if (a === 'loading' || !a) return box('<p class="small muted" style="margin:6px 0 0">Loading applications from the CRM…</p>');
+  if (a.error) return box(`<p class="small muted" style="margin:6px 0 0">Couldn't load applications from the CRM (${esc(a.error)}).</p>`);
+  const order = { new: 0, on_hold: 1, approved: 2, rejected: 3 };
+  const list = a.filter(x => S.ui.appsAll || ['new', 'on_hold'].includes(x.status)).sort((x, y) => order[x.status] - order[y.status] || String(y.app_date || y.added || '').localeCompare(String(x.app_date || x.added || '')));
+  const counts = Object.keys(APP_STATUS).map(k => [k, a.filter(x => x.status === k).length]).filter(([, n]) => n).map(([k, n]) => `${n} ${APP_STATUS[k][1].toLowerCase()}`).join(' · ');
+  return box(`<div class="small muted" style="margin:4px 0 8px">${counts || 'No applications yet.'}</div>${list.length ? `<table><tr><th>Applicant</th><th>Applying as</th><th>Applied</th><th>Status</th><th></th></tr>
+    ${list.map(x => { const [c, w] = APP_STATUS[x.status] || APP_STATUS.new; const id = esc(x.contact_id); return `<tr><td><b>${esc([x.first_name, x.last_name].filter(Boolean).join(' ') || x.email)}</b><div class="muted small">${esc(x.email)}${x.base_postcode ? ' · ' + esc(x.base_postcode) : ''}</div></td>
+      <td class="small">${appWho(x)}${x.app_ref ? `<div class="muted small">${esc(x.app_ref)}</div>` : ''}</td><td class="small">${x.app_date || x.added ? new Date(x.app_date || x.added).toLocaleDateString('en-GB') : ''}</td><td><span class="b ${c}">${w}</span></td>
+      <td style="text-align:right;white-space:nowrap">${x.already_added ? '<span class="muted small">In the portals</span>' : `<button class="sm" data-act="app-add" data-id="${id}">Approve &amp; add</button> ${x.status !== 'on_hold' ? `<button class="sm sec" data-act="app-st" data-st="on_hold" data-id="${id}">On hold</button> ` : ''}${x.status !== 'rejected' ? `<button class="sm sec" data-act="app-st" data-st="rejected" data-id="${id}">Reject</button>` : ''}${x.status !== 'new' ? ` <button class="sm sec" data-act="app-st" data-st="new" data-id="${id}">Back to new</button>` : ''}`}</td></tr>`; }).join('')}</table>` : '<div class="empty">Nothing waiting. Tick "Show approved and rejected" to see the rest.</div>'}
+    <p class="muted small" style="margin:6px 0 0">Check NRCPD, DBS and insurance on the CRM contact first. <b>Approve &amp; add</b> fills the form below from the application; saving it marks the application approved. The status and a note go on their CRM contact. Rejecting doesn't email them.</p>`);
+}
 function appPicker() {
   const a = S.ui.apps;
   if (a === 'loading') return '<p class="small muted" style="margin:14px 0 0">Loading applications from the CRM…</p>';
   if (!a) return '';
   if (a.error) return `<p class="small muted" style="margin:14px 0 0">Couldn't load applications from the CRM (${esc(a.error)}). You can still type the details in.</p>`;
   if (!a.length) return '<p class="small muted" style="margin:14px 0 0">No applications in the CRM yet.</p>';
-  const opt = x => `<option value="${esc(x.contact_id)}"${x.already_added ? ' disabled' : ''}${S.ui.pre && S.ui.pre.contact_id === x.contact_id ? ' selected' : ''}>${esc([x.first_name, x.last_name].filter(Boolean).join(' '))} · ${esc(x.app_type || 'Applicant')}${x.app_ref ? ' · ' + esc(x.app_ref) : ''}${x.app_date ? ' · ' + new Date(x.app_date).toLocaleDateString('en-GB') : ''}${x.already_added ? ' (already added)' : ''}</option>`;
+  const open = a.filter(x => x.status !== 'rejected' || (S.ui.pre && S.ui.pre.contact_id === x.contact_id));
+  const opt = x => `<option value="${esc(x.contact_id)}"${x.already_added ? ' disabled' : ''}${S.ui.pre && S.ui.pre.contact_id === x.contact_id ? ' selected' : ''}>${esc([x.first_name, x.last_name].filter(Boolean).join(' '))} · ${appWho(x)}${x.status === 'on_hold' ? ' · on hold' : ''}${x.app_ref ? ' · ' + esc(x.app_ref) : ''}${x.app_date ? ' · ' + new Date(x.app_date).toLocaleDateString('en-GB') : ''}${x.already_added ? ' (already added)' : ''}</option>`;
   return `<label class="small" style="display:block;margin-top:14px"><b>Fill from an application</b> <span class="muted">— picks up their details, registration, DBS and insurance dates from the CRM</span><br>
-    <select id="tn-app" data-change="tn-app" style="margin-top:6px;max-width:640px"><option value="">Choose an applicant…</option>${a.map(opt).join('')}</select></label>`;
+    <select id="tn-app" data-change="tn-app" style="margin-top:6px;max-width:640px"><option value="">Choose an applicant…</option>${open.map(opt).join('')}</select></label>`;
 }
 
 async function ACT(act, t) {
@@ -1043,13 +1068,26 @@ async function ACT(act, t) {
     if (error) return flash(error.message, true);
     await load(); return flash(ok ? 'Accepted. The new date is on their record and in the CRM.' : 'Sent back to the interpreter.');
   }
+  if (act === 'apps-open') { S.ui.appsOpen = !S.ui.appsOpen; if (S.ui.appsOpen) await loadApps(); return draw(); }
+  if (act === 'apps-all') { S.ui.appsAll = t.checked; return draw(); }
+  if (act === 'app-st') {
+    const x = Array.isArray(S.ui.apps) && S.ui.apps.find(y => y.contact_id === t.dataset.id); if (!x) return;
+    const st = t.dataset.st, nm = [x.first_name, x.last_name].filter(Boolean).join(' ') || x.email;
+    const note = st === 'new' ? '' : prompt(`${st === 'rejected' ? 'Reject' : 'Put on hold'}: ${nm}. Add a reason for the CRM note (optional). This doesn't email them.`, '');
+    if (note === null) return;
+    const { data, error } = await sb.functions.invoke('lsp-applicants', { body: { action: 'set_status', contact_id: x.contact_id, status: st, note } });
+    if (error || data?.error) return flash((data && data.error) || error.message, true);
+    x.status = st; draw(); return flash(`${nm}: ${APP_STATUS[st][1].toLowerCase()}. Noted on their CRM contact.`);
+  }
+  if (act === 'app-add') {
+    S.ui.teamNew = true; S.ui.editId = null; draw();
+    const sel = root.querySelector('#tn-app'); if (sel) { sel.value = t.dataset.id; await ACT('tn-app', sel); }
+    root.querySelector('#tn-first')?.scrollIntoView({ block: 'center' }); return;
+  }
   if (act === 'team-new') {
-    S.ui.teamNew = S.ui.editId ? false : !S.ui.teamNew; S.ui.editId = null; S.ui.appContact = null; S.ui.pre = null; S.ui.apps = S.ui.teamNew ? 'loading' : null; draw();
+    S.ui.teamNew = S.ui.editId ? false : !S.ui.teamNew; S.ui.editId = null; S.ui.appContact = null; S.ui.pre = null; draw();
     if (S.ui.teamNew) {
-      try {
-        const { data, error } = await sb.functions.invoke('lsp-applicants');
-        S.ui.apps = error || !data || data.error ? { error: (data && data.error) || (error && error.message) || 'unknown' } : data.applicants;
-      } catch (e) { S.ui.apps = { error: e.message || String(e) }; }
+      await loadApps();
       const keep = {}; root.querySelectorAll('[id^="tn-"]').forEach(x => { if (x.id !== 'tn-app') keep[x.id] = x.value; });
       draw(); Object.entries(keep).forEach(([k, v]) => { const x = root.querySelector('#' + k); if (x && v) x.value = v; });
     }
@@ -1057,8 +1095,8 @@ async function ACT(act, t) {
   }
   if (act === 'tn-app') {
     const a = Array.isArray(S.ui.apps) && S.ui.apps.find(x => x.contact_id === t.value);
-    S.ui.pre = a ? { ...a, professions: (t => /csw|communication support/i.test(t) ? (/interpreter/i.test(t) ? ['interpreter', 'csw'] : ['csw']) : ['interpreter'])([a.app_type || '', ...(a.works_as || [])].join(' ')) } : null; S.ui.appContact = a ? a.contact_id : null; draw(); if (!a) return;
-    const gaps = [!a.nrcpd_expiry && 'NRCPD', !a.dbs_expiry && 'DBS', !a.insurance_expiry && 'insurance'].filter(Boolean);
+    S.ui.pre = a ? { ...a, professions: a.professions || ['interpreter'], interpreter_level: a.interpreter_level || '' } : null; S.ui.appContact = a ? a.contact_id : null; draw(); if (!a) return;
+    const gaps = [(a.professions || []).includes('interpreter') && !a.nrcpd_expiry && 'NRCPD', !a.dbs_expiry && 'DBS', !a.insurance_expiry && 'insurance', (a.professions || []).includes('interpreter') && !a.interpreter_level && 'RSLI/TSLI level'].filter(Boolean);
     return flash(`Filled from ${a.app_ref || 'the application'}. Check the details before saving${gaps.length ? ` — no ${gaps.join(', ')} date on the application` : ''}.`);
   }
   if (act === 'team-save') {
@@ -1079,6 +1117,10 @@ async function ACT(act, t) {
     const { data: existing } = await sb.from('people').select('id, roles').ilike('email', email).maybeSingle();
     if (existing) { await q(sb.from('people').update({ ...row, roles: [...new Set([...(existing.roles || []), 'interpreter'])] }).eq('id', existing.id)); }
     else await q(sb.from('people').insert(row));
+    if (S.ui.appContact) { // adding someone from an application approves it (status tag + note on the CRM contact)
+      const ap = Array.isArray(S.ui.apps) && S.ui.apps.find(y => y.contact_id === S.ui.appContact);
+      try { await sb.functions.invoke('lsp-applicants', { body: { action: 'set_status', contact_id: S.ui.appContact, status: 'approved', note: 'Added to the portals' } }); if (ap) { ap.status = 'approved'; ap.already_added = true; } } catch (e) { /* the person is saved either way */ }
+    }
     S.ui.teamNew = false; S.ui.pre = null; S.ui.appContact = null; await load(); return flash('Saved. They can now sign in to the professional portal.');
   }
   if (act === 'approve') {
