@@ -33,6 +33,7 @@ create table if not exists public.support_agents (
 alter table public.support_agents enable row level security;
 create policy support_agents_staff on public.support_agents for all to authenticated
   using (private.is_staff()) with check (private.is_staff());
+grant select on public.support_agents to authenticated; -- this project doesn't grant table access by default
 
 -- ---------- requests: feedback, messages and live calls ----------
 create table if not exists public.support_requests (
@@ -60,6 +61,7 @@ create index if not exists support_requests_open on public.support_requests (sta
 alter table public.support_requests enable row level security;
 create policy support_requests_read on public.support_requests for select to authenticated
   using (person_id = (private.me()).id or private.is_staff());
+grant select on public.support_requests to authenticated; -- writes go through the functions below
 -- all writes go through the functions below
 
 -- realtime, so the waiting client sees "answered" straight away
