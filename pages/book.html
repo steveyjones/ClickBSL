@@ -513,6 +513,9 @@ var STEPS=[
  {id:'when',ic:'cal',sum:'Date & time',type:'when',show:booking,title:'When do you need them?'},
  {id:'repeat',ic:'repeat',sum:'Repeats',show:booking,title:'Is this a one-off?',opts:[
    ['once','Just this once','','one'],['weekly','Every week','Same day and time','repeat'],['fortnightly','Every two weeks','Same day and time','repeat'],['monthly','Every month','Same day and time','repeat']],two:true},
+ {id:'until',ic:'cal',sum:'Until',show:function(a){return booking(a)&&!!a.repeat&&a.repeat!=='once'},title:'How long should it repeat for?',sub:'Each session becomes its own booking. You can cancel one session, or all the rest, at any time.',opts:[
+   ['6','6 sessions','','repeat'],['12','12 sessions','','repeat'],['date','Until a date','The last session is on or before this date','cal'],['ongoing','Until I tell you to stop','We keep your sessions booked 12 weeks ahead','repeat']],two:true,
+   reveal:{'date':[['until_date','Last date','',1,'','date']]}},
  {id:'where',ic:'pin',sum:'Address',type:'fields',show:function(a){return booking(a)&&mode(a)==='onsite'},title:function(a){return 'Where should the '+who_(a)+' go?'},fields:[
    ['addr','Address','Building name and street',1],['town','Town or city','',1,'half'],['pc','Postcode','',1,'half'],['ask','Who should they ask for when they arrive?','Name and room, e.g. Dr Patel, Room 4',0]]},
  {id:'platform',ic:'video',sum:'Call on',show:function(a){return booking(a)&&mode(a)==='remote'},title:'Where will the call happen?',opts:[
@@ -577,7 +580,7 @@ function answerOf(st){var a=S.a;
   if(st.type==='files'){var n=Object.keys(S.files).filter(function(k){return S.files[k]}).length;return n?n+' file'+(n>1?'s':''):''}
   if(st.type==='multi')return [(a.access||[]).join(', '),a.access_other].filter(Boolean).join('; ');
   if(st.type==='notes')return a.notes?(a.notes.length>60?a.notes.slice(0,60)+'…':a.notes):'';
-  if(st.opts){var v=a[st.id];if(!v)return '';var t=label(st,v);if(st.id==='how'&&a.gridSup&&mode(a))t+=' · '+(a.support==='csw'?'CSW':'BSL interpreter');if(v==='A specific interpreter'&&a.iname)t=a.iname;if(st.id==='pay'&&v==='Access to Work'&&a.atw)t+=' · '+a.atw;return t}
+  if(st.opts){var v=a[st.id];if(!v)return '';var t=label(st,v);if(st.id==='how'&&a.gridSup&&mode(a))t+=' · '+(a.support==='csw'?'CSW':'BSL interpreter');if(v==='A specific interpreter'&&a.iname)t=a.iname;if(st.id==='until'&&v==='date'&&a.until_date)t='Until '+new Date(a.until_date+'T12:00').toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'});if(st.id==='pay'&&v==='Access to Work'&&a.atw)t+=' · '+a.atw;return t}
   return ''}
 
 /* ---------- rendering ---------- */
@@ -667,6 +670,7 @@ function validate(st){var a=S.a;
     if(v&&f[5]==='email'&&!/^\S+@\S+\.\S+$/.test(v))return 'Please check the '+f[1].toLowerCase()+'.';
     if(v&&f[5]==='tel'&&v.replace(/\D/g,'').length<10)return 'Please check the '+f[1].toLowerCase()+'.';
     if(v&&(f[0]==='pc')&&!PC.test(v))return 'Please check the postcode.'}
+  if(st.id==='until'&&a.until==='date'&&a.until_date&&a.day&&a.until_date<a.day)return 'The last date is before the first session.';
   if(st.type==='when'){if(!a.day)return 'Please pick a date.';if(!a.time)return 'Please pick a start time.';if(!a.dur)return 'Please choose how long.'}
   if(st.type==='files')for(var j=0;j<st.files.length;j++){var ff=st.files[j],c=S.files[ff[0]];if(ff[2]&&ff[2](a)&&!c)return 'Please add your '+ff[1].toLowerCase()+'.';if(c&&c.size>10*1024*1024)return ff[1]+' is larger than 10MB.'}
   return ''}
@@ -693,7 +697,7 @@ function submit(){var a=S.a;if(S.busy)return;
       interp:{'Anyone available':'any','A specific interpreter':'specific','Female interpreter':'female','Male interpreter':'male'},
       pay:{'Access to Work':'atw','Employer or organisation':'employer','NHS or public body':'public_body','ClickBSL minutes':'minutes','Pay myself':'self_pay'}};
     add('route','book');add('service',mode(a));add('support_type',a.support||'interpreter');add('who',a.who);add('appointment_type',K.why[a.why]);
-    add('start_date',a.day);add('start_time',a.time);add('duration_minutes',a.dur);add('repeats',a.repeat||'once');
+    add('start_date',a.day);add('start_time',a.time);add('duration_minutes',a.dur);add('repeats',a.repeat||'once');if(a.repeat&&a.repeat!=='once'){if(/^\d+$/.test(a.until||''))add('repeat_count',a.until);if(a.until==='date')add('repeat_until',a.until_date)}
     add('address',a.addr);add('town',a.town);add('postcode',a.pc);add('ask_for',a.ask);
     add('platform',K.platform[a.platform]);add('meeting_link',a.link);add('call_number',a.callno);
     add('interpreter_preference',K.interp[a.interp]);add('preferred_interpreter',a.iname);

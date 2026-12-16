@@ -156,7 +156,7 @@ Deno.serve(async (req) => {
   add("Organisation", d("organisation")); add("Sector", d("sector")); add("Interested in", d("needs").split("|").join(", ")); add("How often", d("frequency"));
   if (route === "book") {
     add("Service", d("service") === "onsite" ? "In person" : "Online"); add("Support", d("support_type") || "interpreter"); add("For", d("who"));
-    add("Appointment", d("appointment_type")); add("When", `${d("start_date")} ${d("start_time")}, ${d("duration_minutes")} min, repeats ${d("repeats") || "once"}`);
+    add("Appointment", d("appointment_type")); add("When", `${d("start_date")} ${d("start_time")}, ${d("duration_minutes")} min, repeats ${d("repeats") || "once"}${d("repeats") && d("repeats") !== "once" ? (d("repeat_count") ? `, ${d("repeat_count")} sessions` : d("repeat_until") ? `, until ${d("repeat_until")}` : ", until cancelled") : ""}`);
     add("Where", [d("address"), d("town"), d("postcode").toUpperCase(), d("ask_for") && `ask for ${d("ask_for")}`].filter(Boolean).join(", "));
     add("Platform", d("platform")); add("Meeting link", d("meeting_link")); add("Phone call to", d("call_number"));
     add("Interpreter preference", [d("interpreter_preference"), d("preferred_interpreter")].filter(Boolean).join(": "));
@@ -205,6 +205,7 @@ Deno.serve(async (req) => {
       reference, status: "requested", source: "web_form", client_id: personId,
       service: d("service"), support_type: pick(d("support_type"), B.support, "interpreter"), appointment_type: pick(d("appointment_type"), B.appointment, "other"),
       start_date: d("start_date"), start_time: d("start_time"), duration_minutes: dur, repeats: pick(d("repeats"), B.repeats, "once"),
+      repeat_count: /^\d{1,3}$/.test(d("repeat_count")) ? Number(d("repeat_count")) : null, repeat_until: /^\d{4}-\d{2}-\d{2}$/.test(d("repeat_until")) ? d("repeat_until") : null,
       address: d("address"), town: d("town"), postcode: d("postcode").toUpperCase(), ask_for: d("ask_for"),
       platform: d("service") === "remote" ? pick(d("platform"), B.platform, "clickbsl_video") : null, meeting_link: d("meeting_link"),
       interpreter_preference: pick(d("interpreter_preference"), B.pref, "any"), preferred_interpreter: d("preferred_interpreter"),
