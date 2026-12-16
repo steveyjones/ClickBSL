@@ -1,0 +1,368 @@
+<!-- ClickBSL tester guide (Demos and Helps > Guide - Testing). Loaded live by its ghl-snippets loader. Source of the content: edit here, commit, live in ~5 min. -->
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+#cbtg{color-scheme:light;position:fixed!important;inset:0!important;z-index:2147483000;overflow-y:auto;overflow-x:hidden;
+--ink:#04193F;--bg:#ffffff;--mist:#F2F5FB;--panel:#ffffff;
+--blue:#004899;--pink:#E6007E;--pinkt:#C2006A;--muted:#4A5878;--line:#d9e1ef;
+--ok:#0f7a4a;--warn:#a35a00}
+#cbtg,#cbtg *{box-sizing:border-box;min-width:0}
+#cbtg{scroll-padding-top:72px}
+#cbtg{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Montserrat,"Segoe UI",Arial,sans-serif;overflow-x:clip}
+#cbtg a{color:var(--blue);font-weight:600}
+#cbtg h1,#cbtg h2,#cbtg h3{line-height:1.08;margin:0 0 .4em}
+#cbtg h2{font-size:clamp(26px,3.4vw,38px);font-weight:800}
+#cbtg h3{font-size:19px;font-weight:700}
+#cbtg p{margin:0 0 1em;max-width:68ch}
+#cbtg .band{padding-block:clamp(32px,5vw,72px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+#cbtg .in{max-width:1180px;margin:0 auto}
+#cbtg .muted{color:var(--muted)}
+#cbtg .small{font-size:14px}
+#cbtg /* hero */
+.hero{background:#04193F;color:#fff;padding-top:22px}
+#cbtg .hero .top{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:clamp(24px,4vw,48px)}
+#cbtg .hero .top img{height:30px;width:auto}
+#cbtg .hero .tag{font-size:14px;color:#c9d6f2}
+#cbtg .hgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:clamp(24px,4vw,56px);align-items:center}
+#cbtg .hero h1{font-size:clamp(34px,5vw,52px);font-weight:800;color:#fff}
+#cbtg .hero p{color:#dbe4f7;font-size:17px}
+#cbtg .hero .btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}
+#cbtg .btn{display:inline-flex;align-items:center;min-height:44px;padding:10px 18px;border-radius:999px;background:var(--pink);color:#fff;text-decoration:none;font-weight:700;font-size:15px;border:0;cursor:pointer;font-family:inherit}
+#cbtg .btn.alt{background:transparent;border:2px solid #fff}
+#cbtg .btn:focus-visible,#cbtg button:focus-visible,#cbtg input:focus-visible,#cbtg select:focus-visible,#cbtg textarea:focus-visible,#cbtg a:focus-visible{outline:3px solid #7fb2ff;outline-offset:2px}
+#cbtg .quiet{margin-top:22px;border-left:4px solid var(--pink);padding:10px 14px;background:#0b2552;border-radius:0 12px 12px 0;font-size:15px;color:#e8eefb;max-width:60ch}
+#cbtg /* drawn dashboard */
+.stage{position:relative;padding-bottom:28px}
+#cbtg .win{background:#fff;color:#04193F;border-radius:14px;box-shadow:0 24px 50px rgba(0,0,0,.35);overflow:hidden;font-size:12px}
+#cbtg .win .bar{display:flex;align-items:center;gap:6px;background:#04193F;padding:8px 12px;border-bottom:3px solid #E6007E}
+#cbtg .win .bar i{width:9px;height:9px;border-radius:50%;background:#2c4a80}
+#cbtg .win .bar b{color:#fff;font-size:12px;margin-left:8px}
+#cbtg .win .bar span{margin-left:auto;color:#9fb3d9;font-size:11px}
+#cbtg .win .body{padding:14px;display:grid;grid-template-columns:1.1fr 1fr;gap:10px}
+#cbtg .win h4{margin:0 0 6px;font-size:13px}
+#cbtg .card{background:#F2F5FB;border-radius:10px;padding:10px}
+#cbtg .row{display:flex;justify-content:space-between;gap:6px;padding:5px 0;border-top:1px solid #dfe6f3}
+#cbtg .row:first-of-type{border-top:0}
+#cbtg .pill{border-radius:999px;padding:1px 8px;font-size:10.5px;font-weight:700;white-space:nowrap}
+#cbtg .p-r{background:#ffe0ee;color:#C2006A}
+#cbtg .p-g{background:#dcf3e7;color:#0f7a4a}
+#cbtg .p-a{background:#fff0d6;color:#8a4b00}
+#cbtg .match{display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid #dfe6f3}
+#cbtg .match .av{width:24px;height:24px;border-radius:50%;background:#004899;color:#fff;display:grid;place-items:center;font-weight:700;font-size:11px;flex:none}
+#cbtg .match .pt{margin-left:auto;font-weight:700;color:#004899}
+#cbtg .meter{height:6px;border-radius:6px;background:#dfe6f3;margin-top:3px}
+#cbtg .meter i{display:block;height:100%;border-radius:6px;background:#004899}
+#cbtg .phone{position:absolute;right:-6px;bottom:0;width:36%;max-width:170px;background:#04193F;border-radius:22px;padding:8px;box-shadow:0 18px 40px rgba(0,0,0,.45)}
+#cbtg .phone .scr{background:#fff;color:#04193F;border-radius:15px;padding:10px 9px;font-size:10.5px;min-height:210px}
+#cbtg .phone .scr b{display:block;font-size:13px;margin-bottom:6px}
+#cbtg .offer{background:#F2F5FB;border-radius:8px;padding:7px;margin-bottom:6px}
+#cbtg .offer .go{display:inline-block;margin-top:5px;background:#E6007E;color:#fff;border-radius:999px;padding:2px 10px;font-weight:700}
+#cbtg .lbl{position:absolute;font-size:12px;font-weight:700;background:#E6007E;color:#fff;border-radius:999px;padding:3px 10px;white-space:nowrap}
+#cbtg /* section nav */
+.nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+#cbtg .nav .scroll{display:flex;gap:4px;max-width:1180px;margin:0 auto;padding:8px max(5vw,16px)}
+#cbtg .nav a{flex:none;padding:8px 12px;border-radius:999px;text-decoration:none;font-size:14px;color:var(--ink);white-space:nowrap}
+#cbtg .nav a:hover{background:var(--mist)}
+#cbtg /* steps */
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;counter-reset:s;margin-top:22px}
+#cbtg .step{background:var(--mist);border-radius:16px;padding:18px;position:relative}
+#cbtg .step .n{display:grid;place-items:center;width:38px;height:38px;border-radius:50%;background:var(--pink);color:#fff;font-weight:800;margin-bottom:10px}
+#cbtg .step p{font-size:15px;margin:0}
+#cbtg .step .scr2{margin-top:12px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px;font-size:13px}
+#cbtg .fake{display:block;border:1px solid var(--line);border-radius:8px;padding:6px 8px;margin:5px 0;color:var(--muted);background:var(--bg)}
+#cbtg .fakebtn{display:inline-block;background:#004899;color:#fff;border-radius:8px;padding:5px 10px;font-weight:700;font-size:12px}
+#cbtg .later{margin-top:18px;display:flex;flex-wrap:wrap;align-items:center;gap:10px;font-weight:600}
+#cbtg .later span{background:var(--panel);border:2px solid var(--blue);border-radius:999px;padding:6px 14px}
+#cbtg .later em{font-style:normal;color:var(--pinkt);font-weight:800}
+#cbtg .tips{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin-top:20px}
+#cbtg .tip{border-top:3px solid var(--line);padding-top:12px;font-size:15px}
+#cbtg .tip b{display:block;margin-bottom:2px}
+#cbtg /* rules */
+.rules{background:var(--mist)}
+#cbtg .rgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px;margin-top:18px}
+#cbtg .rule{background:var(--panel);border-radius:16px;padding:18px}
+#cbtg .rule.no{box-shadow:inset 0 0 0 2px var(--pink)}
+#cbtg .rule .k{font-weight:800;font-size:13px;color:var(--pinkt);margin-bottom:4px}
+#cbtg .rule.yes .k{color:var(--ok)}
+#cbtg .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+#cbtg .chip{background:var(--mist);border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-size:13.5px;font-weight:600}
+#cbtg /* dashboards */
+.dash{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:18px;margin-top:22px}
+#cbtg .d{border:1px solid var(--line);border-radius:18px;overflow:hidden;background:var(--panel);display:flex;flex-direction:column}
+#cbtg .d .hd{padding:18px 18px 14px;color:#fff}
+#cbtg .d .hd h3{color:#fff;margin:0}
+#cbtg .d .hd p{margin:4px 0 0;color:#e5ecfb;font-size:14px}
+#cbtg .d4 .hd{background:#0a6e7a}
+#cbtg .d1 .hd{background:#004899}
+#cbtg .d2 .hd{background:#04193F}
+#cbtg .d3 .hd{background:#C2006A}
+#cbtg .d ul{margin:0;padding:14px 18px 6px 34px;font-size:15px}
+#cbtg .d li{margin-bottom:8px}
+#cbtg .d .ft{margin-top:auto;padding:12px 18px 18px;display:flex;flex-wrap:wrap;gap:8px}
+#cbtg .d .ft a{font-size:14px}
+#cbtg /* scenarios */
+.prog{display:flex;align-items:center;gap:14px;margin:14px 0 6px;flex-wrap:wrap}
+#cbtg .prog .track{flex:1 1 220px;height:12px;border-radius:12px;background:var(--mist);overflow:hidden}
+#cbtg .prog .track i{display:block;height:100%;background:var(--pink);width:0;transition:width .3s}
+#cbtg .prog b{font-size:20px}
+#cbtg .scen{display:grid;gap:12px;margin-top:14px}
+#cbtg .sc{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;border:1px solid var(--line);border-radius:16px;padding:16px 18px;background:var(--panel)}
+#cbtg .sc.done{border-color:var(--ok);background:#f1fbf5}
+#cbtg .sc input{width:26px;height:26px;margin:2px 0 0;accent-color:#E6007E;cursor:pointer}
+#cbtg .sc label{font-weight:700;font-size:17px;cursor:pointer}
+#cbtg .sc .meta{grid-column:2;font-size:13px;color:var(--muted);display:flex;gap:8px;flex-wrap:wrap}
+#cbtg .sc .meta span{background:var(--mist);border-radius:999px;padding:1px 9px;font-weight:600}
+#cbtg .sc ol{grid-column:2;margin:6px 0 0;padding-left:20px;font-size:15px}
+#cbtg .sc ol li{margin-bottom:4px}
+#cbtg .sc .exp{grid-column:2;font-size:14.5px;margin-top:6px;padding:8px 12px;border-radius:10px;background:var(--mist)}
+#cbtg .sc .exp b{color:var(--ok)}
+#cbtg /* report */
+.report{background:#04193F;color:#fff}
+#cbtg .report h2{color:#fff}
+#cbtg .report p{color:#dbe4f7}
+#cbtg .rg{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,4vw,48px);margin-top:16px}
+#cbtg form{display:grid;gap:12px}
+#cbtg form label{font-size:14px;font-weight:600;color:#dbe4f7;display:grid;gap:4px}
+#cbtg input[type=text],#cbtg select,#cbtg textarea{font:16px Montserrat,Arial,sans-serif;padding:10px 12px;border-radius:10px;border:1px solid #2f4b7f;background:#0b2552;color:#fff;width:100%;min-height:44px}
+#cbtg textarea{min-height:84px;resize:vertical}
+#cbtg .out{background:#0b2552;border-radius:14px;padding:16px;white-space:pre-wrap;font-size:14px;min-height:220px;color:#e8eefb;border:1px dashed #3a5a93}
+#cbtg .howto{display:grid;gap:10px;margin-top:18px}
+#cbtg .howto div{display:flex;gap:12px;align-items:flex-start;font-size:15px;color:#dbe4f7}
+#cbtg .howto b{flex:none;display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:#E6007E;color:#fff;font-size:13px}
+#cbtg .foot{background:#04193F;color:#9fb3d9;font-size:13px;border-top:1px solid #1b3566}
+@media(max-width:820px){#cbtg .hgrid,#cbtg .rg{grid-template-columns:1fr}
+#cbtg .win .body{grid-template-columns:1fr}
+#cbtg .phone{width:42%}}
+
+@media(max-width:480px){#cbtg .phone{display:none}
+#cbtg .lbl{display:none}}
+
+@media(prefers-reduced-motion:reduce){#cbtg,#cbtg *{transition:none!important}}
+
+</style>
+<div id="cbtg"><header class="band hero">
+ <div class="in">
+  <div class="top"><img src="https://raw.githubusercontent.com/steveyjones/ClickBSL/main/assets/brand/clickbsl-logo-white-800.png" alt="ClickBSL"><span class="tag">Tester guide · for Rich</span></div>
+  <div class="hgrid">
+   <div>
+    <h1>Hi Rich, you're one of our first testers</h1>
+    <p>Thank you for helping. You'll try the new ClickBSL system as a client, a booking coordinator, an interpreter and a manager, using pretend clients, and tell us what feels wrong, slow or confusing. There are no wrong answers: if something trips you up, that's exactly what we need to hear before go-live on <b>Monday 4 January</b>.</p>
+    <div class="btns">
+     <a class="btn" href="#signin">Start with signing in</a>
+     <a class="btn alt" href="#scenarios">Jump to the test list</a>
+    </div>
+    <div class="quiet">This is the real system with real client details, so please treat everything you see as confidential and only create or change the pretend records below. Please keep the testing between you and Steve for now.</div>
+   </div>
+   <div class="stage" aria-label="Drawing of the Bookings dashboard and the interpreter portal on a phone">
+    <div class="win">
+     <div class="bar"><i></i><i></i><i></i><b>ClickBSL Bookings</b><span>Rich · Sign out</span></div>
+     <div class="body">
+      <div class="card">
+       <h4>Unfilled queue</h4>
+       <div class="row"><span>Tue 10:00 · Alex Tester (demo)</span><span class="pill p-r">Needs 1</span></div>
+       <div class="row"><span>Wed 14:30 · Priya Demo</span><span class="pill p-a">Offered</span></div>
+       <div class="row"><span>Fri 09:00 · Jo Hart (demo)</span><span class="pill p-r">Needs 2</span></div>
+       <h4 style="margin-top:10px">Timesheets in</h4>
+       <div class="row"><span>CBSL-7F2A1C · 1h 15m</span><span class="pill p-g">Ready</span></div>
+      </div>
+      <div class="card">
+       <h4>Best matches</h4>
+       <div class="match"><span class="av">R</span><span>Rich<div class="meter"><i style="width:82%"></i></div></span><span class="pt">82</span></div>
+       <div class="match"><span class="av">ST</span><span>Steve Test<div class="meter"><i style="width:64%"></i></div></span><span class="pt">64</span></div>
+       <div class="match"><span class="av">SR</span><span>Sam Reid (demo)<div class="meter"><i style="width:40%"></i></div></span><span class="pt">40</span></div>
+       <div style="margin-top:8px"><span class="fakebtn" style="background:#E6007E">Send offers</span> <span class="fakebtn">Assign now</span></div>
+      </div>
+     </div>
+    </div>
+    <div class="phone"><div class="scr"><b>Hi Rich</b>
+     <div class="offer"><strong>Job offer</strong><br>Tue 10:00 · Remote · 1h<br><span class="go">Accept</span></div>
+     <div class="offer"><strong>My schedule</strong><br>Wed 14:30 · Priya Demo</div>
+     <div class="offer"><strong>Timesheets due</strong><br>1 to send</div>
+    </div></div>
+    <span class="lbl" style="left:10px;bottom:0">Pretend clients only</span>
+   </div>
+  </div>
+ </div>
+</header>
+
+<nav class="nav" aria-label="Sections"><div class="scroll">
+ <a href="#signin">Sign in</a><a href="#rules">Ground rules</a><a href="#dashboards">The four views</a><a href="#scenarios">Test list</a><a href="#report">Report back</a>
+</div></nav>
+
+<section class="band" id="signin"><div class="in">
+ <h2>Signing in takes three steps, once</h2>
+ <p>Staff accounts protect clients' details, so they use a password plus a code from an authenticator app on your phone. The first time you sign in you set both up. Have your phone and your email inbox ready; it takes about five minutes.</p>
+ <div class="steps">
+  <div class="step"><div class="n">1</div><h3>Open Bookings</h3>
+   <p>Open the <a href="https://link.clickmovements.com/preview/RbgpmRzXmhmXUh2GkwZO">Bookings dashboard</a> on a laptop. You'll see "Staff sign in". You don't have a password yet, so press <b>Email me a sign-in code instead</b>.</p>
+   <div class="scr2"><b>Staff sign in</b><span class="fake">rich@studio1a.uk</span><span class="fake">Password</span><span class="small" style="color:var(--blue);font-weight:700">Email me a sign-in code instead</span></div></div>
+  <div class="step"><div class="n">2</div><h3>Enter the emailed code</h3>
+   <p>An email from <b>ClickBSL Team</b> brings an 8-digit code. Type it in. If it isn't there within a minute or two, check Junk.</p>
+   <div class="scr2"><b>Check your email</b><span class="fake">8-digit code</span><span class="fakebtn">Sign in</span></div></div>
+  <div class="step"><div class="n">3</div><h3>Add the authenticator</h3>
+   <p>Install Google Authenticator, Microsoft Authenticator or 1Password on your phone. Press <b>Set up</b>, scan the QR code, then type the 6-digit code the app shows.</p>
+   <div class="scr2"><b>Protect your staff account</b><span class="fake">6-digit code</span><span class="fakebtn">Turn on</span></div></div>
+  <div class="step"><div class="n">4</div><h3>Choose a password</h3>
+   <p>Pick a password of at least 10 characters and save it. Then the Bookings dashboard opens. You're in.</p>
+   <div class="scr2"><b>Set a staff password</b><span class="fake">New password</span><span class="fake">Type it again</span><span class="fakebtn">Save password</span></div></div>
+ </div>
+ <div class="later">From then on: <span>Email + password</span> <em>then</em> <span>6-digit code from your authenticator app</span></div>
+ <div class="tips">
+  <div class="tip"><b>One account, every view</b>The same email, password and authenticator code work for Bookings, Management, the Interpreter portal and My Bookings. The booking form needs no sign-in at all.</div>
+  <div class="tip"><b>Interpreter portal and My Bookings open differently</b>They start on "Enter your email". Press <i>ClickBSL staff: sign in with your password</i> underneath instead.</div>
+  <div class="tip"><b>Forgotten your password?</b>Use <i>Email me a sign-in code instead</i> again, then set a new one.</div>
+  <div class="tip"><b>The address looks unfamiliar</b>The pages run on link.clickmovements.com for now. That's expected; it moves to a ClickBSL address later.</div>
+ </div>
+</div></section>
+
+<section class="band rules" id="rules"><div class="in">
+ <h2>Ground rules: pretend clients only</h2>
+ <p>You're testing the real system, so you'll also see real clients and past bookings. Look as much as you like, but only create or change things for the pretend records below.</p>
+ <div class="rgrid">
+  <div class="rule yes"><div class="k">Use these clients</div>Type "demo" or "test" in the client box to find them.
+   <div class="chips"><span class="chip">Alex Tester (demo)</span><span class="chip">Jo Hart (demo)</span><span class="chip">Aisha Demo</span><span class="chip">Tom Demo</span><span class="chip">Priya Demo</span></div></div>
+  <div class="rule yes"><div class="k">You as a client</div>You're also set up as a client. When you use the booking form, use your own name and rich@studio1a.uk, so the booking lands in your My Bookings. Pay as you go or self-funded is fine; don't enter real Access to Work details.</div>
+  <div class="rule yes"><div class="k">Use these interpreters</div>You're set up as an interpreter too, so you can book yourself and see it from the other side.
+   <div class="chips"><span class="chip">Rich (you)</span><span class="chip">Steve Test</span><span class="chip">Sam Reid (demo)</span></div>
+   <p class="small muted" style="margin:8px 0 0">Sam's pretend documents run out on 22 December, so after that date the system will (rightly) refuse to book Sam.</p></div>
+  <div class="rule no"><div class="k">Please don't</div>
+   <ul style="margin:0;padding-left:18px;font-size:15px">
+    <li>Change <b>Sending</b> under Booking messages away from Test.</li>
+    <li>Press <b>Send anyway</b> on a held message. It would reach a real person.</li>
+    <li>Record payments, approve real timesheets or edit real clients, interpreters or funding.</li>
+    <li>Use "new caller" with a real person's email or phone.</li>
+   </ul></div>
+  <div class="rule"><div class="k" style="color:var(--blue)">Why no emails arrive</div>Messages are in test mode, so confirmations to pretend clients and to you are held, not sent. You'll see them listed as "held" under Booking messages. That's correct, not a bug.</div>
+   <div class="rule"><div class="k" style="color:var(--blue)">Finance is for later</div>This round covers every view except Finance. You may see finance figures and a Directors tab, but please leave Finance testing for now.</div>
+ </div>
+</div></section>
+
+<section class="band" id="dashboards"><div class="in">
+ <h2>The four views you'll use</h2>
+ <p>Each opens in its own page. Keep them in tabs and press <b>Refresh</b> at the top to see changes you made in another tab.</p>
+ <div class="dash">
+  <div class="d d1"><div class="hd"><h3>Bookings</h3><p>Your day as booking coordinator</p></div>
+   <ul>
+    <li><b>Unfilled queue:</b> pick a booking and the right-hand card ranks interpreters, with reasons and any clashes.</li>
+    <li><b>Send offers</b> to a few interpreters, or <b>Assign now</b> if someone has already said yes.</li>
+    <li><b>+ New booking</b> for requests that come in by phone or email.</li>
+    <li><b>Timesheets in:</b> check times and expenses, then approve or send back.</li>
+    <li>Also: funding alerts, confirmed for the next 14 days, the interpreter list and booking messages.</li>
+   </ul>
+   <div class="ft"><a href="https://link.clickmovements.com/preview/RbgpmRzXmhmXUh2GkwZO">Open Bookings</a><a href="https://link.clickmovements.com/preview/tyuXWevGAmfzjHZ92jxe">How bookings work</a></div></div>
+  <div class="d d3"><div class="hd"><h3>Interpreter portal</h3><p>What interpreters see, as you</p></div>
+   <ul>
+    <li><b>Job offers:</b> accept or decline what Bookings sent you.</li>
+    <li><b>My schedule:</b> your confirmed sessions.</li>
+    <li><b>Timesheets due:</b> after a session ends, send times, mileage and expenses.</li>
+    <li><b>Time off</b> and the on-demand switch, which stop you being offered work.</li>
+    <li>Also: pay and self-billing, and your documents (look, but please don't upload anything yet).</li>
+   </ul>
+   <div class="ft"><a href="https://link.clickmovements.com/preview/Uc1D7coytoPoHMfVHOMF">Open Interpreter portal</a><a href="https://link.clickmovements.com/preview/Za9l8wGb0Pd9ropsDmvu">How timesheets work</a></div></div>
+  <div class="d d4"><div class="hd"><h3>Booking form and My Bookings</h3><p>What clients see</p></div>
+   <ul>
+    <li><b>Booking form:</b> the public form clients use to ask for an interpreter or CSW. No sign-in needed.</li>
+    <li><b>My Bookings:</b> the client's own page with upcoming sessions, funding, and past and cancelled bookings.</li>
+    <li><b>Cancel</b> an upcoming booking, with a reason.</li>
+    <li><b>Please confirm these sessions:</b> check the times an interpreter sent, or query them.</li>
+   </ul>
+   <div class="ft"><a href="https://link.clickmovements.com/preview/yLmjyzG2ycc0YbNzBGEa">Open the booking form</a><a href="https://link.clickmovements.com/preview/rBuS0uHEdkuNoycFWSIb">Open My Bookings</a></div></div>
+  <div class="d d2"><div class="hd"><h3>Management</h3><p>The week at a glance</p></div>
+   <ul>
+    <li><b>Overview:</b> revenue by service, bookings by status, what needs attention and system health.</li>
+    <li><b>Meeting actions and notes</b> for the weekly team meeting.</li>
+    <li><b>Weekly scorecard</b> and <b>KPI targets:</b> how the week compares with the targets.</li>
+    <li>Figures here include real past bookings, so check that your test bookings show up, but don't worry about the totals.</li>
+   </ul>
+   <div class="ft"><a href="https://link.clickmovements.com/preview/O6flmwqmMMtZW3t2y638">Open Management</a></div></div>
+ </div>
+</div></section>
+
+<section class="band" id="scenarios" style="background:var(--mist)"><div class="in">
+ <h2>Twelve things to try</h2>
+ <p>Work through them in order if you can; each builds on the last. Tick them off here as you go (the ticks stay in this browser). If a step doesn't match what's written, stop and note it in the report below.</p>
+ <div class="prog"><b id="pc">0 of 12</b><div class="track"><i id="pb"></i></div></div>
+ <div class="scen" id="scen"></div>
+</div></section>
+
+<section class="band report" id="report"><div class="in">
+ <h2>Tell us what you found</h2>
+ <div class="rg">
+  <div>
+   <p>Little things count: a confusing word, a button you couldn't find, a page that felt slow. Fill this in for each thing, press <b>Copy</b>, and paste it into an email or message to Steve. A screenshot helps a lot.</p>
+   <div class="howto">
+    <div><b>1</b><span>Say what you were trying to do and which dashboard you were on.</span></div>
+    <div><b>2</b><span>Say what you expected, then what actually happened. Copy any red error message word for word.</span></div>
+    <div><b>3</b><span>Add the booking reference (CBSL-…) if there is one, and roughly what time it happened.</span></div>
+    <div><b>4</b><span>Not sure if it's a problem? Send it anyway. Steve would rather hear it now than after 4 January.</span></div>
+   </div>
+  </div>
+  <div>
+   <form id="rf">
+    <label>Dashboard<select id="r-where"><option>Bookings</option><option>Interpreter portal</option><option>Management</option><option>Signing in</option><option>Something else</option></select></label>
+    <label>Which test (if any)<select id="r-test"></select></label>
+    <label>How much did it get in the way?<select id="r-sev"><option>Stopped me completely</option><option>Got round it, but it was confusing</option><option>Small thing or an idea</option></select></label>
+    <label>What I was doing<textarea id="r-did" placeholder="e.g. Assigning myself to a booking for Priya Demo"></textarea></label>
+    <label>What I expected, and what happened<textarea id="r-what" placeholder="e.g. Expected it in My schedule, but it wasn't there until I pressed Refresh"></textarea></label>
+    <label>Booking reference, if any<input type="text" id="r-ref" placeholder="CBSL-…"></label>
+    <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" type="button" id="r-copy">Copy report</button><button class="btn alt" type="button" id="r-clear">Start a new one</button></div>
+   </form>
+   <p class="small" style="margin-top:14px">Preview</p>
+   <div class="out" id="r-out" aria-live="polite"></div>
+  </div>
+ </div>
+</div></section>
+
+<footer class="band foot"><div class="in">ClickBSL staff system · tester guide, December 2026. Test bookings, offers and timesheets you create stay in the test data and don't reach clients while messages are in test mode.</div></footer>
+
+<script>
+{
+const S = [
+ { t: 'Sign in for the first time', w: 'Bookings', m: '5 min', s: ['Follow the four sign-in steps above.', 'Sign out (top right), then sign back in with your email, password and phone code.', 'Open the Interpreter portal and Management in new tabs and sign in to each.'], e: 'All three open with your name at the top right. Note anything in the sign-in that was unclear.' },
+ { t: 'Book as a client with the booking form', w: 'Booking form → Bookings', m: '5 min', s: ['Open the booking form (no sign-in).', 'Ask for a remote BSL interpreter next week, using your own name and rich@studio1a.uk.', 'Choose pay as you go or self-funded, check the summary and send it.', 'In Bookings press Refresh and find it in the Unfilled queue.'], e: 'A "Request sent" page with a reference, and the request waiting in the Unfilled queue under your name. Note anything in the form that a Deaf client might find hard.' },
+ { t: 'Take a phone booking and leave it unfilled', w: 'Bookings', m: '5 min', s: ['Press + New booking.', 'In "Client on file" type "demo" and choose Alex Tester (demo).', 'Remote, BSL interpreter, a date next week, 1 hour.', 'Leave "Assign now" as "Not yet" and press Create booking.'], e: 'A green message gives a CBSL reference, and the booking sits at the top of the Unfilled queue.' },
+ { t: 'Send yourself an offer and accept it', w: 'Bookings → Interpreter portal', m: '5 min', s: ['In the Unfilled queue select that booking.', 'On the right, tick yourself and press Send offers.', 'In the Interpreter portal press Refresh. Accept the job under Job offers.', 'Back in Bookings press Refresh.'], e: 'The job moves into My schedule, and in Bookings it leaves the Unfilled queue and shows under Confirmed, next 14 days.' },
+ { t: 'Book someone straight away (Assign now)', w: 'Bookings', m: '4 min', s: ['+ New booking for Priya Demo, in person, with a made-up address, a weekday next week.', 'Under Interpreter choose Steve Test and write how they agreed, e.g. "rang Steve, he said yes".', 'Press Create and confirm, then OK.'], e: 'The booking is confirmed straight away and never appears in the Unfilled queue.' },
+ { t: 'A co-worked job for two interpreters', w: 'Bookings', m: '5 min', s: ['+ New booking for Jo Hart (demo), "Two (co-worked)", 2 hours.', 'Assign Steve Test now as the lead.', 'Select it in the Unfilled queue (it still needs a co-worker) and use Assign now on yourself.'], e: 'Once both are on it, it is confirmed. It shows in your Interpreter portal schedule.' },
+ { t: 'Check the clash and time-off warnings', w: 'Interpreter portal → Bookings', m: '5 min', s: ['In the Interpreter portal, under Time off, block a day next week and save.', 'In Bookings make a new booking for Tom Demo on that day.', 'Look for yourself in the matches. Then try a booking that overlaps one you already have.'], e: 'You should be greyed out with "Marked unavailable" or "Already booked (CBSL-…)", and the system won\'t let you be assigned.' },
+ { t: 'Do a session and send the timesheet', w: 'Bookings → Interpreter portal', m: '15 min, with a wait', s: ['+ New booking for Aisha Demo, remote, starting about 20 minutes from now, 15 minutes long. Assign yourself.', 'Once that time has passed, refresh the Interpreter portal.', 'Under Timesheets due, enter the times, add a pretend expense if you like, and press Send timesheet.'], e: 'The timesheet moves to Timesheets sent, and appears in Bookings under Timesheets in.' },
+ { t: 'Approve, or send back, a timesheet', w: 'Bookings', m: '3 min', s: ['In Bookings, find your timesheet under Timesheets in.', 'Try sending it back with a reason first, then correct and resend it from the Interpreter portal.', 'Approve it in Bookings.'], e: 'The reason shows in the Interpreter portal when it is sent back, and the booking ends up approved. Only approve timesheets for your test bookings.' },
+ { t: 'Check, then cancel, as the client', w: 'My Bookings → Bookings', m: '5 min', s: ['Open My Bookings and sign in (use the staff password link).', 'Find the booking you made with the form under Upcoming.', 'If you put an interpreter on it in Bookings, check their name shows here. Then press Cancel, add a reason and confirm.', 'Refresh Bookings and check it has gone from the queue.'], e: 'It moves to Past and cancelled for you, and leaves the Unfilled queue in Bookings. This is also the way to tidy up your own test bookings.' },
+ { t: 'See your tests in Management', w: 'Management', m: '5 min', s: ['Press Refresh on Management.', 'Look at Bookings by status and Needs attention.', 'Add a meeting action for yourself with a due date, and save a short meeting note.', 'Open Weekly scorecard and KPI targets and see whether they make sense to you.'], e: 'Your test bookings are counted, and your action and note are saved. Tell us which numbers you would actually use each week.' },
+ { t: 'Try it on your phone', w: 'Interpreter portal', m: '5 min', s: ['Open the Interpreter portal link on your phone and sign in.', 'Check Job offers, My schedule and the timesheet form.', 'Open Bookings on the phone too, just to see how it looks.'], e: 'Everything is readable without zooming. Tell us anything that is hard to tap or read.' },
+];
+const K = 'cbsl-tester-ticks';
+let done = {};
+try { done = JSON.parse(localStorage.getItem(K) || '{}') || {}; } catch (e) { done = {}; }
+const save = () => { try { localStorage.setItem(K, JSON.stringify(done)); } catch (e) {} };
+const box = document.getElementById('scen');
+box.innerHTML = S.map((x, i) => `<div class="sc${done[i] ? ' done' : ''}" id="sc${i}">
+ <input type="checkbox" id="t${i}" ${done[i] ? 'checked' : ''}>
+ <label for="t${i}">${i + 1}. ${x.t}</label>
+ <div class="meta"><span>${x.w}</span><span>${x.m}</span></div>
+ <ol>${x.s.map(s => `<li>${s}</li>`).join('')}</ol>
+ <div class="exp"><b>What should happen:</b> ${x.e}</div></div>`).join('');
+const prog = () => { const n = Object.values(done).filter(Boolean).length; document.getElementById('pc').textContent = n + ' of ' + S.length; document.getElementById('pb').style.width = (100 * n / S.length) + '%'; };
+box.addEventListener('change', e => { const i = e.target.id.slice(1); done[i] = e.target.checked; document.getElementById('sc' + i).classList.toggle('done', e.target.checked); save(); prog(); });
+prog();
+
+const sel = document.getElementById('r-test');
+sel.innerHTML = '<option>Not one of the tests</option>' + S.map((x, i) => `<option>${i + 1}. ${x.t}</option>`).join('');
+const ids = ['r-where', 'r-test', 'r-sev', 'r-did', 'r-what', 'r-ref'];
+const v = id => document.getElementById(id).value.trim();
+const out = document.getElementById('r-out');
+const build = () => `ClickBSL test feedback\n\nDashboard: ${v('r-where')}\nTest: ${v('r-test')}\nImpact: ${v('r-sev')}\n\nWhat I was doing:\n${v('r-did') || '–'}\n\nWhat I expected, and what happened:\n${v('r-what') || '–'}\n\nBooking reference: ${v('r-ref') || 'none'}\nWhen: ${new Date().toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`;
+const paint = () => { out.textContent = build(); };
+ids.forEach(id => document.getElementById(id).addEventListener('input', paint));
+paint();
+const cp = document.getElementById('r-copy');
+cp.addEventListener('click', async () => {
+ try { await navigator.clipboard.writeText(build()); cp.textContent = 'Copied'; }
+ catch (e) { const r = document.createRange(); r.selectNodeContents(out); const s = getSelection(); s.removeAllRanges(); s.addRange(r); cp.textContent = 'Selected: press Ctrl+C'; }
+ setTimeout(() => { cp.textContent = 'Copy report'; }, 2500);
+});
+
+document.querySelectorAll('#cbtg a[href^="#"]').forEach(a=>a.addEventListener('click',e=>{const t=document.getElementById(a.getAttribute('href').slice(1));if(t){e.preventDefault();t.scrollIntoView({behavior:'smooth',block:'start'});}}));
+document.getElementById('r-clear').addEventListener('click', () => { ['r-did', 'r-what', 'r-ref'].forEach(id => { document.getElementById(id).value = ''; }); paint(); });
+}
+</script>
+</div>
