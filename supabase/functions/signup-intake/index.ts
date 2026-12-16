@@ -93,8 +93,10 @@ Deno.serve(async (req) => {
   const lspApp = route === "lsp" && !!d("app_type"); // full application (new site); older short form sends lsp_role only
   if (route === "lsp" && !lspApp && !d("lsp_role")) errors.push("Role is missing");
   if (lspApp) {
-    const ip = d("app_type") === "interpreter", csw = d("app_type") === "csw";
-    if (!ip && !csw) errors.push("Choose interpreter or CSW / notetaker");
+    // note-takers follow the CSW rules (DBS, right to work, insurance, 2 referees)
+    const ip = d("app_type") === "interpreter", csw = ["csw", "note_taker"].includes(d("app_type"));
+    if (!ip && !csw) errors.push("Choose interpreter, CSW or note-taker");
+    if (ip && d("interpreter_level") && !["RSLI", "TSLI"].includes(d("interpreter_level"))) errors.push("Choose RSLI or TSLI");
     const need = (k: string, label: string) => { if (!d(k)) errors.push(`${label} is missing`); };
     const needFile = (k: string, label: string) => { if (!f.getAll(k).some((x) => x instanceof File && x.size)) errors.push(`${label} is missing`); };
     need("phone", "Mobile number"); need("address", "Street address"); need("town", "Town"); need("postcode", "Postcode");
@@ -166,7 +168,8 @@ Deno.serve(async (req) => {
   }
   if (lspApp) {
     const yn = (v: string) => v.split("|").join(", ");
-    add("Application", d("app_type") === "interpreter" ? "Interpreter" : "CSW / Notetaker");
+    add("Application", ({ interpreter: "Interpreter", csw: "CSW", note_taker: "Electronic note-taker" } as Record<string, string>)[d("app_type")]);
+    add("Interpreter level", d("app_type") === "interpreter" ? d("interpreter_level") : "");
     add("Address", [d("address"), d("town"), d("postcode").toUpperCase()].filter(Boolean).join(", "));
     add("Date of birth", d("dob")); add("NI number", d("ni_number").toUpperCase());
     add("Works as", yn(d("lsp_type"))); add("Areas keen to work in", yn(d("areas")));
@@ -229,11 +232,14 @@ Deno.serve(async (req) => {
     if (route === "org") { tags.push("org-enquiry"); if (d("sector")) tags.push("sector-" + d("sector").toLowerCase().split(/[ ,]+/)[0]); }
     if (route === "lsp") {
       tags.push("lsp-applicant");
-      const roles = d("lsp_role") + "|" + d("lsp_type") + "|" + d("memberships");
-      if (/RSLI|Registered Sign/.test(roles)) tags.push("lsp-rsli"); if (/TSLI|Trainee Sign/.test(roles)) tags.push("lsp-tsli");
+      const roles = d("lsp_role") + "|" + d("lsp_type") + "|" + d("memberships") + "|" + d("interpreter_level") + (d("app_type") === "note_taker" ? "|Notetaker" : "");
+      // the level they chose on the form wins; older forms only had the "works as" ticks
+      const lvl = d("app_type") === "interpreter" ? d("interpreter_level") : "";
+      if (lvl === "RSLI" || (!lvl && /RSLI|Registered Sign/.test(roles))) tags.push("lsp-rsli");
+      if (lvl === "TSLI" || (!lvl && /TSLI|Trainee Sign/.test(roles))) tags.push("lsp-tsli");
       if (/CSW|Communication Support/.test(roles)) tags.push("lsp-csw"); if (/Deaf/.test(roles)) tags.push("lsp-deaf-interpreter");
       if (/Notetaker|Speech to Text/.test(roles)) tags.push("lsp-notetaker"); if (/Translator/.test(roles)) tags.push("lsp-translator");
-      if (lspApp) tags.push(d("app_type") === "interpreter" ? "lsp-app-interpreter" : "lsp-app-csw", "lsp-application-full");
+      if (lspApp) tags.push(({ interpreter: "lsp-app-interpreter", csw: "lsp-app-csw", note_taker: "lsp-app-notetaker" } as Record<string, string>)[d("app_type")], "lsp-application-full");
     }
     const today = new Date().toISOString().slice(0, 10);
     const list = (k: string) => d(k) ? d(k).split("|") : [];
