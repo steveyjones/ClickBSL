@@ -22,6 +22,7 @@ export default function TabsLayout() {
       <Tabs.Screen name="index" options={{ title: 'Home', tabBarIcon: icon('⌂'), ...hide(isClient) }} />
       <Tabs.Screen name="book" options={{ title: 'Book', tabBarIcon: icon('＋'), ...hide(isClient) }} />
       <Tabs.Screen name="bookings" options={{ title: 'Bookings', tabBarIcon: icon('☰'), ...hide(isClient) }} />
+      <Tabs.Screen name="help" options={{ title: 'Help', tabBarIcon: icon('?'), ...hide(isClient) }} />
       <Tabs.Screen name="live" options={{ title: 'Live', tabBarIcon: icon('◉'), ...hide(isInterpreter) }} />
       <Tabs.Screen name="work" options={{ title: 'My work', tabBarIcon: icon('▤'), ...hide(isInterpreter) }} />
       <Tabs.Screen name="board" options={{ title: 'Ops', tabBarIcon: icon('▦'), ...hide(isStaff) }} />
