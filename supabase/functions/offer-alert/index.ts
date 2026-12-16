@@ -43,8 +43,8 @@ Deno.serve(async req => {
     const date = b.start_date ? new Date(b.start_date + 'T00:00:00').toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }) : 'Date to be confirmed';
     const where = b.service === 'onsite' ? [b.town, b.postcode].filter(Boolean).join(', ') || 'In person' : label(b.platform || 'Video');
     const hours = Math.round((b.duration_minutes || 60) / 6) / 10;
-    const role = b.support_type === 'csw' ? 'CSW' : 'interpreter';
-    const rows = [['When', `${date} at ${b.start_time || ''}`], ['Length', `${hours} hour${hours === 1 ? '' : 's'}`], ['Type', `${SVC[b.service] || label(b.service)} · ${label(b.appointment_type)}`], ['Where', where]]
+    const role = b.support_type === 'csw' ? 'CSW' : b.support_type === 'note_taker' ? 'note-taker' : 'interpreter';
+    const rows = [['When', `${date} at ${b.start_time || ''}`], ['Length', `${hours} hour${hours === 1 ? '' : 's'}`], ['Type', `${SVC[b.service] || label(b.service)} · ${label(b.appointment_type)}${b.booking_purpose ? ': ' + label(b.booking_purpose) : ''}`], ...(b.summary ? [['About', b.summary]] : []), ['Where', where]]
       .map(([k, v]) => `<tr><td style="padding:6px 0;color:#5a6b86;width:90px">${k}</td><td style="padding:6px 0;font-weight:bold">${esc(v)}</td></tr>`).join('');
     const html = `<div style="background:#f3f6fb;padding:24px 0;font-family:Arial,sans-serif;color:#04193f"><table role="presentation" width="100%" style="max-width:520px;margin:0 auto;background:#fff;border-radius:14px;overflow:hidden">
       <tr><td style="height:6px;background:#E6007E"></td></tr>

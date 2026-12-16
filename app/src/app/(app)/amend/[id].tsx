@@ -51,7 +51,7 @@ export default function Amend() {
 
   if (!b) return <Screen><Loading /></Screen>;
 
-  const pro = b.support_type === 'csw' ? 'CSW' : 'interpreter';
+  const pro = b.support_type === 'csw' ? 'CSW' : b.support_type === 'note_taker' ? 'note-taker' : 'interpreter';
   const hasPro = !!(b.interpreter_id || b.coworker_id);
   const late = hasPro && !!b.starts_at && new Date(b.starts_at).getTime() - Date.now() < 48 * 3600e3;
   const lengths = LENGTHS.includes(String(b.duration_minutes)) ? LENGTHS : [...LENGTHS, String(b.duration_minutes)].sort((x, y) => Number(x) - Number(y));
@@ -116,7 +116,7 @@ export default function Amend() {
         ) : null}
         <Choice label="What is it for?" value={type} onChange={setType}
           options={[{ value: 'medical', label: 'Medical' }, { value: 'work', label: 'Work' }, { value: 'education', label: 'Education' },
-            { value: 'legal', label: 'Legal' }, { value: 'social_care', label: 'Social care' }, { value: 'other', label: 'Other' }]} />
+            { value: 'other', label: 'Other' }]} />
         {service === 'onsite' ? (
           <>
             {!late ? (

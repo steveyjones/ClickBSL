@@ -55,7 +55,7 @@ function sessionAsRate(l: any, it: { name: string; description: string; amount: 
   return perHour(it, Math.round(it.amount / (mins / 60) * 100) / 100, mins / 60);
 }
 // What the invoice line calls the person who did the session (bookings.support_type)
-const ROLE: Record<string, string> = { interpreter: "BSL interpreter", csw: "Communication support worker", note_taker: "Note-taker" };
+const ROLE: Record<string, string> = { interpreter: "BSL interpreter", csw: "Communication support worker", note_taker: "Electronic note-taker" };
 function lineItems(l: any): { name: string; description: string; amount: number; qty?: number }[] {
   const role = ROLE[l.support_type] ?? "BSL interpreter";
   const who = l.worker ? ` – ${l.worker}` : "";

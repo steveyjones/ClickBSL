@@ -52,10 +52,11 @@ var form=document.getElementById('cb-apply-form'), box=document.getElementById('
 var LSP_TYPES=['BSL Level 2','BSL Level 3','BSL Level 4','BSL Level 6','Communication Support Worker','Electronic Notetaker','Registered Sign Language Interpreter','Trainee Sign Language Interpreter','Deaf Interpreter','Specialist Support Professional','Speech to Text Reporter','Translator'];
 var AREAS=['Education - College','Education - University','Employment','Interpreting - Onsite','Interpreting - VRI','Interpreting - ODI'];
 var WORK=['In person','Remote','Instant video calls'];
-var SPEC=['Medical','Mental health','Legal','Education','Employment','Social care','Conference and events'];
+/* Positive Signs doesn't cover legal, mental health, social work, police or religious weddings, so they're not offered */
+var SPEC=['Medical','Education','Employment','Conference and events'];
 var MEMB=['NRCPD','NUBSLI','RBSLI','RSLI','TSLI'];
 var AVAIL=['Anytime','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday','Evenings','Half term/School holidays'];
-var T=null; /* 'interpreter' | 'csw' */
+var T=null; /* 'interpreter' | 'csw' | 'note_taker' (note-takers follow the CSW rules) */
 var I=0;
 function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function lab(id,l,req,hint){return '<label for="'+id+'">'+l+(req?' <span class="req" aria-hidden="true">*</span>':' <span class="muted">(optional)</span>')+'</label>'+(hint?'<span class="hint">'+hint+'</span>':'')}
@@ -65,11 +66,12 @@ function boxes(n,l,items,req,hint){return '<fieldset data-group="'+n+'"'+(req?' 
 function radios(n,l,items,req,hint){return '<fieldset data-group="'+n+'"'+(req?' data-req="1"':'')+'><legend>'+l+(req?' <span class="req" aria-hidden="true">*</span>':' <span class="muted">(optional)</span>')+'</legend>'+(hint?'<span class="hint">'+hint+'</span>':'')+'<div class="checks">'+items.map(function(t){return '<label class="check"><input type="radio" name="'+n+'" value="'+esc(t)+'"> '+esc(t)+'</label>'}).join('')+'</div></fieldset>'}
 function file(n,l,req,o){o=o||{};var id='ap-'+n;return '<div class="file">'+lab(id,l,req,o.hint)+'<input id="'+id+'" type="file" name="'+n+'"'+(o.multi?' multiple':'')+' accept="'+(o.img?'.jpg,.jpeg,.png,.heic':'.pdf,.doc,.docx,.jpg,.jpeg,.png,.heic')+'"'+(req?' required':'')+'></div>'}
 
-function steps(){var csw=T==='csw',ip=T==='interpreter';var s=[];
+function steps(){var csw=T==='csw'||T==='note_taker',ip=T==='interpreter',nt=T==='note_taker';var s=[];
   s.push({k:'type',n:'Start',h:'<h3>Apply to work with ClickBSL</h3><p class="sub">ClickBSL works with freelance Language Service Professionals: interpreters, communication support workers, electronic notetakers and translators.</p>'+
     '<fieldset data-group="app_type" data-req="1"><legend>Which application is right for you? <span class="req" aria-hidden="true">*</span></legend><div class="choices">'+
     '<label class="choice"><input type="radio" name="app_type" value="interpreter"'+(ip?' checked':'')+'><b>Interpreter</b><span class="d">Registered or trainee sign language interpreters (RSLI, TSLI) and Deaf interpreters.</span></label>'+
-    '<label class="choice"><input type="radio" name="app_type" value="csw"'+(csw?' checked':'')+'><b>Communication Support Worker or Notetaker</b><span class="d">CSWs, electronic notetakers, speech to text reporters, specialist support professionals and translators.</span></label>'+
+    '<label class="choice"><input type="radio" name="app_type" value="csw"'+(T==='csw'?' checked':'')+'><b>Communication Support Worker</b><span class="d">CSWs, speech to text reporters, specialist support professionals and translators.</span></label>'+
+    '<label class="choice"><input type="radio" name="app_type" value="note_taker"'+(nt?' checked':'')+'><b>Electronic note-taker</b><span class="d">Electronic note-takers. The same checks as CSWs: DBS, right to work, insurance and 2 referees.</span></label>'+
     '</div></fieldset>'+
     '<div class="callout" style="margin-top:22px"><b>Before you start, have these ready to upload:</b><ul>'+
     '<li>Professional membership or registration card and number'+(csw?' (if you have one)':'')+'</li><li>National Insurance number</li>'+
@@ -84,6 +86,7 @@ function steps(){var csw=T==='csw',ip=T==='interpreter';var s=[];
     '<div class="row2">'+inp('town','Town or city','text',1,{ac:'address-level2'})+inp('postcode','Postcode','text',1,{ac:'postal-code',hint:'We use this as your base for job offers.'})+'</div>'+
     '<div class="row2">'+inp('dob','Date of birth','date',1,{ac:'bday'})+inp('ni_number','National Insurance number','text',1,{ph:'QQ 12 34 56 C'})+'</div></div>'});
   s.push({k:'work',n:'Your work',h:'<h3>Your work</h3><p class="sub">So we offer you the right jobs.</p><div class="form">'+
+    (ip?radios('interpreter_level','Are you registered or a trainee?',['RSLI','TSLI'],1,'RSLI: Registered Sign Language Interpreter. TSLI: Trainee Sign Language Interpreter.'):'')+
     boxes('lsp_type','What do you work as? Select all that apply',LSP_TYPES,1)+
     boxes('areas','Areas you are keen to work in',AREAS,1)+
     boxes('work_types','How you would like to work',WORK,0)+
@@ -166,7 +169,7 @@ function validate(stepEl){var bad=[];
     if(!fs.querySelector('input:checked')){fs.setAttribute('aria-invalid','true');bad.push(fs.querySelector('input'))}});
   [].forEach.call(stepEl.querySelectorAll('input[type=file]'),function(x){
     [].forEach.call(x.files||[],function(f){if(f.size>MAXMB*1048576){x.setAttribute('aria-invalid','true');bad.push(x);err.textContent=f.name+' is larger than '+MAXMB+'MB.'}})});
-  if(S[I].k==='dbs'&&T==='csw'){var lv=form.querySelector('input[name=dbs_level]:checked');if(lv&&lv.value!=='Enhanced'){/* allowed, flagged for the team */}}
+  if(S[I].k==='dbs'&&T!=='interpreter'){var lv=form.querySelector('input[name=dbs_level]:checked');if(lv&&lv.value!=='Enhanced'){/* allowed, flagged for the team */}}
   return bad}
 form.addEventListener('change',function(e){
   if(e.target.name==='app_type'){T=e.target.value;render();}
@@ -198,7 +201,7 @@ function send(){var c=collect();
   if(cv&&sigDirty&&cv.toBlob){cv.toBlob(function(bl){if(bl)c.fd.append('signature',bl,'signature.png');go()},'image/png')}else go();
 }
 var hint=(location.hash||'')+' '+(location.search||'');
-if(/csw|notetaker/i.test(hint))T='csw';else if(/apply-interpreter|type=interpreter/i.test(hint))T='interpreter';
+if(/note-?taker/i.test(hint))T='note_taker';else if(/csw/i.test(hint))T='csw';else if(/apply-interpreter|type=interpreter/i.test(hint))T='interpreter';
 render();
 })();
 </script>

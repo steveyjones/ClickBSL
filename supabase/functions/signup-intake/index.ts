@@ -19,7 +19,7 @@ const ROUTES = ["home", "payg", "work", "talk", "org", "lsp", "book"];
 const B = {
   service: ["onsite", "remote"], appointment: ["medical", "work", "education", "legal", "social_care", "other"], repeats: ["once", "weekly", "fortnightly", "monthly"],
   platform: ["clickbsl_video", "zoom", "teams", "google_meet", "phone"], pref: ["any", "specific", "female", "male"],
-  funding: ["atw", "employer", "public_body", "minutes", "subscription", "self_pay"], support: ["interpreter", "csw"],
+  funding: ["atw", "employer", "public_body", "minutes", "subscription", "self_pay"], support: ["interpreter", "csw", "note_taker"],
 };
 const pick = (v: string, list: string[], fb: string | null = null) => (list.includes(v) ? v : fb);
 // GHL contact custom field ids (ClickBSL sub-account)
@@ -93,8 +93,10 @@ Deno.serve(async (req) => {
   const lspApp = route === "lsp" && !!d("app_type"); // full application (new site); older short form sends lsp_role only
   if (route === "lsp" && !lspApp && !d("lsp_role")) errors.push("Role is missing");
   if (lspApp) {
-    const ip = d("app_type") === "interpreter", csw = d("app_type") === "csw";
-    if (!ip && !csw) errors.push("Choose interpreter or CSW / notetaker");
+    // note-takers follow the CSW rules (DBS, right to work, insurance, 2 referees)
+    const ip = d("app_type") === "interpreter", csw = ["csw", "note_taker"].includes(d("app_type"));
+    if (!ip && !csw) errors.push("Choose interpreter, CSW or note-taker");
+    if (ip && d("interpreter_level") && !["RSLI", "TSLI"].includes(d("interpreter_level"))) errors.push("Choose RSLI or TSLI");
     const need = (k: string, label: string) => { if (!d(k)) errors.push(`${label} is missing`); };
     const needFile = (k: string, label: string) => { if (!f.getAll(k).some((x) => x instanceof File && x.size)) errors.push(`${label} is missing`); };
     need("phone", "Mobile number"); need("address", "Street address"); need("town", "Town"); need("postcode", "Postcode");
@@ -155,8 +157,8 @@ Deno.serve(async (req) => {
   add("Hours a week", d("hours")); if (route !== "book") add("Start date", d("start_date")); add("Barriers", d("barriers")); add("Why ClickBSL", d("why"));
   add("Organisation", d("organisation")); add("Sector", d("sector")); add("Interested in", d("needs").split("|").join(", ")); add("How often", d("frequency"));
   if (route === "book") {
-    add("Service", d("service") === "onsite" ? "In person" : "Online"); add("Support", d("support_type") || "interpreter"); add("For", d("who"));
-    add("Appointment", d("appointment_type")); add("When", `${d("start_date")} ${d("start_time")}, ${d("duration_minutes")} min, repeats ${d("repeats") || "once"}${d("repeats") && d("repeats") !== "once" ? (d("repeat_count") ? `, ${d("repeat_count")} sessions` : d("repeat_until") ? `, until ${d("repeat_until")}` : ", until cancelled") : ""}`);
+    add("Service", d("service") === "onsite" ? "In person" : "Online"); add("Support", ({ csw: "CSW", note_taker: "Electronic note-taker" } as Record<string, string>)[d("support_type")] || "Interpreter"); add("For", d("who"));
+    add("Appointment", d("appointment_type")); if (d("booking_purpose")) add("Booking", d("booking_purpose").replace(/_/g, " ")); if (d("summary")) add("Summary", d("summary", 300)); add("When", `${d("start_date")} ${d("start_time")}, ${d("duration_minutes")} min, repeats ${d("repeats") || "once"}${d("repeats") && d("repeats") !== "once" ? (d("repeat_count") ? `, ${d("repeat_count")} sessions` : d("repeat_until") ? `, until ${d("repeat_until")}` : ", until cancelled") : ""}`);
     add("Where", [d("address"), d("town"), d("postcode").toUpperCase(), d("ask_for") && `ask for ${d("ask_for")}`].filter(Boolean).join(", "));
     add("Platform", d("platform")); add("Meeting link", d("meeting_link")); add("Phone call to", d("call_number"));
     add("Interpreter preference", [d("interpreter_preference"), d("preferred_interpreter")].filter(Boolean).join(": "));
@@ -166,7 +168,8 @@ Deno.serve(async (req) => {
   }
   if (lspApp) {
     const yn = (v: string) => v.split("|").join(", ");
-    add("Application", d("app_type") === "interpreter" ? "Interpreter" : "CSW / Notetaker");
+    add("Application", ({ interpreter: "Interpreter", csw: "CSW", note_taker: "Electronic note-taker" } as Record<string, string>)[d("app_type")]);
+    add("Interpreter level", d("app_type") === "interpreter" ? d("interpreter_level") : "");
     add("Address", [d("address"), d("town"), d("postcode").toUpperCase()].filter(Boolean).join(", "));
     add("Date of birth", d("dob")); add("NI number", d("ni_number").toUpperCase());
     add("Works as", yn(d("lsp_type"))); add("Areas keen to work in", yn(d("areas")));
@@ -204,6 +207,7 @@ Deno.serve(async (req) => {
     const { error } = await db.from("bookings").insert({
       reference, status: "requested", source: "web_form", client_id: personId,
       service: d("service"), support_type: pick(d("support_type"), B.support, "interpreter"), appointment_type: pick(d("appointment_type"), B.appointment, "other"),
+      booking_purpose: /^[a-z_]{2,30}$/.test(d("booking_purpose")) ? d("booking_purpose") : null, summary: d("summary", 300) || null,
       start_date: d("start_date"), start_time: d("start_time"), duration_minutes: dur, repeats: pick(d("repeats"), B.repeats, "once"),
       repeat_count: /^\d{1,3}$/.test(d("repeat_count")) ? Number(d("repeat_count")) : null, repeat_until: /^\d{4}-\d{2}-\d{2}$/.test(d("repeat_until")) ? d("repeat_until") : null,
       address: d("address"), town: d("town"), postcode: d("postcode").toUpperCase(), ask_for: d("ask_for"),
@@ -211,8 +215,8 @@ Deno.serve(async (req) => {
       interpreter_preference: pick(d("interpreter_preference"), B.pref, "any"), preferred_interpreter: d("preferred_interpreter"),
       funding_type: pick(d("funding_type"), B.funding), atw_reference: d("atw_reference"), organisation: d("organisation"), po_number: d("po_number"), invoice_email: d("invoice_email"),
       client_name: `${d("first_name")} ${d("last_name")}`.replace(/ -$/, ""), client_email: email, client_phone: phone, deaf_person_name: d("deaf_person_name"),
-      contact_preference: pref, interpreters_needed: dur > 120 ? 2 : 1,
-      notes: [d("support_type") === "csw" ? "Support type: CSW" : "", d("who") ? `Booked for: ${d("who")}` : "", d("call_number") ? `Phone call to: ${d("call_number")}` : "", d("message", 5000)].filter(Boolean).join("\n"),
+      contact_preference: pref, interpreters_needed: dur > 120 && d("support_type") !== "note_taker" ? 2 : 1,
+      notes: [d("support_type") === "csw" ? "Support type: CSW" : d("support_type") === "note_taker" ? "Support type: electronic note-taker" : "", d("who") ? `Booked for: ${d("who")}` : "", d("call_number") ? `Phone call to: ${d("call_number")}` : "", d("message", 5000)].filter(Boolean).join("\n"),
     });
     if (error) return json({ ok: false, errors: [error.message] }, 500);
   }
@@ -228,11 +232,14 @@ Deno.serve(async (req) => {
     if (route === "org") { tags.push("org-enquiry"); if (d("sector")) tags.push("sector-" + d("sector").toLowerCase().split(/[ ,]+/)[0]); }
     if (route === "lsp") {
       tags.push("lsp-applicant");
-      const roles = d("lsp_role") + "|" + d("lsp_type") + "|" + d("memberships");
-      if (/RSLI|Registered Sign/.test(roles)) tags.push("lsp-rsli"); if (/TSLI|Trainee Sign/.test(roles)) tags.push("lsp-tsli");
+      const roles = d("lsp_role") + "|" + d("lsp_type") + "|" + d("memberships") + "|" + d("interpreter_level") + (d("app_type") === "note_taker" ? "|Notetaker" : "");
+      // the level they chose on the form wins; older forms only had the "works as" ticks
+      const lvl = d("app_type") === "interpreter" ? d("interpreter_level") : "";
+      if (lvl === "RSLI" || (!lvl && /RSLI|Registered Sign/.test(roles))) tags.push("lsp-rsli");
+      if (lvl === "TSLI" || (!lvl && /TSLI|Trainee Sign/.test(roles))) tags.push("lsp-tsli");
       if (/CSW|Communication Support/.test(roles)) tags.push("lsp-csw"); if (/Deaf/.test(roles)) tags.push("lsp-deaf-interpreter");
       if (/Notetaker|Speech to Text/.test(roles)) tags.push("lsp-notetaker"); if (/Translator/.test(roles)) tags.push("lsp-translator");
-      if (lspApp) tags.push(d("app_type") === "interpreter" ? "lsp-app-interpreter" : "lsp-app-csw", "lsp-application-full");
+      if (lspApp) tags.push(({ interpreter: "lsp-app-interpreter", csw: "lsp-app-csw", note_taker: "lsp-app-notetaker" } as Record<string, string>)[d("app_type")], "lsp-application-full");
     }
     const today = new Date().toISOString().slice(0, 10);
     const list = (k: string) => d(k) ? d(k).split("|") : [];

@@ -161,10 +161,29 @@ function invoicesCard(list, info, title = 'Invoices') {
 }
 
 const tile = (l, v, s = '', rag = '') => `<div class="tile ${rag ? 'rag-' + rag : ''}"><div class="l">${esc(l)}</div><div class="v">${v}</div><div class="s">${s}</div></div>`;
-const who = b => b.support_type === 'csw' ? 'CSW' : 'Interpreter';
+// Types of support (bookings.support_type, people.professions). Note-takers follow the CSW rules (DBS and insurance, no NRCPD).
+const SUPPORT = [['interpreter', 'BSL interpreter'], ['csw', 'CSW'], ['note_taker', 'Electronic note-taker']];
+const supShort = t => t === 'csw' ? 'CSW' : t === 'note_taker' ? 'Note-taker' : 'Interpreter';
+const supWord = t => t === 'csw' ? 'CSW' : t === 'note_taker' ? 'note-taker' : 'interpreter';
+const who = b => supShort(b.support_type);
 // Professional types (people.professions) and CSW skills (people.csw_skills)
 const PROFS = p => (p.professions && p.professions.length ? p.professions : ['interpreter']);
-const profLabel = p => PROFS(p).map(x => x === 'csw' ? 'CSW' : 'Interpreter').join(' + ');
+const profLabel = p => PROFS(p).map(supShort).join(' + ') + (PROFS(p).includes('interpreter') && p.interpreter_level ? ' (' + p.interpreter_level + ')' : '');
+// Interpreter level (people.interpreter_level). A TSLI can't take the booking purposes in app_settings.tsli_restricted, or legal work.
+const LEVELS = [['RSLI', 'RSLI (registered)'], ['TSLI', 'TSLI (trainee)']];
+const TSLI_BLOCK = ['surgery', 'mental_health', 'legal', 'police'];
+// Appointment types we take bookings for. Legal and social care aren't covered; older bookings may still have them.
+const APPTS = ['medical', 'work', 'education', 'other'];
+// What kind of booking it is (bookings.booking_purpose), by appointment type. Keep in step with site/src/start.html.
+const PURPOSES = {
+  medical: [['gp', 'GP or nurse appointment'], ['hospital', 'Hospital appointment'], ['surgery', 'Operation or procedure'], ['dentist', 'Dentist, optician or pharmacy'], ['health_other', 'Something else health-related']],
+  work: [['meeting', 'Meeting'], ['interview', 'Interview'], ['training', 'Training or course'], ['appraisal', 'Appraisal or review'], ['conference', 'Conference or event'], ['work_other', 'Something else at work']],
+  education: [['lesson', 'Lesson, lecture or seminar'], ['school_meeting', "Parents' evening or school meeting"], ['exam', 'Exam or assessment'], ['education_other', 'Something else in education']],
+  other: [['funeral', 'Funeral'], ['event', 'Event or celebration'], ['housing', 'Housing, benefits or council'], ['other', 'Something else']],
+};
+const purposeLabel = k => k ? (Object.values(PURPOSES).flat().find(x => x[0] === k) || [k, label(k)])[1] : '';
+// One line for a booking: appointment type, what kind, and the summary
+const aboutLine = b => [label(b.appointment_type), purposeLabel(b.booking_purpose)].filter(Boolean).join(': ') + (b.summary ? ' · ' + b.summary : '');
 const CSW_LEVELS = ['BSL Level 2', 'BSL Level 3', 'BSL Level 4', 'BSL Level 6', 'Other'];
 const CSW_SKILLS = [['written_english', 'Written English support'], ['meetings', 'Meetings'], ['workplace_admin', 'Workplace admin & emails'], ['education', 'Education support'], ['notetaking', 'Notetaking'], ['deafblind', 'Deafblind support']];
 // How we contact someone (people.contact_preference + phone). Used in the client and professional portals.
@@ -186,13 +205,13 @@ async function savePref() {
 }
 // ---- clients change their own booking (client and organisation portals; public.amend_booking) ----
 const AM_LEN = [30, 45, 60, 90, 120, 150, 180, 240, 300, 360, 420, 480];
-const AM_APPT = ['medical', 'work', 'education', 'legal', 'social_care', 'other'];
+const AM_APPT = APPTS;
 const AM_PLAT = [['clickbsl_video', 'ClickBSL video'], ['zoom', 'Zoom'], ['teams', 'Microsoft Teams'], ['google_meet', 'Google Meet'], ['phone', 'Phone call']];
 const amendable = b => ['requested', 'offered', 'confirmed', 'unfilled'].includes(b.status) && b.service !== 'on_demand' && (!startOf(b) || startOf(b) > new Date());
 const amOpts = (list, cur) => list.map(([k, l]) => `<option value="${esc(k)}" ${String(k) === String(cur ?? '') ? 'selected' : ''}>${esc(l)}</option>`).join('');
 function amendForm(b, cols) {
   const v = (S.ui.amend && S.ui.amend.v) || {}, val = k => v[k] !== undefined ? v[k] : (b[k] ?? '');
-  const service = val('service') || 'remote', pro = b.support_type === 'csw' ? 'CSW' : 'interpreter';
+  const service = val('service') || 'remote', pro = supWord(b.support_type);
   const hasPro = !!(b.interpreter_id || b.coworker_id), late = hasPro && startOf(b) && startOf(b) - new Date() < 48 * 36e5;
   const lens = (AM_LEN.includes(Number(b.duration_minutes)) ? AM_LEN : AM_LEN.concat(Number(b.duration_minutes)).sort((x, y) => x - y)).map(m => [m, hmin(m)]);
   const off = late ? 'disabled' : '';
@@ -206,7 +225,7 @@ function amendForm(b, cols) {
       <label class="small">Start time<br><input id="am-time" type="time" step="300" value="${esc(val('start_time'))}" ${off}></label>
       <label class="small">Length<br><select id="am-len" ${off}>${amOpts(lens, val('duration_minutes'))}</select></label>
       <label class="small">Where<br><select id="am-service" data-change="am-svc" ${off}>${amOpts([['remote', 'Remote (video)'], ['onsite', 'In person']], service)}</select></label>
-      <label class="small">Type<br><select id="am-appt">${amOpts(AM_APPT.map(x => [x, label(x)]), val('appointment_type'))}</select></label>
+      <label class="small">Type<br><select id="am-appt">${amOpts((AM_APPT.includes(val('appointment_type')) ? AM_APPT : AM_APPT.concat(val('appointment_type'))).map(x => [x, label(x)]), val('appointment_type'))}</select></label>
       ${service === 'onsite' ? `<label class="small">Address<br><input id="am-address" value="${esc(val('address'))}" ${off}></label>
       <label class="small">Town<br><input id="am-town" value="${esc(val('town'))}" ${off}></label>
       <label class="small">Postcode<br><input id="am-postcode" value="${esc(val('postcode'))}" ${off}></label>
@@ -240,7 +259,7 @@ async function amendAct(act, t) {
   t.disabled = false;
   if (error) { flash(error.message, true); return true; }
   S.ui.amend = null; await load();
-  const pro = (S.data.bookings || []).find(x => x.id === t.dataset.id)?.support_type === 'csw' ? 'CSW' : 'interpreter';
+  const pro = supWord((S.data.bookings || []).find(x => x.id === t.dataset.id)?.support_type);
   flash(data.outcome === 'reconfirm' ? `Booking changed. We've asked your ${pro} to confirm the new details and will let you know.`
     : data.outcome === 'requeued' ? `Booking changed. Your ${pro} can't do the new details, so we're finding someone else and will confirm soon.`
     : 'Booking changed. We\'ve let everyone involved know.');

@@ -42,10 +42,16 @@ function rank(b, D) {
     if (b.preferred_interpreter && name.toLowerCase().includes(b.preferred_interpreter.toLowerCase().split(' ')[0])) { score += 50; reasons.push('Requested by client'); }
     // mandatory documents: expired on the day blocks; a missing date is flagged for a manual check
     const need = b.support_type || 'interpreter';
-    if (!PROFS(p).includes(need)) blocked = need === 'csw' ? 'Not set up as a CSW' : 'Not set up as an interpreter';
-    if (need === 'csw' && p.csw_level) reasons.push(p.csw_level);
+    if (!PROFS(p).includes(need)) blocked = 'Not set up as ' + (need === 'interpreter' ? 'an interpreter' : need === 'csw' ? 'a CSW' : 'an electronic note-taker');
+    if (need !== 'interpreter' && p.csw_level) reasons.push(p.csw_level);
+    if (need === 'interpreter') {
+      const tsliNo = (D.cfg && D.cfg.tsli_restricted) || TSLI_BLOCK;
+      if (p.interpreter_level === 'TSLI') { reasons.push('TSLI (trainee)'); if (b.appointment_type === 'legal' || tsliNo.includes(b.booking_purpose)) blocked = blocked || 'Trainee interpreter (TSLI): can\'t take ' + (purposeLabel(b.booking_purpose) || label(b.appointment_type)).toLowerCase() + ' bookings'; }
+      else if (p.interpreter_level === 'RSLI') reasons.push('RSLI');
+      else { score -= 5; reasons.push('RSLI or TSLI not on file: check before offering'); }
+    }
     const day = s ? d0(s) : today();
-    for (const [k, lbl] of (need === 'csw' ? [['dbs_expiry', 'DBS'], ['insurance_expiry', 'Insurance']] : [['nrcpd_expiry', 'NRCPD'], ['dbs_expiry', 'DBS'], ['insurance_expiry', 'Insurance']])) {
+    for (const [k, lbl] of (need !== 'interpreter' ? [['dbs_expiry', 'DBS'], ['insurance_expiry', 'Insurance']] : [['nrcpd_expiry', 'NRCPD'], ['dbs_expiry', 'DBS'], ['insurance_expiry', 'Insurance']])) {
       if (!p[k]) { score -= 15; reasons.push(lbl + ' date not on file: check before offering'); }
       else if (pd(p[k]) < day) blocked = blocked || lbl + ' expires before this session';
     }
@@ -97,7 +103,7 @@ function VIEW(D) {
     const minM = Number(((D.cfg || {}).finance || {}).min_margin_pct ?? 20);
     matches = `<div class="card"><div class="row" style="justify-content:space-between"><div><h2 style="margin:0">${esc(sel.reference)} · ${esc(sel.client_name || '')}</h2>
       <div class="muted small">${when(sel)} · ${hrs(sel.duration_minutes)} · ${svc(sel.service)} · ${where(sel)} · ${who(sel)}${sel.interpreters_needed > 1 ? ' · needs ' + sel.interpreters_needed : ''}</div>
-      <div class="muted small">${esc(label(sel.appointment_type))}${sel.preferred_interpreter ? ' · asked for ' + esc(sel.preferred_interpreter) : ''}${sel.interpreter_preference && !['any', 'specific'].includes(sel.interpreter_preference) ? ' · ' + esc(sel.interpreter_preference) + ' interpreter' : ''}${sel.funding_type ? ' · funding: ' + esc(label(sel.funding_type)) : ''}</div></div>
+      <div class="muted small">${esc(aboutLine(sel))}${sel.preferred_interpreter ? ' · asked for ' + esc(sel.preferred_interpreter) : ''}${sel.interpreter_preference && !['any', 'specific'].includes(sel.interpreter_preference) ? ' · ' + esc(sel.interpreter_preference) + ' interpreter' : ''}${sel.funding_type ? ' · funding: ' + esc(label(sel.funding_type)) : ''}</div></div>
       <button class="mag" data-act="send-offers" ${Object.values(S.ui.pick).some(Boolean) ? '' : 'disabled'}>Send offers</button></div>
       ${sel.notes ? `<div class="msg small">${esc(sel.notes)}</div>` : ''}
       ${serPanel(sel, D)}
@@ -157,22 +163,23 @@ function VIEW(D) {
   </div>
   <div class="card" style="margin-top:16px"><h2>Confirmed, next 14 days</h2>${upcoming.length ? `<table><tr><th>When</th><th>Client</th><th>Interpreter</th><th>Type</th><th>Where</th><th>Status</th></tr>
     ${upcoming.map(b => `<tr><td><b>${when(b)}</b><div class="muted small">${esc(b.reference)}</div></td><td>${esc(b.client_name || '')}</td><td>${esc(b.interpreter_name || '')}${b.coworker_name ? '<div class="muted small">+ ' + esc(b.coworker_name) + '</div>' : ''}</td><td>${svc(b.service)}</td><td>${where(b)}</td><td>${badge(b.status)}</td></tr>`).join('')}</table>` : '<div class="empty">Nothing confirmed in the next 14 days.</div>'}</div>  ${seriesCard(D)}${paymentsCard(D)}${messagesCard(D)}
-  <div class="card" style="margin-top:16px"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Interpreters &amp; CSWs</h2><button class="sm" data-act="team-new">${S.ui.teamNew ? 'Close' : 'Add interpreter or CSW'}</button></div>
-    ${docsCard(D)}
+  <div class="card" style="margin-top:16px"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Interpreters, CSWs &amp; note-takers</h2><div class="row"><button class="sm sec" data-act="apps-open">${S.ui.appsOpen ? 'Hide applications' : 'Applications'}</button><button class="sm" data-act="team-new">${S.ui.teamNew ? 'Close' : 'Add interpreter, CSW or note-taker'}</button></div></div>
+    ${docsCard(D)}${S.ui.appsOpen ? appsCard() : ''}
     ${S.ui.teamNew ? `${S.ui.editId ? `<h3 style="margin:14px 0 0">Editing ${esc([S.ui.pre.first_name, S.ui.pre.last_name].filter(Boolean).join(' '))}</h3>` : appPicker()}<div class="grid g3" style="margin:14px 0">
       <input id="tn-first" placeholder="First name" value="${pv('first_name')}"><input id="tn-last" placeholder="Last name" value="${pv('last_name')}"><input id="tn-email" type="email" placeholder="Email (used to sign in)" value="${pv('email')}">
       <input id="tn-phone" placeholder="Mobile" value="${pv('phone')}"><select id="tn-gender"><option value="">Gender (optional)</option><option value="female" ${pv('gender') === 'female' ? 'selected' : ''}>Female</option><option value="male" ${pv('gender') === 'male' ? 'selected' : ''}>Male</option></select><input id="tn-postcode" placeholder="Base postcode" value="${pv('base_postcode')}">
       <input id="tn-radius" type="number" placeholder="Travel radius (miles)" value="${pv('travel_radius')}"><input id="tn-nrcpd" placeholder="NRCPD number (interpreters)" value="${pv('nrcpd_number')}"><label class="small">NRCPD expiry <input id="tn-nrcpd-exp" type="date" value="${pv('nrcpd_expiry')}"></label>
       <input id="tn-vat" placeholder="VAT number (if VAT registered)" value="${pv('vat_number')}"><label class="small">DBS expiry <input id="tn-dbs" type="date" value="${pv('dbs_expiry')}"></label><label class="small">Insurance expiry <input id="tn-ins" type="date" value="${pv('insurance_expiry')}"></label>
-      <div class="small"><b>Works as</b><br>${[['interpreter', 'BSL interpreter'], ['csw', 'CSW']].map(([v, l]) => `<label style="margin-right:10px"><input type="checkbox" class="tn-prof" value="${v}" ${(S.ui.pre ? PROFS(S.ui.pre) : ['interpreter']).includes(v) ? 'checked' : ''}> ${l}</label>`).join('')}</div>
-      <label class="small">CSW level <select id="tn-csw-level"><option value="">–</option>${CSW_LEVELS.map(v => `<option ${pv('csw_level') === v ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
+      <div class="small"><b>Works as</b><br>${SUPPORT.map(([v, l]) => `<label style="margin-right:10px"><input type="checkbox" class="tn-prof" value="${v}" ${(S.ui.pre ? PROFS(S.ui.pre) : ['interpreter']).includes(v) ? 'checked' : ''}> ${l}</label>`).join('')}</div>
+      <label class="small">Interpreter level <select id="tn-level"><option value="">–</option>${LEVELS.map(([v, l]) => `<option value="${v}" ${pv('interpreter_level') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+      <label class="small">CSW / note-taker level <select id="tn-csw-level"><option value="">–</option>${CSW_LEVELS.map(v => `<option ${pv('csw_level') === v ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
       <div class="small"><b>CSW skills</b><br>${CSW_SKILLS.map(([v, l]) => `<label style="margin-right:10px;white-space:nowrap"><input type="checkbox" class="tn-cswskill" value="${v}" ${S.ui.pre && (S.ui.pre.csw_skills || []).includes(v) ? 'checked' : ''}> ${l}</label>`).join(' ')}</div>
       <div class="small"><b>Services</b><br>${['onsite', 'remote', 'on_demand'].map(v => `<label style="margin-right:10px"><input type="checkbox" class="tn-svc" value="${v}" ${!S.ui.pre || !S.ui.pre.services.length || S.ui.pre.services.includes(v) ? 'checked' : ''}> ${svc(v)}</label>`).join('')}</div>
-      <div class="small" style="grid-column:span 2"><b>Specialisms</b><br>${['medical', 'work', 'education', 'legal', 'social_care', 'other'].map(v => `<label style="margin-right:10px"><input type="checkbox" class="tn-spec" value="${v}" ${S.ui.pre && S.ui.pre.specialisms.includes(v) ? 'checked' : ''}> ${label(v)}</label>`).join('')}</div>
+      <div class="small" style="grid-column:span 2"><b>Specialisms</b><br>${APPTS.map(v => `<label style="margin-right:10px"><input type="checkbox" class="tn-spec" value="${v}" ${S.ui.pre && S.ui.pre.specialisms.includes(v) ? 'checked' : ''}> ${label(v)}</label>`).join('')}</div>
       <div><button data-act="team-save">${S.ui.editId ? 'Save changes' : 'Save'}</button></div></div>` : ''}
     ${D.interpreters.length ? `<table><tr><th>Name</th><th>Works as</th><th>Services</th><th>NRCPD</th><th>DBS</th><th>Insurance</th><th>On demand</th><th></th></tr>
       ${D.interpreters.map(p => { const c = d => { const [r, t] = docRag(d); return `<span class="b ${r}">${esc(t)}</span>`; }; return `<tr><td><b>${esc([p.first_name, p.last_name].filter(Boolean).join(' '))}</b><div class="muted small">${esc(p.email || '')}${p.base_postcode ? ' · ' + esc(p.base_postcode) : ''}</div></td><td class="small"><b>${profLabel(p)}</b>${PROFS(p).includes('csw') && p.csw_level ? `<div class="muted small">${esc(p.csw_level)}</div>` : ''}</td><td class="small">${(p.services || []).map(svc).join(', ')}</td><td>${PROFS(p).includes('interpreter') ? c(p.nrcpd_expiry) : '<span class="muted small">n/a</span>'}</td><td>${c(p.dbs_expiry)}</td><td>${c(p.insurance_expiry)}</td><td>${p.on_demand_online ? '<span class="b g">Online</span>' : '<span class="b">Offline</span>'}</td><td style="text-align:right"><button class="sm sec" data-act="team-edit" data-id="${p.id}">Edit</button></td></tr>`; }).join('')}</table>` : '<div class="empty">No interpreters or CSWs yet. Add the first one above.</div>'}
-    <p class="muted small">Interpreters and CSWs sign in to their portal with the email saved here. Offers only go to people set up for the booking's type (interpreter or CSW); NRCPD is only needed for interpreting. Changes here update the CRM contact, and dates changed in the CRM come across within 10 minutes.</p></div>`;
+    <p class="muted small">Interpreters and CSWs sign in to their portal with the email saved here. Offers only go to people set up for the booking's type (interpreter, CSW or note-taker); NRCPD is only needed for interpreting. A TSLI (trainee) isn't offered operations, mental health, legal or police work. Changes here update the CRM contact, and dates changed in the CRM come across within 10 minutes.</p></div>`;
 }
 
 const DOC_LABEL = { nrcpd: 'NRCPD registration', dbs: 'DBS certificate', insurance: 'Insurance certificate' };
@@ -187,15 +194,40 @@ function docsCard(D) {
     <p class="muted small" style="margin:6px 0 0">Check the file matches the expiry date before accepting. Accepting updates their record and the CRM.</p></div>`;
 }
 const pv = k => esc(S.ui.pre && S.ui.pre[k] != null ? S.ui.pre[k] : '');
+const APP_STATUS = { new: ['', 'New'], on_hold: ['a', 'On hold'], rejected: ['r', 'Rejected'], approved: ['g', 'Approved'] };
+const appWho = x => [...(x.professions || []).map(v => supShort(v)), x.interpreter_level].filter(Boolean).join(' · ') || esc(x.app_type || 'Applicant');
+async function loadApps() {
+  S.ui.apps = 'loading'; draw();
+  try {
+    const { data, error } = await sb.functions.invoke('lsp-applicants');
+    S.ui.apps = error || !data || data.error ? { error: (data && data.error) || (error && error.message) || 'unknown' } : data.applicants;
+  } catch (e) { S.ui.apps = { error: e.message || String(e) }; }
+}
+// every application from the website, with its status: New, On hold, Rejected or Approved (added to the portals)
+function appsCard() {
+  const a = S.ui.apps;
+  const box = inner => `<div style="margin:14px 0;padding:12px 14px;border-radius:12px;background:#f3f6fb"><div class="row" style="justify-content:space-between"><b>Applications</b>${Array.isArray(a) ? `<label class="small"><input type="checkbox" data-change="apps-all" ${S.ui.appsAll ? 'checked' : ''}> Show approved and rejected</label>` : ''}</div>${inner}</div>`;
+  if (a === 'loading' || !a) return box('<p class="small muted" style="margin:6px 0 0">Loading applications from the CRM…</p>');
+  if (a.error) return box(`<p class="small muted" style="margin:6px 0 0">Couldn't load applications from the CRM (${esc(a.error)}).</p>`);
+  const order = { new: 0, on_hold: 1, approved: 2, rejected: 3 };
+  const list = a.filter(x => S.ui.appsAll || ['new', 'on_hold'].includes(x.status)).sort((x, y) => order[x.status] - order[y.status] || String(y.app_date || y.added || '').localeCompare(String(x.app_date || x.added || '')));
+  const counts = Object.keys(APP_STATUS).map(k => [k, a.filter(x => x.status === k).length]).filter(([, n]) => n).map(([k, n]) => `${n} ${APP_STATUS[k][1].toLowerCase()}`).join(' · ');
+  return box(`<div class="small muted" style="margin:4px 0 8px">${counts || 'No applications yet.'}</div>${list.length ? `<table><tr><th>Applicant</th><th>Applying as</th><th>Applied</th><th>Status</th><th></th></tr>
+    ${list.map(x => { const [c, w] = APP_STATUS[x.status] || APP_STATUS.new; const id = esc(x.contact_id); return `<tr><td><b>${esc([x.first_name, x.last_name].filter(Boolean).join(' ') || x.email)}</b><div class="muted small">${esc(x.email)}${x.base_postcode ? ' · ' + esc(x.base_postcode) : ''}</div></td>
+      <td class="small">${appWho(x)}${x.app_ref ? `<div class="muted small">${esc(x.app_ref)}</div>` : ''}</td><td class="small">${x.app_date || x.added ? new Date(x.app_date || x.added).toLocaleDateString('en-GB') : ''}</td><td><span class="b ${c}">${w}</span></td>
+      <td style="text-align:right;white-space:nowrap">${x.already_added ? '<span class="muted small">In the portals</span>' : `<button class="sm" data-act="app-add" data-id="${id}">Approve &amp; add</button> ${x.status !== 'on_hold' ? `<button class="sm sec" data-act="app-st" data-st="on_hold" data-id="${id}">On hold</button> ` : ''}${x.status !== 'rejected' ? `<button class="sm sec" data-act="app-st" data-st="rejected" data-id="${id}">Reject</button>` : ''}${x.status !== 'new' ? ` <button class="sm sec" data-act="app-st" data-st="new" data-id="${id}">Back to new</button>` : ''}`}</td></tr>`; }).join('')}</table>` : '<div class="empty">Nothing waiting. Tick "Show approved and rejected" to see the rest.</div>'}
+    <p class="muted small" style="margin:6px 0 0">Check NRCPD, DBS and insurance on the CRM contact first. <b>Approve &amp; add</b> fills the form below from the application; saving it marks the application approved. The status and a note go on their CRM contact. Rejecting doesn't email them.</p>`);
+}
 function appPicker() {
   const a = S.ui.apps;
   if (a === 'loading') return '<p class="small muted" style="margin:14px 0 0">Loading applications from the CRM…</p>';
   if (!a) return '';
   if (a.error) return `<p class="small muted" style="margin:14px 0 0">Couldn't load applications from the CRM (${esc(a.error)}). You can still type the details in.</p>`;
   if (!a.length) return '<p class="small muted" style="margin:14px 0 0">No applications in the CRM yet.</p>';
-  const opt = x => `<option value="${esc(x.contact_id)}"${x.already_added ? ' disabled' : ''}${S.ui.pre && S.ui.pre.contact_id === x.contact_id ? ' selected' : ''}>${esc([x.first_name, x.last_name].filter(Boolean).join(' '))} · ${esc(x.app_type || 'Applicant')}${x.app_ref ? ' · ' + esc(x.app_ref) : ''}${x.app_date ? ' · ' + new Date(x.app_date).toLocaleDateString('en-GB') : ''}${x.already_added ? ' (already added)' : ''}</option>`;
+  const open = a.filter(x => x.status !== 'rejected' || (S.ui.pre && S.ui.pre.contact_id === x.contact_id));
+  const opt = x => `<option value="${esc(x.contact_id)}"${x.already_added ? ' disabled' : ''}${S.ui.pre && S.ui.pre.contact_id === x.contact_id ? ' selected' : ''}>${esc([x.first_name, x.last_name].filter(Boolean).join(' '))} · ${appWho(x)}${x.status === 'on_hold' ? ' · on hold' : ''}${x.app_ref ? ' · ' + esc(x.app_ref) : ''}${x.app_date ? ' · ' + new Date(x.app_date).toLocaleDateString('en-GB') : ''}${x.already_added ? ' (already added)' : ''}</option>`;
   return `<label class="small" style="display:block;margin-top:14px"><b>Fill from an application</b> <span class="muted">— picks up their details, registration, DBS and insurance dates from the CRM</span><br>
-    <select id="tn-app" data-change="tn-app" style="margin-top:6px;max-width:640px"><option value="">Choose an applicant…</option>${a.map(opt).join('')}</select></label>`;
+    <select id="tn-app" data-change="tn-app" style="margin-top:6px;max-width:640px"><option value="">Choose an applicant…</option>${open.map(opt).join('')}</select></label>`;
 }
 
 async function ACT(act, t) {
@@ -246,13 +278,26 @@ async function ACT(act, t) {
     if (error) return flash(error.message, true);
     await load(); return flash(ok ? 'Accepted. The new date is on their record and in the CRM.' : 'Sent back to the interpreter.');
   }
+  if (act === 'apps-open') { S.ui.appsOpen = !S.ui.appsOpen; if (S.ui.appsOpen) await loadApps(); return draw(); }
+  if (act === 'apps-all') { S.ui.appsAll = t.checked; return draw(); }
+  if (act === 'app-st') {
+    const x = Array.isArray(S.ui.apps) && S.ui.apps.find(y => y.contact_id === t.dataset.id); if (!x) return;
+    const st = t.dataset.st, nm = [x.first_name, x.last_name].filter(Boolean).join(' ') || x.email;
+    const note = st === 'new' ? '' : prompt(`${st === 'rejected' ? 'Reject' : 'Put on hold'}: ${nm}. Add a reason for the CRM note (optional). This doesn't email them.`, '');
+    if (note === null) return;
+    const { data, error } = await sb.functions.invoke('lsp-applicants', { body: { action: 'set_status', contact_id: x.contact_id, status: st, note } });
+    if (error || data?.error) return flash((data && data.error) || error.message, true);
+    x.status = st; draw(); return flash(`${nm}: ${APP_STATUS[st][1].toLowerCase()}. Noted on their CRM contact.`);
+  }
+  if (act === 'app-add') {
+    S.ui.teamNew = true; S.ui.editId = null; draw();
+    const sel = root.querySelector('#tn-app'); if (sel) { sel.value = t.dataset.id; await ACT('tn-app', sel); }
+    root.querySelector('#tn-first')?.scrollIntoView({ block: 'center' }); return;
+  }
   if (act === 'team-new') {
-    S.ui.teamNew = S.ui.editId ? false : !S.ui.teamNew; S.ui.editId = null; S.ui.appContact = null; S.ui.pre = null; S.ui.apps = S.ui.teamNew ? 'loading' : null; draw();
+    S.ui.teamNew = S.ui.editId ? false : !S.ui.teamNew; S.ui.editId = null; S.ui.appContact = null; S.ui.pre = null; draw();
     if (S.ui.teamNew) {
-      try {
-        const { data, error } = await sb.functions.invoke('lsp-applicants');
-        S.ui.apps = error || !data || data.error ? { error: (data && data.error) || (error && error.message) || 'unknown' } : data.applicants;
-      } catch (e) { S.ui.apps = { error: e.message || String(e) }; }
+      await loadApps();
       const keep = {}; root.querySelectorAll('[id^="tn-"]').forEach(x => { if (x.id !== 'tn-app') keep[x.id] = x.value; });
       draw(); Object.entries(keep).forEach(([k, v]) => { const x = root.querySelector('#' + k); if (x && v) x.value = v; });
     }
@@ -260,8 +305,8 @@ async function ACT(act, t) {
   }
   if (act === 'tn-app') {
     const a = Array.isArray(S.ui.apps) && S.ui.apps.find(x => x.contact_id === t.value);
-    S.ui.pre = a ? { ...a, professions: (t => /csw|communication support/i.test(t) ? (/interpreter/i.test(t) ? ['interpreter', 'csw'] : ['csw']) : ['interpreter'])([a.app_type || '', ...(a.works_as || [])].join(' ')) } : null; S.ui.appContact = a ? a.contact_id : null; draw(); if (!a) return;
-    const gaps = [!a.nrcpd_expiry && 'NRCPD', !a.dbs_expiry && 'DBS', !a.insurance_expiry && 'insurance'].filter(Boolean);
+    S.ui.pre = a ? { ...a, professions: a.professions || ['interpreter'], interpreter_level: a.interpreter_level || '' } : null; S.ui.appContact = a ? a.contact_id : null; draw(); if (!a) return;
+    const gaps = [(a.professions || []).includes('interpreter') && !a.nrcpd_expiry && 'NRCPD', !a.dbs_expiry && 'DBS', !a.insurance_expiry && 'insurance', (a.professions || []).includes('interpreter') && !a.interpreter_level && 'RSLI/TSLI level'].filter(Boolean);
     return flash(`Filled from ${a.app_ref || 'the application'}. Check the details before saving${gaps.length ? ` — no ${gaps.join(', ')} date on the application` : ''}.`);
   }
   if (act === 'team-save') {
@@ -272,8 +317,8 @@ async function ACT(act, t) {
       base_postcode: v('tn-postcode') ? v('tn-postcode').toUpperCase() : null, travel_radius_miles: v('tn-radius') ? Number(v('tn-radius')) : null,
       nrcpd_number: v('tn-nrcpd'), nrcpd_expiry: v('tn-nrcpd-exp'), dbs_expiry: v('tn-dbs'), insurance_expiry: v('tn-ins'), vat_number: v('tn-vat') ? v('tn-vat').toUpperCase().replace(/\s+/g, '') : null, ...(S.ui.appContact ? { ghl_contact_id: S.ui.appContact } : {}),
       services: [...root.querySelectorAll('.tn-svc:checked')].map(x => x.value), specialisms: [...root.querySelectorAll('.tn-spec:checked')].map(x => x.value),
-      professions: [...root.querySelectorAll('.tn-prof:checked')].map(x => x.value), csw_level: v('tn-csw-level'), csw_skills: [...root.querySelectorAll('.tn-cswskill:checked')].map(x => x.value) };
-    if (!row.professions.length) return flash('Tick interpreter, CSW or both.', true);
+      professions: [...root.querySelectorAll('.tn-prof:checked')].map(x => x.value), csw_level: v('tn-csw-level'), interpreter_level: v('tn-level') || null, csw_skills: [...root.querySelectorAll('.tn-cswskill:checked')].map(x => x.value) };
+    if (!row.professions.length) return flash('Tick at least one: interpreter, CSW or note-taker.', true);
     if (S.ui.editId) {
       const { roles, ...upd } = row;
       await q(sb.from('people').update(upd).eq('id', S.ui.editId));
@@ -282,6 +327,10 @@ async function ACT(act, t) {
     const { data: existing } = await sb.from('people').select('id, roles').ilike('email', email).maybeSingle();
     if (existing) { await q(sb.from('people').update({ ...row, roles: [...new Set([...(existing.roles || []), 'interpreter'])] }).eq('id', existing.id)); }
     else await q(sb.from('people').insert(row));
+    if (S.ui.appContact) { // adding someone from an application approves it (status tag + note on the CRM contact)
+      const ap = Array.isArray(S.ui.apps) && S.ui.apps.find(y => y.contact_id === S.ui.appContact);
+      try { await sb.functions.invoke('lsp-applicants', { body: { action: 'set_status', contact_id: S.ui.appContact, status: 'approved', note: 'Added to the portals' } }); if (ap) { ap.status = 'approved'; ap.already_added = true; } } catch (e) { /* the person is saved either way */ }
+    }
     S.ui.teamNew = false; S.ui.pre = null; S.ui.appContact = null; await load(); return flash('Saved. They can now sign in to the professional portal.');
   }
   if (act === 'approve') {
@@ -428,7 +477,7 @@ const nbKey = p => `${nbPerson(p) || '(no name)'} · ${p.email || p.phone || 'no
 function nbClient() { const N = S.ui.nb; return Array.isArray(N.clients) ? N.clients.find(p => nbKey(p) === nv('nb-client')) : null; }
 function nbDraft() {
   const date = nv('nb-date'), time = nv('nb-time');
-  return { id: 'new', service: nv('nb-service') || 'remote', support_type: nv('nb-support') || 'interpreter', appointment_type: nv('nb-appt') || 'other',
+  return { id: 'new', service: nv('nb-service') || 'remote', support_type: nv('nb-support') || 'interpreter', appointment_type: nv('nb-appt') || 'other', booking_purpose: (PURPOSES[nv('nb-appt') || 'other'] || []).some(x => x[0] === nv('nb-purpose')) ? nv('nb-purpose') : null,
     start_date: date || null, start_time: time || null, starts_at: date && /^\d{1,2}:\d{2}$/.test(time) ? new Date(date + 'T' + time.padStart(5, '0')).toISOString() : null,
     duration_minutes: Number(nv('nb-len') || 60), interpreter_preference: nv('nb-pref') || 'any', preferred_interpreter: null };
 }
@@ -460,9 +509,11 @@ function nbCard(D) {
     </div>
     <h3 style="font-size:14px;margin:6px 0 0">The session</h3>
     <div style="${f3}">
-      <label class="small">Support<br>${sel('nb-support', [['interpreter', 'BSL interpreter'], ['csw', 'CSW']], b.support_type)}</label>
+      <label class="small">Support<br>${sel('nb-support', SUPPORT, b.support_type)}</label>
       <label class="small">Where<br>${sel('nb-service', [['remote', 'Remote (video)'], ['onsite', 'In person']], b.service)}</label>
-      <label class="small">Type<br>${sel('nb-appt', ['medical', 'work', 'education', 'legal', 'social_care', 'other'].map(v => [v, label(v)]), b.appointment_type)}</label>
+      <label class="small">Type<br>${sel('nb-appt', APPTS.map(v => [v, label(v)]), b.appointment_type)}</label>
+      <label class="small">What kind<br>${sel('nb-purpose', [['', 'Choose…']].concat(PURPOSES[b.appointment_type] || PURPOSES.other), b.booking_purpose || '')}</label>
+      <label class="small" style="grid-column:span 2">Summary (one line)<br><input id="nb-summary" maxlength="200" placeholder="e.g. Team meeting about the new rota" value="${esc(nv('nb-summary'))}" style="width:100%"></label>
       <label class="small">Date<br><input id="nb-date" type="date" data-change="nb-recalc" value="${esc(nv('nb-date'))}"></label>
       <label class="small">Start time<br><input id="nb-time" type="time" step="300" data-change="nb-recalc" value="${esc(nv('nb-time'))}"></label>
       <label class="small">Length<br>${sel('nb-len', NB_LEN, b.duration_minutes)}</label>
@@ -490,7 +541,7 @@ function nbCard(D) {
 function nbPayload(c, b, who) {
   return { client_id: c ? c.id : null, first_name: nv('nb-first'), last_name: nv('nb-last'), email: nv('nb-email'), phone: nv('nb-phone'), organisation: nv('nb-org'), contact_preference: c ? null : nv('nb-contact'),
       funding_id: c ? nv('nb-funding') || null : null,
-      deaf_person_name: nv('nb-deaf'), po_number: nv('nb-po'), support_type: b.support_type, service: b.service, appointment_type: b.appointment_type,
+      deaf_person_name: nv('nb-deaf'), po_number: nv('nb-po'), support_type: b.support_type, service: b.service, appointment_type: b.appointment_type, booking_purpose: b.booking_purpose, summary: nv('nb-summary'),
       start_date: b.start_date, start_time: b.start_time, duration_minutes: b.duration_minutes, interpreters_needed: Number(nv('nb-needed') || 1), interpreter_preference: b.interpreter_preference,
       address: nv('nb-address'), town: nv('nb-town'), postcode: nv('nb-postcode'), ask_for: nv('nb-askfor'), platform: b.service === 'remote' ? nv('nb-platform') || 'clickbsl_video' : null, meeting_link: nv('nb-link'),
       notes: nv('nb-notes'), interpreter_id: who || null, assign_note: nv('nb-note') };
@@ -516,6 +567,7 @@ async function NB_ACT(act, t) {
     if (!c && !nv('nb-first')) return flash("Choose a client on file, or type the new caller's first name.", true);
     if (!c && !nv('nb-email') && !nv('nb-phone')) return flash('Add an email or mobile for the new caller, for the confirmation.', true);
     if (!b.start_date || !b.start_time) return flash('Add the date and start time.', true);
+    if (!b.booking_purpose) return flash('Choose what kind of booking it is (next to Type).', true);
     if (b.service === 'onsite' && !nv('nb-postcode') && !nv('nb-address')) return flash('Add the address for an in-person booking.', true);
     const who = nv('nb-who'), whoName = who ? (rank(b, D0()).find(x => x.p.id === who) || {}).name : '';
     const rpt = nv('nb-repeat') || 'once', untilKind = nv('nb-until') || 'count';
@@ -789,7 +841,7 @@ function nbProposalRow(D, c) {
 }
 function pqSession(x) {
   const d = x.start_date ? new Date(x.start_date + 'T12:00:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) : '';
-  return `${d} ${esc(x.start_time || '')} · ${hrs(Number(x.duration_minutes || 60))} · ${svc(x.service)}${x.support_type === 'csw' ? ' · CSW' : ''}${x.service === 'onsite' && (x.postcode || x.town) ? ' · ' + esc(x.postcode || x.town) : ''}`;
+  return `${d} ${esc(x.start_time || '')} · ${hrs(Number(x.duration_minutes || 60))} · ${svc(x.service)}${x.support_type && x.support_type !== 'interpreter' ? ' · ' + who(x) : ''}${x.service === 'onsite' && (x.postcode || x.town) ? ' · ' + esc(x.postcode || x.town) : ''}`;
 }
 const PQ_BADGE = { draft: '<span class="b a">Not sent yet</span>', sent: '<span class="b">Waiting for client</span>', booked: '<span class="b g">Accepted · booked</span>', failed: '<span class="b r">Accepted · not booked</span>', cancelled: '<span class="b">Cancelled</span>', expired: '<span class="b">Expired</span>' };
 function proposalsCard(D) {

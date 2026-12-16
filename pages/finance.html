@@ -161,10 +161,29 @@ function invoicesCard(list, info, title = 'Invoices') {
 }
 
 const tile = (l, v, s = '', rag = '') => `<div class="tile ${rag ? 'rag-' + rag : ''}"><div class="l">${esc(l)}</div><div class="v">${v}</div><div class="s">${s}</div></div>`;
-const who = b => b.support_type === 'csw' ? 'CSW' : 'Interpreter';
+// Types of support (bookings.support_type, people.professions). Note-takers follow the CSW rules (DBS and insurance, no NRCPD).
+const SUPPORT = [['interpreter', 'BSL interpreter'], ['csw', 'CSW'], ['note_taker', 'Electronic note-taker']];
+const supShort = t => t === 'csw' ? 'CSW' : t === 'note_taker' ? 'Note-taker' : 'Interpreter';
+const supWord = t => t === 'csw' ? 'CSW' : t === 'note_taker' ? 'note-taker' : 'interpreter';
+const who = b => supShort(b.support_type);
 // Professional types (people.professions) and CSW skills (people.csw_skills)
 const PROFS = p => (p.professions && p.professions.length ? p.professions : ['interpreter']);
-const profLabel = p => PROFS(p).map(x => x === 'csw' ? 'CSW' : 'Interpreter').join(' + ');
+const profLabel = p => PROFS(p).map(supShort).join(' + ') + (PROFS(p).includes('interpreter') && p.interpreter_level ? ' (' + p.interpreter_level + ')' : '');
+// Interpreter level (people.interpreter_level). A TSLI can't take the booking purposes in app_settings.tsli_restricted, or legal work.
+const LEVELS = [['RSLI', 'RSLI (registered)'], ['TSLI', 'TSLI (trainee)']];
+const TSLI_BLOCK = ['surgery', 'mental_health', 'legal', 'police'];
+// Appointment types we take bookings for. Legal and social care aren't covered; older bookings may still have them.
+const APPTS = ['medical', 'work', 'education', 'other'];
+// What kind of booking it is (bookings.booking_purpose), by appointment type. Keep in step with site/src/start.html.
+const PURPOSES = {
+  medical: [['gp', 'GP or nurse appointment'], ['hospital', 'Hospital appointment'], ['surgery', 'Operation or procedure'], ['dentist', 'Dentist, optician or pharmacy'], ['health_other', 'Something else health-related']],
+  work: [['meeting', 'Meeting'], ['interview', 'Interview'], ['training', 'Training or course'], ['appraisal', 'Appraisal or review'], ['conference', 'Conference or event'], ['work_other', 'Something else at work']],
+  education: [['lesson', 'Lesson, lecture or seminar'], ['school_meeting', "Parents' evening or school meeting"], ['exam', 'Exam or assessment'], ['education_other', 'Something else in education']],
+  other: [['funeral', 'Funeral'], ['event', 'Event or celebration'], ['housing', 'Housing, benefits or council'], ['other', 'Something else']],
+};
+const purposeLabel = k => k ? (Object.values(PURPOSES).flat().find(x => x[0] === k) || [k, label(k)])[1] : '';
+// One line for a booking: appointment type, what kind, and the summary
+const aboutLine = b => [label(b.appointment_type), purposeLabel(b.booking_purpose)].filter(Boolean).join(': ') + (b.summary ? ' · ' + b.summary : '');
 const CSW_LEVELS = ['BSL Level 2', 'BSL Level 3', 'BSL Level 4', 'BSL Level 6', 'Other'];
 const CSW_SKILLS = [['written_english', 'Written English support'], ['meetings', 'Meetings'], ['workplace_admin', 'Workplace admin & emails'], ['education', 'Education support'], ['notetaking', 'Notetaking'], ['deafblind', 'Deafblind support']];
 // How we contact someone (people.contact_preference + phone). Used in the client and professional portals.
@@ -186,13 +205,13 @@ async function savePref() {
 }
 // ---- clients change their own booking (client and organisation portals; public.amend_booking) ----
 const AM_LEN = [30, 45, 60, 90, 120, 150, 180, 240, 300, 360, 420, 480];
-const AM_APPT = ['medical', 'work', 'education', 'legal', 'social_care', 'other'];
+const AM_APPT = APPTS;
 const AM_PLAT = [['clickbsl_video', 'ClickBSL video'], ['zoom', 'Zoom'], ['teams', 'Microsoft Teams'], ['google_meet', 'Google Meet'], ['phone', 'Phone call']];
 const amendable = b => ['requested', 'offered', 'confirmed', 'unfilled'].includes(b.status) && b.service !== 'on_demand' && (!startOf(b) || startOf(b) > new Date());
 const amOpts = (list, cur) => list.map(([k, l]) => `<option value="${esc(k)}" ${String(k) === String(cur ?? '') ? 'selected' : ''}>${esc(l)}</option>`).join('');
 function amendForm(b, cols) {
   const v = (S.ui.amend && S.ui.amend.v) || {}, val = k => v[k] !== undefined ? v[k] : (b[k] ?? '');
-  const service = val('service') || 'remote', pro = b.support_type === 'csw' ? 'CSW' : 'interpreter';
+  const service = val('service') || 'remote', pro = supWord(b.support_type);
   const hasPro = !!(b.interpreter_id || b.coworker_id), late = hasPro && startOf(b) && startOf(b) - new Date() < 48 * 36e5;
   const lens = (AM_LEN.includes(Number(b.duration_minutes)) ? AM_LEN : AM_LEN.concat(Number(b.duration_minutes)).sort((x, y) => x - y)).map(m => [m, hmin(m)]);
   const off = late ? 'disabled' : '';
@@ -206,7 +225,7 @@ function amendForm(b, cols) {
       <label class="small">Start time<br><input id="am-time" type="time" step="300" value="${esc(val('start_time'))}" ${off}></label>
       <label class="small">Length<br><select id="am-len" ${off}>${amOpts(lens, val('duration_minutes'))}</select></label>
       <label class="small">Where<br><select id="am-service" data-change="am-svc" ${off}>${amOpts([['remote', 'Remote (video)'], ['onsite', 'In person']], service)}</select></label>
-      <label class="small">Type<br><select id="am-appt">${amOpts(AM_APPT.map(x => [x, label(x)]), val('appointment_type'))}</select></label>
+      <label class="small">Type<br><select id="am-appt">${amOpts((AM_APPT.includes(val('appointment_type')) ? AM_APPT : AM_APPT.concat(val('appointment_type'))).map(x => [x, label(x)]), val('appointment_type'))}</select></label>
       ${service === 'onsite' ? `<label class="small">Address<br><input id="am-address" value="${esc(val('address'))}" ${off}></label>
       <label class="small">Town<br><input id="am-town" value="${esc(val('town'))}" ${off}></label>
       <label class="small">Postcode<br><input id="am-postcode" value="${esc(val('postcode'))}" ${off}></label>
@@ -240,7 +259,7 @@ async function amendAct(act, t) {
   t.disabled = false;
   if (error) { flash(error.message, true); return true; }
   S.ui.amend = null; await load();
-  const pro = (S.data.bookings || []).find(x => x.id === t.dataset.id)?.support_type === 'csw' ? 'CSW' : 'interpreter';
+  const pro = supWord((S.data.bookings || []).find(x => x.id === t.dataset.id)?.support_type);
   flash(data.outcome === 'reconfirm' ? `Booking changed. We've asked your ${pro} to confirm the new details and will let you know.`
     : data.outcome === 'requeued' ? `Booking changed. Your ${pro} can't do the new details, so we're finding someone else and will confirm soon.`
     : 'Booking changed. We\'ve let everyone involved know.');
@@ -790,7 +809,9 @@ async function LOAD() {
     q(sb.from('rate_card_versions').select('*').order('effective_from', { ascending: false }).order('created_at', { ascending: false })),
     q(sb.from('organisations').select('id,name,rate_card_id').order('name')),
   ]);
-  return { ledger, invoices, runs, statements, funding, people, cfg, ready, events, history, cards, versions, orgs };
+  // bank details for pay (interpreters, CSWs, note-takers), masked; full numbers are only fetched for the Revolut file
+  const bank = await sb.rpc('finance_bank_details_list').then(r => r.error ? null : (r.data || []));
+  return { ledger, invoices, runs, statements, funding, people, cfg, ready, events, history, cards, versions, orgs, bank };
 }
 
 const FIN = () => S.data.cfg.finance || {};
@@ -928,12 +949,36 @@ function payView(D) {
       <div><h2 style="margin:0">Pay run ${fdatey(r.period_start)} – ${fdatey(r.period_end)}</h2><div class="muted small">${st.length} interpreter${st.length === 1 ? '' : 's'} · ${money(r.total)} · ${badge(r.status === 'approved' ? 'sent' : r.status === 'draft' ? 'pending' : 'paid').replace('Sent', 'Approved').replace('Pending', 'Draft')}</div></div>
       <div class="row">${r.status === 'draft' ? `<button class="sm" data-act="pr-approve" data-id="${r.id}">Approve &amp; issue statements</button><button class="sm sec" data-act="pr-delete" data-id="${r.id}">Delete draft</button>` : ''}
         ${r.status === 'approved' ? `<button class="sm" data-act="pr-paid" data-id="${r.id}">Mark all paid</button>` : ''}
-        <button class="sm sec" data-act="pr-xero" data-id="${r.id}">Xero bills CSV</button><button class="sm sec" data-act="pr-bank" data-id="${r.id}">Payments list CSV</button>
+        <button class="sm sec" data-act="pr-xero" data-id="${r.id}">Xero bills CSV</button><button class="sm sec" data-act="pr-bank" data-id="${r.id}">Payments list CSV</button><button class="sm sec" data-act="pr-revolut" data-id="${r.id}">Revolut bulk payment CSV</button>
         <button class="sm ghost" data-act="pr-toggle" data-id="${r.id}">${open ? 'Hide' : 'Show'}</button></div></div>
       ${open ? `<table style="margin-top:10px"><tr><th>Interpreter</th><th>Statement</th><th>Sessions</th><th>Net</th><th>VAT</th><th>Total</th><th></th></tr>
-        ${st.map(s => { const p = D.people.find(x => x.id === s.interpreter_id) || {}; return `<tr><td><b>${esc(pname(D, s.interpreter_id))}</b><div class="muted small">${p.self_bill_agreed_at ? 'Self-billing agreed ' + fdatey(p.self_bill_agreed_at.slice(0, 10)) : '<span style="color:#9b1f1f">No self-billing agreement</span>'}${s.vat_number ? ' · VAT ' + esc(s.vat_number) : ''}</div></td>
+        ${st.map(s => { const p = D.people.find(x => x.id === s.interpreter_id) || {}; return `<tr><td><b>${esc(pname(D, s.interpreter_id))}</b><div class="muted small">${p.self_bill_agreed_at ? 'Self-billing agreed ' + fdatey(p.self_bill_agreed_at.slice(0, 10)) : '<span style="color:#9b1f1f">No self-billing agreement</span>'}${s.vat_number ? ' · VAT ' + esc(s.vat_number) : ''}</div>${bankCell(D, s.interpreter_id)}</td>
           <td>${esc(s.statement_no || 'Not issued')}${s.paid_at ? `<div class="muted small">paid ${fdatey(s.paid_at.slice(0, 10))}</div>` : ''}</td><td>${(s.lines || []).length}</td><td>${money(s.subtotal)}</td><td>${Number(s.vat) ? money(s.vat) : '–'}</td><td><b>${money(s.total)}</b></td>
-          <td style="text-align:right"><button class="sm ghost" data-act="st-view" data-id="${s.id}">View</button></td></tr>`; }).join('')}</table>` : ''}</div>`; }).join('') || ''}`;
+          <td style="text-align:right"><button class="sm ghost" data-act="st-view" data-id="${s.id}">View</button></td></tr>`; }).join('')}</table>` : ''}</div>`; }).join('') || ''}${bankCard(D)}`;
+}
+// ---------- bank details for pay ----------
+const bankOf = (D, id) => (D.bank || []).find(b => b.person_id === id);
+const bankRecent = b => b && (Date.now() - new Date(b.updated_at)) < 14 * 864e5;
+function bankCell(D, id) {
+  if (!D.bank) return '';
+  const b = bankOf(D, id);
+  if (!b) return '<div class="small" style="color:#9b1f1f">No bank details yet</div>';
+  return `<div class="muted small">${esc(b.sort)} · ${esc(b.account)}${bankRecent(b) ? ` <span class="b a">changed ${fdatey(b.updated_at.slice(0, 10))}</span>` : ''}</div>`;
+}
+function bankCard(D) {
+  if (!D.bank) return `<div class="card" style="margin-top:16px"><h2>Bank details</h2><div class="empty small">Bank details aren't set up yet, or this sign-in can't see them (finance only, with the authenticator step).</div></div>`;
+  const workers = D.people.filter(p => (p.roles || []).includes('interpreter')).sort((a, b) => pname(D, a.id).localeCompare(pname(D, b.id)));
+  const missing = workers.filter(p => !bankOf(D, p.id)).length;
+  return `<div class="card" style="margin-top:16px"><h2>Bank details</h2>
+    <p class="muted small" style="margin-top:0">Interpreters, CSWs and note-takers add and change these in their portal. Every change emails finance and the person. Only the last few numbers show here; the full numbers go into the Revolut file. ${missing ? `<b>${missing} without bank details.</b>` : ''}</p>
+    <table><tr><th>Name</th><th>Account</th><th>Last changed</th><th></th></tr>${workers.map(p => { const b = bankOf(D, p.id); return `<tr><td><b>${esc(pname(D, p.id))}</b><div class="muted small">${esc(p.email || '')}</div></td>
+      <td>${b ? `${esc(b.account_name)}<div class="muted small">${esc(b.sort)} · ${esc(b.account)}</div>` : '<span class="muted small">Not added</span>'}</td>
+      <td class="small">${b ? fdatey(b.updated_at.slice(0, 10)) + (b.updated_by_name ? ' by ' + esc(b.updated_by_name) : '') + (bankRecent(b) ? ' <span class="b a">recent</span>' : '') + (b.changes_90d > 1 ? `<div class="muted">${b.changes_90d} changes in 90 days</div>` : '') : ''}</td>
+      <td style="text-align:right"><button class="sm ghost" data-act="bk-edit" data-id="${p.id}">${b ? 'Change' : 'Add'}</button></td></tr>
+      ${S.ui.bkedit === p.id ? `<tr><td colspan="4" style="background:#f6f8fc"><div class="row" style="flex-wrap:wrap;gap:8px">
+        <input id="fbk-name" placeholder="Name on account" autocomplete="off"><input id="fbk-sort" placeholder="Sort code" inputmode="numeric" maxlength="8" style="width:110px" autocomplete="off"><input id="fbk-acc" placeholder="Account number" inputmode="numeric" maxlength="8" style="width:140px" autocomplete="off">
+        <button class="sm" data-act="bk-save" data-id="${p.id}">Save</button><button class="sm sec" data-act="bk-edit" data-id="">Cancel</button></div>
+        <div class="muted small" style="margin-top:6px">Only enter details the person gave you directly. They'll get an email saying finance changed them.</div></td></tr>` : ''}`; }).join('')}</table></div>`;
 }
 function statementHtml(D, s) {
   const p = D.people.find(x => x.id === s.interpreter_id) || {}, run = D.runs.find(r => r.id === s.pay_run_id) || {};
@@ -950,13 +995,13 @@ function statementHtml(D, s) {
 }
 
 // ---------- 4. Access to Work ----------
-// AtW invoices go out fortnightly (cron, alternate Mondays from finance.atw_anchor). Each is checked before it can be sent
+// AtW invoices cover half a month (1st–14th, 15th–end); the cron makes them on the 1st and the 15th. Each is checked before it can be sent
 // (private.atw_invoice_issues); finance can override with a reason. Sending emails the award's manager a heads-up.
 const atwHeld = i => i.payer_kind === 'atw' && i.status === 'draft' && (i.check_issues || []).length && !i.check_override;
 function atwNextRun() {
-  const f = FIN(), anchor = new Date((f.atw_anchor || '2026-12-14') + 'T12:00:00'), d = new Date(); d.setHours(12, 0, 0, 0);
-  if (d <= anchor) return ymd(anchor);
-  const days = Math.round((d - anchor) / 864e5), add = (14 - days % 14) % 14; d.setDate(d.getDate() + add); return ymd(d);
+  const d = new Date(); d.setHours(12, 0, 0, 0);
+  if (d.getDate() < 15) { d.setDate(15); return ymd(d); }
+  return ymd(new Date(d.getFullYear(), d.getMonth() + 1, 1, 12));
 }
 function atwInvoicesCard(D) {
   const drafts = D.invoices.filter(i => i.payer_kind === 'atw' && i.status === 'draft');
@@ -969,7 +1014,7 @@ function atwInvoicesCard(D) {
     <td style="white-space:nowrap;text-align:right">${atwHeld(i) ? `<button class="sm sec" data-act="atw-recheck" data-id="${i.id}">Re-check</button><button class="sm ghost" data-act="atw-override" data-id="${i.id}">Send anyway…</button>`
       : `<button class="sm" data-act="inv-send" data-id="${i.id}">Send</button>`}<button class="sm ghost" data-act="atw-form" data-id="${i.id}">Claim form</button></td></tr>`;
   return `<div class="card" style="margin-top:12px"><div class="row" style="justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:8px">
-    <div><h2 style="margin:0">Invoices to send</h2><div class="muted small">${FIN().atw_cycle === 'monthly' ? 'Access to Work invoices go out with the monthly run.' : `Created every other Monday for sessions up to the day before. Next run: <b>${fdatey(atwNextRun())}</b>.`}</div></div>
+    <div><h2 style="margin:0">Invoices to send</h2><div class="muted small">${FIN().atw_cycle === 'monthly' ? 'Access to Work invoices go out with the monthly run.' : `Created on the 15th (for the 1st–14th) and the 1st (for the 15th–end of last month). Next run: <b>${fdatey(atwNextRun())}</b>.`}</div></div>
     <button class="sm sec" data-act="atw-run">Create AtW invoices now</button></div>
   ${drafts.length ? `<table style="margin-top:10px"><tr><th>Client</th><th>Sessions</th><th>Total</th><th>Check</th><th></th></tr>${[...held, ...ready].map(row).join('')}</table>`
     : '<div class="empty">No Access to Work invoices waiting to go.</div>'}
@@ -1013,7 +1058,7 @@ function claimFormHtml(i) {
     <div class="muted">${esc(i.invoice_number ? 'Invoice ' + i.invoice_number : 'Draft invoice')} · ${fdatey(i.period_start)} to ${fdatey(i.period_end)} · supplier ClickBSL</div>
     <div class="box"><div><b>Client</b><br>${esc(i.payer_name)}<br>Access to Work reference <b>${esc(i.atw_reference || '—')}</b></div><div><b>Total claimed</b><br>${money(i.total)}${Number(i.vat) ? ` incl. VAT ${money(i.vat)}` : ''}<br>${hmin(mins)} of support</div></div>
     <table><tr><th>Date</th><th>Support worker</th><th>Service</th><th>Start</th><th>Finish</th><th>Hours</th><th class="r">Cost (net)</th></tr>
-    ${lines.map(l => `<tr><td>${fdatey(l.date)}</td><td>${esc(l.worker || '')}${l.late_cancel ? ' <span class="muted">(late cancellation)</span>' : ''}</td><td>${l.support_type === 'csw' ? 'Communication support' : 'BSL interpreting'} · ${esc(svc(l.service))}</td>
+    ${lines.map(l => `<tr><td>${fdatey(l.date)}</td><td>${esc(l.worker || '')}${l.late_cancel ? ' <span class="muted">(late cancellation)</span>' : ''}</td><td>${l.support_type === 'csw' ? 'Communication support' : l.support_type === 'note_taker' ? 'Electronic note-taking' : 'BSL interpreting'} · ${esc(svc(l.service))}</td>
       <td>${esc(l.ts_start || l.start_time || '')}</td><td>${esc(l.ts_end || '')}</td><td>${(Number(l.minutes || 0) / 60).toFixed(2)}</td><td class="r">${money(l.amount)}</td></tr>`).join('')}
     <tr class="tot"><td colspan="6">Net</td><td class="r">${money(i.subtotal)}</td></tr>${Number(i.vat) ? `<tr class="tot"><td colspan="6">VAT</td><td class="r">${money(i.vat)}</td></tr>` : ''}<tr class="tot"><td colspan="6">Total</td><td class="r">${money(i.total)}</td></tr></table>
     <h2>Confirmation</h2><p>We confirm the support above was provided on the dates and times shown.</p>
@@ -1212,7 +1257,8 @@ async function fn(body) {
 
 // ---------- 8b. Rate cards & professional pay ----------
 const LINES = [['interpreter.onsite', 'Interpreter · in person'], ['interpreter.remote', 'Interpreter · remote'], ['interpreter.on_demand', 'Interpreter · on demand'],
-  ['csw.onsite', 'CSW · in person'], ['csw.remote', 'CSW · remote'], ['csw.on_demand', 'CSW · on demand']];
+  ['csw.onsite', 'CSW · in person'], ['csw.remote', 'CSW · remote'], ['csw.on_demand', 'CSW · on demand'],
+  ['note_taker.onsite', 'Note-taker · in person'], ['note_taker.remote', 'Note-taker · remote']];
 const LCOLS = [['hourly', '£/hour'], ['half_day', 'Half day £'], ['full_day', 'Full day £'], ['appointment', 'Appointment £'], ['per_minute', '£/minute'], ['min_minutes', 'Min. minutes']];
 const FUNDS = [['atw', 'Access to Work'], ['employer', 'Employer'], ['public_body', 'Public body'], ['self_pay', 'Self-pay'], ['minutes', 'Minutes'], ['subscription', 'Subscription']];
 const todayS = () => ymd(new Date());
@@ -1260,7 +1306,7 @@ function cardEditor(D, c) {
     <h3 style="margin:18px 0 6px;font-size:15px">${isCust ? 'Prices' : 'Pay'} ${v.effective_from ? '<span class="muted small">(showing the version from ' + fdatey(v.effective_from) + ')</span>' : ''}</h3>
     <div class="tscroll wide"><table><tr><th></th>${LCOLS.map(([, l]) => `<th class="small">${l}</th>`).join('')}</tr>
       ${LINES.map(([k, l]) => `<tr><td class="small"><b>${l}</b></td>${LCOLS.map(([f]) => `<td>${n('cl-' + k.replace('.', '-') + '-' + f, (L[k] || {})[f], f === 'min_minutes' ? '1' : '0.01', 78)}</td>`).join('')}</tr>`).join('')}</table></div>
-    <p class="muted small">Blank = not offered at that unit. CSW lines fall back to the interpreter line when empty. The system uses the cheapest of hourly and the half/full-day price that fits; appointments apply to ${esc((pr.appointment_types || ['medical']).join(', '))} bookings up to the appointment length; per-minute applies to remote and on-demand.</p>
+    <p class="muted small">Blank = not offered at that unit. CSW lines fall back to the interpreter line when empty; note-taker lines fall back to the CSW line, then the interpreter line. The system uses the cheapest of hourly and the half/full-day price that fits; appointments apply to ${esc((pr.appointment_types || ['medical']).join(', '))} bookings up to the appointment length; per-minute applies to remote and on-demand.</p>
     <div class="grid g3">
       <label class="small">Round up to (minutes)<br>${n('cg-rounding_minutes', pr.rounding_minutes, '1')}</label>
       <label class="small">Minimum booking, all lines (minutes)<br>${n('cg-min_minutes', pr.min_minutes, '1')}</label>
@@ -1584,6 +1630,31 @@ async function ACT(act, t) {
     const { error } = await sb.rpc('mark_pay_run_paid', { p_id: t.dataset.id });
     if (error) return flash(error.message, true);
     await load(); return flash('Pay run marked paid.');
+  }
+  if (act === 'bk-edit') { S.ui.bkedit = t.dataset.id || null; return draw(); }
+  if (act === 'bk-save') {
+    const v = k => root.querySelector('#fbk-' + k)?.value?.trim() || '';
+    const sort = v('sort').replace(/\D/g, ''), acc = v('acc').replace(/\D/g, '');
+    if (v('name').length < 2 || sort.length !== 6 || acc.length !== 8) return flash('Add the name on the account, a 6-number sort code and an 8-number account number.', true);
+    if (!confirm(`Save these bank details for ${pname(D, t.dataset.id)}?\n${v('name')} · ${sort.replace(/(..)(..)(..)/, '$1-$2-$3')} · ${acc}\n\nThey'll get an email saying finance changed them.`)) return;
+    const { error } = await sb.rpc('finance_set_bank_details', { p_person: t.dataset.id, p_account_name: v('name'), p_sort_code: sort, p_account_number: acc });
+    if (error) return flash(error.message, true);
+    S.ui.bkedit = null; await load(); return flash('Bank details saved.');
+  }
+  if (act === 'pr-revolut') {
+    // Revolut Business bulk payment file (Payments → Transfer → Bulk). Check the headers against Revolut's own template the first time.
+    const run = D.runs.find(r => r.id === t.dataset.id), st = D.statements.filter(s => s.pay_run_id === run.id && Number(s.total) > 0);
+    const { data: full, error } = await sb.rpc('finance_bank_details', { p_people: st.map(s => s.interpreter_id) });
+    if (error) return flash(error.message, true);
+    const by = Object.fromEntries((full || []).map(b => [b.person_id, b]));
+    const missing = st.filter(s => !by[s.interpreter_id]).map(s => pname(D, s.interpreter_id));
+    const recent = st.filter(s => by[s.interpreter_id] && (Date.now() - new Date(by[s.interpreter_id].updated_at)) < 14 * 864e5).map(s => pname(D, s.interpreter_id));
+    if (missing.length && !confirm(`No bank details for: ${missing.join(', ')}.\nThey'll be left out of the file. Carry on?`)) return;
+    if (recent.length && !confirm(`Bank details changed in the last 14 days for: ${recent.join(', ')}.\nCheck each change is genuine before paying. Carry on?`)) return;
+    const rows = [['Name', 'Recipient type', 'IBAN', 'BIC', 'Account number', 'Sort code or Routing number', 'Recipient country', 'Currency', 'Amount', 'Payment reference']];
+    st.filter(s => by[s.interpreter_id]).forEach(s => { const b = by[s.interpreter_id];
+      rows.push([b.account_name, 'Individual', '', '', b.account_number, b.sort_code, 'GB', 'GBP', Number(s.total).toFixed(2), String(s.statement_no || 'ClickBSL pay').slice(0, 18)]); });
+    return csv(`clickbsl-revolut-${run.period_end}.csv`, rows);
   }
   if (act === 'pr-xero' || act === 'pr-bank') {
     const run = D.runs.find(r => r.id === t.dataset.id), st = D.statements.filter(s => s.pay_run_id === run.id);

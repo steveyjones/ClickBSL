@@ -85,12 +85,13 @@ function bookView(D) {
   const F = S.ui.form || (S.ui.form = { service: 'onsite' });
   const deaf = D.team.filter(p => (p.roles || []).includes('client'));
   const tmr = addDays(today(), 1).toISOString().slice(0, 10);
-  return `<div class="card" style="max-width:820px"><h2>Book an interpreter or CSW</h2>
+  return `<div class="card" style="max-width:820px"><h2>Book an interpreter, CSW or note-taker</h2>
     <div class="grid" style="grid-template-columns:1fr 1fr">
       <label>Who is it for?<br><select id="f-client" style="width:100%">${deaf.map(p => `<option value="${p.id}">${esc(fullName(p))}</option>`).join('')}<option value="">Someone not in the list…</option></select></label>
       <label>Name (if not in the list)<br><input id="f-name" style="width:100%" placeholder="Deaf person's name"></label>
-      <label>Support<br><select id="f-support" style="width:100%"><option value="interpreter">BSL interpreter</option><option value="csw">Communication Support Worker</option></select></label>
-      <label>Type of appointment<br><select id="f-appt" style="width:100%"><option value="work">Work</option><option value="medical">Medical</option><option value="education">Education</option><option value="legal">Legal</option><option value="social_care">Social care</option><option value="other">Other</option></select></label>
+      <label>Support<br><select id="f-support" style="width:100%">${SUPPORT.map(([v, l]) => `<option value="${v}">${l === 'CSW' ? 'Communication Support Worker (CSW)' : l}</option>`).join('')}</select></label>
+      <label>What kind of booking?<br><select id="f-purpose" style="width:100%"><option value="">Choose…</option>${APPTS.map(t => `<optgroup label="${label(t)}">${PURPOSES[t].map(([v, l]) => `<option value="${v}">${esc(l)}</option>`).join('')}</optgroup>`).join('')}</select></label>
+      <label style="grid-column:1/-1">In a sentence, what is it about?<br><input id="f-summary" maxlength="200" style="width:100%" placeholder="e.g. Team meeting about the new rota"></label>
       <label>How<br><div class="seg"><button class="${F.service === 'onsite' ? 'on' : ''}" data-act="svc" data-svc="onsite">In person</button><button class="${F.service === 'remote' ? 'on' : ''}" data-act="svc" data-svc="remote">Remote video</button></div></label>
       <label>Interpreters needed<br><select id="f-count" style="width:100%"><option value="1">1</option><option value="2">2 (long or complex sessions)</option></select></label>
       <label>Date<br><input id="f-date" type="date" min="${tmr}" value="${tmr}" style="width:100%"></label>
@@ -171,10 +172,12 @@ async function ACT(act, t) {
   if (act === 'submit-booking') {
     const v = id => root.querySelector(id)?.value?.trim() || '';
     const town = v('#f-town'), pc = (town.match(/[A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2}$/i) || [''])[0];
-    const p = { client_id: v('#f-client'), deaf_person_name: v('#f-name'), support_type: v('#f-support'), appointment_type: v('#f-appt'),
+    const p = { client_id: v('#f-client'), deaf_person_name: v('#f-name'), support_type: v('#f-support'), booking_purpose: v('#f-purpose'), summary: v('#f-summary'),
+      appointment_type: APPTS.find(t => PURPOSES[t].some(x => x[0] === v('#f-purpose'))) || 'other',
       service: S.ui.form.service, interpreters_needed: v('#f-count'), start_date: v('#f-date'), start_time: v('#f-time'), duration_minutes: v('#f-dur'),
       po_number: v('#f-po'), address: v('#f-addr'), town: town.replace(pc, '').trim(), postcode: pc.toUpperCase(), platform: v('#f-plat'), meeting_link: v('#f-link'), notes: v('#f-notes') };
     if (!p.client_id && !p.deaf_person_name) return flash('Choose who the booking is for, or type their name.', true);
+    if (!p.booking_purpose) return flash('Choose what kind of booking it is.', true);
     if (p.service === 'onsite' && !p.address) return flash('Please add the address.', true);
     const rpt = v('#f-rpt') || 'once', rCount = v('#f-rcount') ? Number(v('#f-rcount')) : null, rUntil = v('#f-runtil') || null;
     if (rpt !== 'once' && rCount !== null && rCount < 2) return flash('A repeating booking needs at least 2 sessions.', true);

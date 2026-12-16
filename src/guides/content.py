@@ -11,13 +11,13 @@ GUIDES['bookings'] = dict(
     steps_sub='Every booking follows the same path. The bookings team drives steps 2 and 3; everything else updates itself.',
     steps=[
         dict(who='client', icon='form', short='Request comes in', title='A booking request comes in',
-             body=P('A client, a booker at an organisation or the team itself asks for support. Each request gets a reference like <b>CBSL-…</b> and starts as <b>Requested</b>.')
+             body=P('A client, a booker at an organisation or the team itself asks for support: a BSL interpreter, a CSW or an electronic note-taker. Each request says what kind of booking it is (a meeting, a hospital appointment, training and so on) with a one-line summary, gets a reference like <b>CBSL-…</b> and starts as <b>Requested</b>.')
              + UL('The ClickBSL app: <i>Book</i> tab', 'Website booking form (the Get started flow)', 'Client portal and organisation portal: <i>Book support</i>', 'The bookings team, for phone or email requests')
              + P('If it repeats (every week, every two weeks or every month), each session becomes its own booking straight away: <b>CBSL-ABC123</b>, then <b>CBSL-ABC123-2</b>, <b>-3</b> and so on, each with a <i>Weekly · session 2 of 6</i> tag.'),
              where='Bookings page → <b>Unfilled queue</b>. It also appears in CRM as a Booking record.'),
         dict(who='team', icon='search', short='Find a match', title='Find the right interpreter',
-             body=P('Pick the booking in the Unfilled queue. The page ranks every interpreter and CSW and explains why.')
-             + UL('<b>Higher:</b> offers that service, has that specialism, was asked for by name', '<b>Lower:</b> NRCPD not valid on the day', '<b>Blocked:</b> already booked at that time, marked unavailable, or the client asked for a male or female interpreter'),
+             body=P('Pick the booking in the Unfilled queue. The page ranks every interpreter, CSW and note-taker set up for that type of support, and explains why.')
+             + UL('<b>Higher:</b> offers that service, has that specialism, was asked for by name', '<b>Lower:</b> NRCPD not valid on the day', '<b>Blocked:</b> already booked at that time, marked unavailable, the client asked for a male or female interpreter, or a trainee interpreter (TSLI) for work they can\'t take: operations, mental health, legal or police'),
              where='Bookings page → select a booking → <b>matches table</b>'),
         dict(who='team', icon='send', short='Send offers', title='Send offers',
              body=P('Tick one or more interpreters and press <b>Send offers</b>. The booking moves to <b>Offered</b>. Each interpreter gets an email alert and sees the offer in their portal and the app.'),
@@ -128,7 +128,8 @@ GUIDES['timesheets'] = dict(
     faq=[('The interpreter made a mistake', P('Press <b>Send back</b> with a short reason. They fix it and send it again.')),
          ('The client queried the times', P('Read their note, talk to both sides, then send it back to the interpreter to correct, or agree it stands.')),
          ('A receipt is missing', P('Send it back and ask for the receipt, or approve without that expense.')),
-         ('An old booking has no itemised timesheet', P('It shows the minutes that were sent. Approve as normal.'))],
+         ('An old booking has no itemised timesheet', P('It shows the minutes that were sent. Approve as normal.')),
+         ('How do interpreters get paid?', P('Approved timesheets go into the monthly pay run. ClickBSL issues a self-billed statement (SB-…) that appears in the interpreter portal under <b>Pay and self-billing</b>, then pays it into the account under <b>Bank details for your pay</b> in the same portal. This works the same for interpreters, CSWs and note-takers. Each person adds and changes their own bank details there, and gets an email whenever they change.'))],
     links=[('Bookings page', 'Timesheets in queue', 'ops'), ('Interpreter portal', 'Where timesheets are sent', 'lsp'),
            ('Client portal', 'Where clients confirm', 'client'), ('Management', 'Owed to ClickBSL', 'mgmt')],
 )
@@ -141,21 +142,27 @@ GUIDES['applications'] = dict(
     steps_sub='Applicants stay in CRM until they\'re approved. Only then are they added to the portals.',
     steps=[
         dict(who='applicant', icon='form', short='Apply online', title='They apply on the website',
-             body=P('Nine short steps, about 10 minutes: application type, details, work, registration, availability, insurance, DBS, documents and declaration.')
-             + UL('Interpreters (RSLI, TSLI, Deaf interpreters)', 'CSWs, notetakers and other support professionals (they also give 2 referees and right-to-work)'),
+             body=P('Nine short steps, about 10 minutes: application type, details, work, registration, availability, insurance, DBS, documents and declaration. There are three types:')
+             + UL('<b>Interpreter</b>: they say whether they are an <b>RSLI</b> (registered) or <b>TSLI</b> (trainee). Deaf interpreters apply here too', '<b>CSW</b>, and other support professionals', '<b>Electronic note-taker</b>: the same rules as CSWs (DBS, right to work, insurance and 2 referees)')
+             + P('Specialisms are medical, education, employment and conferences. Legal, mental health and social care aren\'t offered.'),
              where='Website → <b>Interpreters → Apply</b>'),
         dict(who='system', icon='cloud', short='Saved to CRM', title='Everything lands in CRM',
-             body=UL('A CRM contact is created or updated with every answer', 'Documents go into the contact\'s file fields', 'Tags show the type: <b>lsp-rsli</b>, <b>lsp-tsli</b>, <b>lsp-csw</b>, <b>lsp-deaf-interpreter</b>', 'A note holds the full application, with a CHECK line if DBS isn\'t Enhanced', 'The applicant gets a "Thanks for applying" email with their reference'),
+             body=UL('A CRM contact is created or updated with every answer', 'Documents go into the contact\'s file fields', 'Tags show the type: <b>lsp-app-interpreter</b>, <b>lsp-app-csw</b> or <b>lsp-app-notetaker</b>, and the level: <b>lsp-rsli</b> or <b>lsp-tsli</b>', 'A note holds the full application, with a CHECK line if DBS isn\'t Enhanced', 'The applicant gets a "Thanks for applying" email with their reference'),
              where='CRM → <b>Contacts</b> (search the name or tag)'),
+        dict(who='team', icon='check', short='Track status', title='Every application has a status',
+             body=P('Bookings page → <b>Interpreters, CSWs &amp; note-takers → Applications</b> lists everyone who has applied, with what they applied as (including RSLI or TSLI) and a status:')
+             + UL('<b>New</b>: not looked at yet', '<b>On hold</b>: waiting for something, such as a missing document or a reference', '<b>Rejected</b>: not going ahead. This doesn\'t email them', '<b>Approved</b>: added to the portals')
+             + P('Change it with the buttons on each row. You can add a reason, and the status and reason go on their CRM contact as a tag and a note.'),
+             where='Bookings page → <b>Applications</b>'),
         dict(who='team', icon='shield', short='Check compliance', title='Check the paperwork',
              body=UL('NRCPD (or other) registration and expiry. <b>Look them up on the public NRCPD register</b> and check the name, number and expiry match', 'Enhanced DBS. If they\'re on the DBS Update Service, <b>run the free online status check</b> with their certificate number', 'Professional indemnity insurance of at least £1 million, in their name, with the expiry they gave', 'Qualifications, CV and ID photo', 'CSWs: references and right to work'),
              where='CRM contact → files and note'),
         dict(who='team', icon='video', short='Onboarding call', title='Onboarding call',
              body=P('A short call to welcome them, agree rates and explain offers, the app and timesheets. Send anything missing back to them first.')),
         dict(who='team', icon='key', short='Add to portals', title='Add them to the portals',
-             body=P('On the Bookings page, <b>Interpreters &amp; CSWs → Add interpreter</b>, then choose them under <b>Fill from an application</b>. Their details, services, specialisms and NRCPD, DBS and insurance dates fill in from the CRM. Check them, add anything missing, and save.')
+             body=P('In <b>Applications</b>, press <b>Approve &amp; add</b> on their row (or use <b>Add</b> and choose them under <b>Fill from an application</b>). Their details, what they work as (interpreter, CSW or note-taker), <b>RSLI</b> or <b>TSLI</b>, services, specialisms and NRCPD, DBS and insurance dates fill in from the application. Check it, add anything missing, and save. Saving marks the application <b>Approved</b>.')
              + P('They can then sign in to the interpreter portal and the app with a code sent to that email.'),
-             where='Bookings page → <b>Interpreters &amp; CSWs</b>'),
+             where='Bookings page → <b>Interpreters, CSWs &amp; note-takers</b>'),
         dict(who='system', icon='bell', short='Stay compliant', title='Keeping them compliant',
              body=P('Expiry dates are watched. Anything missing or due within 30 days shows in Management under <b>Needs attention</b>, and an expired NRCPD pushes them down the matches.')
              + P('The interpreter or CSW is reminded automatically before their <b>NRCPD, DBS or insurance</b> runs out: <b>60, 30 and 7 days before</b>, and on the day it expires. Reminders go at 9am by their chosen email, text or WhatsApp, with a link to upload the renewal, and stop once a renewed document is accepted.')
@@ -163,20 +170,22 @@ GUIDES['applications'] = dict(
              + UL('It appears on the Bookings page under <b>Documents to check</b>, and the file and a note go on their CRM contact', 'Open the file and run the same checks as above: NRCPD register, DBS Update Service, insurance in their name', '<b>Accept</b> updates their dates in the portals and the CRM. <b>Send back</b> asks them to upload again, with your reason'),
              where='Bookings page → <b>Documents to check</b>'),
     ],
-    lanes=[('applicant', ['Applies with documents', 'Replies with anything missing', 'Joins the onboarding call', 'Uploads renewed documents in their portal']),
-           ('team', ['Checks registration, DBS and insurance', 'Contacts referees (CSWs)', 'Runs the onboarding call', 'Adds them to the portals', 'Checks and accepts renewed documents']),
+    lanes=[('applicant', ['Applies as an interpreter (RSLI or TSLI), CSW or note-taker', 'Replies with anything missing', 'Joins the onboarding call', 'Uploads renewed documents in their portal']),
+           ('team', ['Sets the status: new, on hold, rejected or approved', 'Checks registration, DBS and insurance', 'Contacts referees (CSWs)', 'Runs the onboarding call', 'Adds them to the portals', 'Checks and accepts renewed documents']),
            ('system', ['Saves the application to CRM', 'Sends the confirmation email', 'Flags expiring documents', 'Reminds them 60, 30 and 7 days before a document expires', 'Lowers matches if NRCPD has expired'])],
     rules_sub='What every interpreter or CSW needs before their first job.',
     rules=[('shield', 'Enhanced', 'DBS', 'Enhanced DBS for everyone. The note flags it if not.'),
            ('pound', '£1m', 'Insurance', 'Professional indemnity insurance of at least £1 million.'),
            ('doc', 'In date', 'Registration', 'NRCPD or equivalent registration, with expiry date recorded.'),
            ('users', '2', 'References', 'CSWs and notetakers give two referees.')],
-    faq=[('A document is missing or blurry', P('Reply to the applicant and ask them to send it. Add it to their CRM contact when it arrives.')),
+    faq=[('A document is missing or blurry', P('Reply to the applicant and ask them to send it, and put the application <b>On hold</b> so everyone knows it\'s waiting. Add the document to their CRM contact when it arrives.')),
+         ('An application shows no RSLI or TSLI', P('Older applications didn\'t ask. Check the NRCPD register and choose the level on the form before saving. A TSLI isn\'t offered operations, mental health, legal or police work.')),
+         ('Does rejecting someone tell them?', P('No. It only sets the status and adds a note on their CRM contact. Email them from the CRM if you want to let them know.')),
          ('They can\'t sign in to the portal', P('Check they were added on the Bookings page with the exact email they are using.')),
          ('Their DBS or insurance has expired', P('Ask them to upload the new certificate in their portal, then check and accept it under Documents to check. Until then they will show in Needs attention.')),
          ('Can I change when document reminders go out?', P('Yes. Bookings page → <b>Booking messages → Document reminders</b>, in days before expiry (0 = the day it expires). Someone added with only 20 days left gets the 30-day reminder, not all of them.')),
          ('Can I change dates in the CRM instead?', P('Yes. Dates and postcode changed on the CRM contact come across within 10 minutes, and changes made on the Bookings page update the CRM straight away. Whichever was changed last wins. A blank CRM field never wipes a date.')),
-         ('How do I fix a mistake on someone\'s record?', P('Bookings page → <b>Interpreters &amp; CSWs</b> → <b>Edit</b> on their row.'))],
+         ('How do I fix a mistake on someone\'s record?', P('Bookings page → <b>Interpreters, CSWs &amp; note-takers</b> → <b>Edit</b> on their row.'))],
     links=[('Bookings page', 'Add interpreter', 'ops'), ('Management', 'Needs attention', 'mgmt'),
            ('Interpreter portal', 'What they see', 'lsp'), ('CRM contacts', 'Applications live here', 'ghl')],
 )
@@ -203,7 +212,7 @@ GUIDES['app'] = dict(
              body=P('Time runs from when the interpreter accepts to when the call ends, rounded up to the whole minute, and comes off the client\'s minutes. If nobody accepts, the client can cancel and nothing is charged.')),
     ],
     steps2=('Booking ahead in the app', 'Second: booking an interpreter or CSW for a set date and time, in person or on video. It lands in exactly the same place as a website booking.', [
-        dict(who='client', icon='cal', title='Open the Book tab', body=P('Choose an <b>interpreter or CSW</b>, <b>in person or remote video</b>, what it\'s for (work, medical, education, legal, social care, other), the date, start time and how long.')),
+        dict(who='client', icon='cal', title='Open the Book tab', body=P('Choose an <b>interpreter, CSW or note-taker</b>, <b>in person or remote video</b>, what it\'s for (work, medical, education or other), the date, start time and how long.')),
         dict(who='client', icon='form', title='Where, and any preferences', body=UL('<b>In person:</b> address, town and postcode', '<b>Remote:</b> ClickBSL video, Zoom, Teams or Google Meet, with the meeting link', 'Interpreter preference, the Deaf person\'s name if it isn\'t them, and notes (who to ask for, access needs)')),
         dict(who='system', icon='check', title='Booking created', body=P('They get a reference straight away. The booking appears in the bookings team\'s <b>Unfilled queue</b> as <b>Requested</b>, and in CRM.'), where='Bookings page → <b>Unfilled queue</b>'),
         dict(who='team', icon='send', title='Matched and confirmed as normal', body=P('The team sends offers, an interpreter accepts, and the client sees the confirmed booking in the app\'s <b>Bookings</b> tab. App users also get a notification with each reminder (7 days, 48 hours, and "join now" 15 minutes before an online session). From here it follows <i>How bookings work</i>.'), where='App → <b>Bookings</b> tab'),
@@ -288,9 +297,9 @@ GUIDES['support'] = dict(
 GUIDES['finance'] = dict(
     short='Finance', eyebrow='How it works · Finance',
     title='How finance works',
-    lead='From an approved timesheet to money in the bank, and interpreters paid. Invoices go out through the CRM and into Xero (monthly for most payers, every two weeks for Access to Work); interpreters are paid by self-billing. Prices come from rate cards, margins are protected at the point of offer, and funding is watched from booking to renewal.',
+    lead='From an approved timesheet to money in the bank, and interpreters paid. Invoices go out through the CRM and into Xero (monthly for most payers, twice a month for Access to Work); interpreters are paid by self-billing. Prices come from rate cards, margins are protected at the point of offer, and funding is watched from booking to renewal.',
     actors=['team', 'finance', 'system', 'interp'],
-    steps_sub='Money in: every approved session becomes a line on the payer\'s invoice. Access to Work has its own fortnightly process, below.',
+    steps_sub='Money in: every approved session becomes a line on the payer\'s invoice. Access to Work has its own twice-a-month process, below.',
     steps=[
         dict(who='team', icon='check', short='Timesheet approved', title='The bookings team approves the timesheet',
              body=P('Approving prices the session from the rate card and records two things: what the client pays and what the interpreter is paid.'),
@@ -298,7 +307,7 @@ GUIDES['finance'] = dict(
         dict(who='system', icon='users', short='Grouped by payer', title='Sessions are grouped by who pays',
              body=UL('<b>Organisation</b>: billed to the organisation\'s invoice email', '<b>Access to Work</b>: billed to the client with their ATW reference', '<b>Contract</b>: billed to the funding account\'s payer', '<b>Private client</b>: billed to the client', 'Sessions paid from prepaid minutes or a Home plan need no invoice')),
         dict(who='system', icon='doc', short='Drafts on the 1st', title='Draft invoices are created on the 1st',
-             body=P('At 7am on the 1st, last month\'s sessions become one draft invoice per payer in the CRM (except Access to Work, which goes every two weeks), with VAT, PO number and ATW reference added, and finance gets an email summary. Nothing goes to clients yet. Payers with no invoice email are listed in the email so they can be fixed and created from <b>Ready to invoice</b>, which also works any time by hand.'),
+             body=P('At 7am on the 1st, last month\'s sessions become one draft invoice per payer in the CRM (except Access to Work, which goes twice a month), with VAT, PO number and ATW reference added, and finance gets an email summary. Nothing goes to clients yet. Payers with no invoice email are listed in the email so they can be fixed and created from <b>Ready to invoice</b>, which also works any time by hand.'),
              where='Finance → <b>Ready to invoice</b>'),
         dict(who='finance', icon='send', short='Check and send', title='Check, then send',
              body=P('Open <b>Lines</b> to check each invoice, then press <b>Send</b>. The payer gets an email from the CRM with a pay-by-card link and the PDF. The CRM sends reminders before and after the due date.'),
@@ -310,21 +319,24 @@ GUIDES['finance'] = dict(
     steps2=('Paying interpreters (self-billing)', 'Money out: ClickBSL raises the interpreter\'s invoice for them, so they never send us one.', [
         dict(who='interp', icon='shield', short='Agree once', title='Interpreter accepts self-billing',
              body=P('Once, in their interpreter portal under <b>Pay and self-billing</b>. No pay run can be approved for them until they have.')),
+        dict(who='interp', icon='key', short='Bank details', title='They add their own bank details',
+             body=P('Interpreters, CSWs and note-takers add the account their pay goes into, in their portal under <b>Bank details for your pay</b>. Every change emails finance and the person, so a change nobody asked for gets noticed. Finance only ever sees the last few numbers on screen. Finance can add details for someone who gave them directly; that person gets an email too.'),
+             where='Finance → Interpreter pay → <b>Bank details</b>'),
         dict(who='finance', icon='cal', short='Create pay run', title='Create the monthly pay run',
              body=P('Choose last month\'s dates and press <b>Create pay run</b>. Each interpreter gets a draft statement of their approved sessions, mileage, expenses and any adjustments.'),
              where='Finance → <b>Interpreter pay</b>'),
         dict(who='finance', icon='check', short='Approve', title='Approve and issue',
              body=P('<b>Approve &amp; issue statements</b> gives each one a number (SB-00001…) and puts it in the interpreter\'s portal. Download the <b>Xero bills CSV</b> and import it into Xero (Business → Bills to pay → Import).')),
         dict(who='finance', icon='pound', short='Pay', title='Pay and mark paid',
-             body=P('Pay everyone from the bank using the <b>Payments list CSV</b>, then press <b>Mark all paid</b>. Interpreters see "Paid" in their portal.')),
+             body=P('Download the <b>Revolut bulk payment CSV</b> and upload it in Revolut Business (Payments → Transfer → Bulk transfer). It has each person\'s name on the account, sort code, account number, amount and statement number. It warns you about anyone with no bank details, and about anyone whose details changed in the last 14 days: check those with the person first, using a number you already have. Once the payments have gone, press <b>Mark all paid</b>. Interpreters see "Paid" in their portal.')),
     ]),
     steps_more=[
-        ('Access to Work invoicing', 'Every two weeks, checked before it goes, sent from Finance. Access to Work takes about 25 working days to pay, so every claim needs to be right first time.', [
+        ('Access to Work invoicing', 'Twice a month, checked before it goes, sent from Finance. Access to Work takes about 25 working days to pay, so every claim needs to be right first time.', [
             dict(who='finance', icon='users', short='Add managers', title='Add each client\'s manager',
                  body=P('Access to Work emails the client\'s manager to approve each claim. Add the manager\'s name and email for every award. Without one, that client\'s invoices are held.'),
                  where='Finance → Access to Work → <b>Awards</b>'),
-            dict(who='system', icon='cal', short='Every other Monday', title='Invoices are created every other Monday',
-                 body=P('At 7:35am, every other Monday, approved sessions up to the Sunday become one invoice per award, with the ATW reference. Each session has its own line: the interpreter\'s name, the date, and the hours at the rate, with mileage and expenses on separate lines. Finance gets an email listing which are ready and which need fixing. <b>Create AtW invoices now</b> does the same by hand.'),
+            dict(who='system', icon='cal', short='1st and 15th', title='Invoices are created on the 1st and the 15th',
+                 body=P('Each invoice covers half a month: the 1st to the 14th, or the 15th to the end of the month, weekends included. A session counts on the day it starts. At 7:35am on the 15th (for the 1st to the 14th) and on the 1st (for the 15th to the end of last month), approved sessions become one invoice per award, with the ATW reference. Each session has its own line: the interpreter\'s name, the date, and the hours at the rate, with mileage and expenses on separate lines. Finance gets an email listing which are ready and which need fixing. <b>Create AtW invoices now</b> does the same by hand.'),
                  where='Finance → Access to Work → <b>Invoices to send</b>'),
             dict(who='system', icon='search', short='Checked', title='Each invoice is checked before it can go',
                  body=UL('Award reference present', 'Every session inside the award dates', 'Award not overspent', 'Every booking priced on the award\'s rate card', 'An approved timesheet for every session', 'Nothing already invoiced', 'A client email and a manager email')),
@@ -375,13 +387,13 @@ GUIDES['finance'] = dict(
                  body=UL('Revenue against budget, gross contribution, operating profit, cash in and debt', 'Month by month, and contract performance by organisation', 'Hours delivered against contracted hours for employed interpreters (set contracted hours on their pay profile)', 'Risks: overdue invoices, awards ending, expiring documents, margin exceptions, overnight check problems')),
         ]),
     ],
-    lanes=[('finance', ['Creates and sends monthly invoices', 'Sends Access to Work invoices every two weeks from Finance', 'Records Access to Work payments and chases late ones', 'Marks bank transfers paid', 'Runs and pays the monthly pay run', 'Adds adjustments with a reason', 'Keeps rate cards and pay profiles up to date', 'Approves margin exceptions with a reason', 'Updates awards when renewal letters arrive', 'Enters operating costs and budgets']),
+    lanes=[('finance', ['Creates and sends monthly invoices', 'Sends Access to Work invoices twice a month from Finance', 'Records Access to Work payments and chases late ones', 'Marks bank transfers paid', 'Runs and pays the monthly pay run from the Revolut file', 'Checks any bank details change with the person before paying', 'Adds adjustments with a reason', 'Keeps rate cards and pay profiles up to date', 'Approves margin exceptions with a reason', 'Updates awards when renewal letters arrive', 'Enters operating costs and budgets']),
            ('team', ['Approves timesheets', 'Checks pay and margin before offering', 'Keeps funding accounts and invoice emails right']),
-           ('interp', ['Accepts self-billing once', 'Checks each statement within 14 days']),
-           ('system', ['Prices sessions from the right rate card', 'Holds funding for upcoming bookings', 'Sends renewal reminders at 90, 60 and 30 days', 'Creates and checks Access to Work invoices every other Monday', 'Emails the manager when an Access to Work invoice is sent', 'Charges late cancellations', 'Syncs invoices to the CRM and Xero', 'Picks up card payments hourly', 'Keeps a history of every price change'])],
+           ('interp', ['Accepts self-billing once', 'Keeps their bank details up to date in their portal', 'Checks each statement within 14 days']),
+           ('system', ['Prices sessions from the right rate card', 'Holds funding for upcoming bookings', 'Sends renewal reminders at 90, 60 and 30 days', 'Creates and checks Access to Work invoices on the 1st and 15th', 'Emails finance and the person whenever bank details change', 'Emails the manager when an Access to Work invoice is sent', 'Charges late cancellations', 'Syncs invoices to the CRM and Xero', 'Picks up card payments hourly', 'Keeps a history of every price change'])],
     rules_sub='The things that keep the books right.',
     rules=[('pound', '20%', 'VAT', 'Added to client invoices (Finance → Settings).'),
-           ('cal', 'Monthly', 'Rhythm', 'Invoices and pay runs for the previous calendar month; Access to Work every two weeks.'),
+           ('cal', 'Monthly', 'Rhythm', 'Invoices and pay runs for the previous calendar month; Access to Work for each half month (1st–14th, 15th–end).'),
            ('send', 'Finance', 'Access to Work', 'Sent from Finance → Access to Work only, never from the CRM.'),
            ('undo', 'Never edit', 'Corrections', 'Use Adjustments: every change is a new line with a reason and a name.'),
            ('doc', 'SB-', 'Self-billing', 'Statements are numbered in sequence and kept for 6 years.'),
@@ -392,10 +404,12 @@ GUIDES['finance'] = dict(
     faq=[('An invoice is wrong', P('If it hasn\'t been paid: <b>Void</b> it. Its sessions go back to Ready to invoice; fix the problem (for example the invoice email on the funding account) and create it again. If it has been paid: raise a credit note in the CRM and add a matching credit on the Adjustments tab.')),
          ('"No email" shows on a payer', P('Add an invoice email to their funding account or organisation (Bookings page), then press Refresh.')),
          ('A client paid by bank transfer for minutes', P('Finance → <b>Minutes &amp; plans</b> → Record a payment. Their minutes update straight away.')),
+         ('Where do bank details go?', P('<b>Interpreters\' bank details</b> (interpreters, CSWs and note-takers): they add and change them in their portal under <b>Bank details for your pay</b>, or finance adds them under Finance → Interpreter pay → <b>Bank details</b>. They\'re kept in a protected part of the system that only finance can read, with the authenticator step. Every change is logged and emails finance and the person. The pay run\'s <b>Revolut bulk payment CSV</b> uses them. <b>ClickBSL\'s own bank details</b> (what clients pay into) are in Finance → <b>Settings</b> → Bank details shown to clients.')),
+         ('Someone\'s bank details changed', P('Finance gets an email every time. Before paying, check the change is genuine by calling the person on a number you already have, never one from an email. Changes in the last 14 days are flagged in the pay run and the Revolut file asks you to confirm. If they didn\'t make the change, correct it under Finance → Interpreter pay → <b>Bank details</b> and tell Steve.')),
          ('An interpreter\'s pay needs changing', P('Adjustments → Interpreter: extra pay or deduction, with a reason. It goes in the next pay run.')),
          ('What about Home plans and minutes packs?', P('They\'re paid upfront by card through the CRM payment links, and Home plans renew automatically on the same day each month with a receipt email. They never appear in the monthly invoice run. Change their prices and minutes in Finance → <b>Minutes &amp; plans</b>.')),
          ('Access to Work claim figures', P('For one invoice: Finance → <b>Access to Work</b> → <b>Claim form</b> on that invoice. For a whole month: choose the month in the Awards table → <b>Claim sheet</b>.')),
-         ('How do Access to Work invoices work?', P('They go out <b>every other Monday</b>, not monthly: one invoice per award for approved sessions up to the day before. Finance gets an email listing which are ready and which need fixing. Each one is checked first: award reference, sessions inside the award dates, award not overspent, every booking priced on the award\'s rate card, an approved timesheet, nothing already invoiced, and a client and <b>manager</b> email. Fix what it lists, press <b>Re-check</b>, then <b>Send</b> on Finance → <b>Access to Work</b>. When you send, the manager gets a short email saying Access to Work will ask them to confirm the claim. <b>Send anyway…</b> overrides the check with a reason, which is logged. Add each award\'s manager in the Awards table on the same tab.')),
+         ('How do Access to Work invoices work?', P('They go out <b>twice a month</b>, not monthly: on the 15th for the 1st to the 14th, and on the 1st for the 15th to the end of the month before, one invoice per award. Finance gets an email listing which are ready and which need fixing. Each one is checked first: award reference, sessions inside the award dates, award not overspent, every booking priced on the award\'s rate card, an approved timesheet, nothing already invoiced, and a client and <b>manager</b> email. Fix what it lists, press <b>Re-check</b>, then <b>Send</b> on Finance → <b>Access to Work</b>. When you send, the manager gets a short email saying Access to Work will ask them to confirm the claim. <b>Send anyway…</b> overrides the check with a reason, which is logged. Add each award\'s manager in the Awards table on the same tab.')),
          ('Sending Access to Work invoices', P('Always from Finance → <b>Access to Work</b>, never with the Send button in the CRM. A CRM send skips the check and the manager email; finance gets an alert and can press <b>Email manager</b> under Recently sent. Each invoice lists every session on its own line with the interpreter\'s name and hours at the rate, with mileage and expenses on separate lines. <b>Claim form</b> prints a record of support with signature boxes for clients who claim on paper.')),
          ('Access to Work paid us', P('Finance → <b>Access to Work</b> → <b>Record an Access to Work payment</b>. Tick the invoices on the remittance, enter the amount and reference, and record it: each is marked paid in the CRM and Xero. Then match the payment in Xero. Anything sent and unpaid for 25 working days shows under <b>To chase</b> and in the overnight check: call Access to Work about those.')),
          ('Quoting a job or testing a new rate', P('Finance → <b>Rate cards &amp; pay</b> → <b>Pricing calculator</b> (bottom of the page). Enter the hours, interpreter pay, mileage and your target margin: it shows the cost, the price (cost ÷ (1 − margin)) and what the current rate card would charge. Nothing is saved.')),
@@ -410,5 +424,5 @@ GUIDES['finance'] = dict(
          ('Employed interpreters', P('Set <b>Employed</b>, the internal-cost pay card and their contracted hours a week on their pay profile. Their sessions count their cost against margin but create no payout or self-billing statement, and Directors shows their utilisation.')),
          ('Which card is a booking on?', P('The booking panel on the Bookings page shows the customer card and the unit used (hourly, half day, appointment…). Once confirmed, that card and version are fixed for the booking.')),
          ('What is the overnight check?', P('Every night at 5:41am the system checks CRM sync, background jobs, invoices that didn\'t reach the CRM, unmatched payments, invoices 2+ weeks overdue and booked interpreters whose documents expire before the session. Finance gets an email only if something needs attention; the result is on the Management page under <b>System health</b>.'))],
-    links=[('Finance', 'Invoices, pay and reports', 'finance'), ('Bookings page', 'Timesheets in', 'ops'), ('Interpreter portal', 'Statements and self-billing', 'lsp')],
+    links=[('Finance', 'Invoices, pay and reports', 'finance'), ('Bookings page', 'Timesheets in', 'ops'), ('Interpreter portal', 'Statements, self-billing and bank details', 'lsp')],
 )

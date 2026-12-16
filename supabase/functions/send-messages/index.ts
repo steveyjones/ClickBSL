@@ -5,6 +5,7 @@
 // Test mode (app_settings.messages.mode = 'test') only sends to test_recipients; everyone else's are "held".
 // Reminders: 7 days, 48 hours and 15 minutes ("join now", remote only) before (app_settings.messages.reminder_minutes).
 // Document reminders (kind 'document', no booking): NRCPD, DBS or insurance expiring, queued daily by private.plan_document_reminders().
+// Bank details changes (kind 'bank_details', no booking): a confirmation to the worker and an alert to finance, queued by private.save_bank_details().
 import { createClient } from "npm:@supabase/supabase-js@2.46.1";
 
 const LOC = "igY5C7yCUh8I0RGTFMWz";
@@ -48,6 +49,25 @@ function docContent(m: any, cfg: any) {
   return { subject, html, sms: sms.slice(0, 600), push: { title: subject, body: sms.replace(/^ClickBSL: /, "") } };
 }
 
+// someone's bank details for their pay were added or changed (details arrive masked)
+function bankContent(m: any) {
+  const d = m.detail || {}, toFinance = d.to === "finance";
+  const first = toFinance ? "" : String(m.to_name || "").split(" ")[0];
+  const who = d.source === "finance" ? `the finance team${d.by ? ` (${d.by})` : ""}` : toFinance ? `${d.worker} in their portal` : "you, in your portal";
+  const subject = toFinance ? `Bank details ${d.first ? "added" : "changed"}: ${d.worker}` : `Your bank details for ClickBSL pay were ${d.first ? "added" : "changed"}`;
+  const lead = toFinance
+    ? `${d.worker}'s bank details for their pay were ${d.first ? "added" : "changed"} by ${who} on ${d.at}.`
+    : `Your bank details for your ClickBSL pay were ${d.first ? "added" : "changed"} by ${who} on ${d.at}.`;
+  const rows: [string, string][] = [["Name on account", d.account_name], ["Sort code", d.sort], ["Account", d.account]];
+  if (!d.first) rows.push(["Before", `${d.old_sort} · ${d.old_account}`]);
+  const middle = `<table role="presentation" style="width:100%;font-size:15px">${rows.map(([k, v]) => `<tr><td style="padding:6px 0;color:#5a6b86;width:130px;vertical-align:top">${esc(k)}</td><td style="padding:6px 0;font-weight:bold">${esc(v)}</td></tr>`).join("")}</table>`;
+  const foot = toFinance
+    ? (d.first ? "The next pay run's Revolut file will use these details." : "Before the next payment, check this change is genuine with them, using a phone number you already have (not one from an email). The next pay run's Revolut file will use the new details.")
+    : "If you didn't make this change, contact the ClickBSL team straight away, before your next payment. You can see your details in your portal under Bank details.";
+  const sms = toFinance ? `ClickBSL: ${d.worker}'s bank details were ${d.first ? "added" : "changed"} (${d.sort}, ${d.account}).` : `ClickBSL: your bank details for pay were ${d.first ? "added" : "changed"} (${d.sort}, ${d.account}). Not you? Contact us straight away.`;
+  return { subject, html: wrap(subject, first, lead, middle, foot), sms, push: { title: subject, body: sms.replace(/^ClickBSL: /, "") } };
+}
+
 async function ghl(method: string, path: string, body?: unknown, version = "2021-07-28") {
   const res = await fetch(BASE + path, { method, headers: { Authorization: `Bearer ${TOKEN}`, Version: version, Accept: "application/json", "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
   const text = await res.text();
@@ -65,7 +85,7 @@ async function contactId(m: any, person: any): Promise<string> {
 }
 
 function content(m: any, b: any, cfg: any) {
-  const pro = b.support_type === "csw" ? "CSW" : "interpreter";
+  const pro = b.support_type === "csw" ? "CSW" : b.support_type === "note_taker" ? "note-taker" : "interpreter";
   const isPro = m.role === "interpreter" || m.role === "coworker";
   const date = b.start_date ? new Date(b.start_date + "T12:00:00Z").toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" }) : "date to be confirmed";
   const when = `${date}${b.start_time ? " at " + b.start_time : ""}`;
@@ -173,14 +193,14 @@ Deno.serve(async () => {
         if (M.mode !== "live" && !m.detail?.force && !testTo.has(String(m.to_email || "").toLowerCase())) {
           await done({ status: "held", error: "Test mode: only sent to test recipients" }); out.held++; continue;
         }
-        const isDoc = m.kind === "document";
+        const isDoc = m.kind === "document" || m.kind === "bank_details";
         const { data: b } = isDoc ? { data: null } : await db.from("bookings").select("*").eq("id", m.booking_id).maybeSingle();
         if (!isDoc && !b) { await done({ status: "cancelled", error: "booking gone" }); out.skipped++; continue; }
         if (b && b.status === "cancelled" && m.kind !== "cancelled") { await done({ status: "cancelled", error: "booking cancelled" }); out.skipped++; continue; }
         const { data: person } = m.person_id ? await db.from("people").select("*").eq("id", m.person_id).maybeSingle() : { data: null };
         // renewed since this was queued: nothing to say
-        if (isDoc && person && person[`${m.detail?.doc}_expiry`] !== m.detail?.expiry) { await done({ status: "cancelled", error: "Document renewed" }); out.skipped++; continue; }
-        const c = isDoc ? docContent(m, cfg) : content(m, b, cfg);
+        if (m.kind === "document" && person && person[`${m.detail?.doc}_expiry`] !== m.detail?.expiry) { await done({ status: "cancelled", error: "Document renewed" }); out.skipped++; continue; }
+        const c = m.kind === "bank_details" ? bankContent(m) : isDoc ? docContent(m, cfg) : content(m, b, cfg);
         const via: string[] = [], errs: string[] = [];
         const chain = route(m.channel || person?.contact_preference || b?.contact_preference, m, M.channels);
         let cid = "";
@@ -209,7 +229,7 @@ Deno.serve(async () => {
           const { data: toks } = await db.from("push_tokens").select("token").eq("person_id", person.id);
           if (toks?.length) {
             const r = await fetch("https://exp.host/--/api/v2/push/send", { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" },
-              body: JSON.stringify(toks.map((t) => ({ to: t.token, title: c.push.title, body: c.push.body, data: isDoc ? { kind: "document", doc: m.detail?.doc } : { kind: "booking", bookingId: b.id }, sound: "default" }))) });
+              body: JSON.stringify(toks.map((t) => ({ to: t.token, title: c.push.title, body: c.push.body, data: isDoc ? { kind: m.kind, doc: m.detail?.doc } : { kind: "booking", bookingId: b.id }, sound: "default" }))) });
             if (r.ok) via.push("push"); else errs.push(`push: ${r.status}`);
           }
         }
