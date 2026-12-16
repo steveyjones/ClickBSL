@@ -13,7 +13,7 @@ async function LOAD() {
     q(sb.from('compliance_documents').select('*').eq('status', 'pending').order('submitted_at')),
   ]);
   const proposals = await sb.from('proposals').select('*').order('created_at', { ascending: false }).limit(200).then(r => r.data || [], () => []);
-  const messages = await sb.from('messages').select('id,booking_id,role,kind,hours_before,to_name,to_email,to_phone,send_at,status,sent_via,error,sent_at').gte('created_at', new Date(Date.now() - 14 * 864e5).toISOString()).order('send_at', { ascending: false }).limit(300).then(r => r.data || [], () => []);
+  const messages = await sb.from('messages').select('id,booking_id,role,kind,hours_before,minutes_before,detail,to_name,to_email,to_phone,send_at,status,sent_via,error,sent_at').gte('created_at', new Date(Date.now() - 14 * 864e5).toISOString()).order('send_at', { ascending: false }).limit(300).then(r => r.data || [], () => []);
   const paths = sheets.flatMap(t => (t.expenses || []).map(e => e.receipt_path).filter(Boolean));
   let urls = {};
   if (paths.length) { const { data } = await sb.storage.from('receipts').createSignedUrls(paths, 3600); (data || []).forEach(u => { if (u.signedUrl) urls[u.path] = u.signedUrl; }); }
@@ -200,6 +200,14 @@ async function ACT(act, t) {
     if (t.value === 'live' && !confirm('Send booking messages to everyone (clients, interpreters and CSWs)?')) { t.value = (D0().cfg.messages || {}).mode || 'test'; return; }
     const { error } = await sb.rpc('set_messages_settings', { p: { mode: t.value } }); if (error) return flash(error.message, true); await load(); return flash('Messages: ' + t.value + '.');
   }
+  if (act === 'msg-rem-save') {
+    const rem = root.querySelector('#msg-rem').value.split(/[,\s]+/).filter(Boolean).map(x => { const m = /^(\d+)\s*([dhm]?)$/i.exec(x); return m ? +m[1] * ({ d: 1440, h: 60, m: 1 }[(m[2] || 'h').toLowerCase()]) : NaN; });
+    const days = root.querySelector('#msg-docdays').value.split(/[,\s]+/).filter(Boolean).map(Number);
+    if (!rem.length || rem.some(n => !(n > 0 && n <= 43200))) return flash('Booking reminders: use times like 7d, 48h, 15m (up to 30 days).', true);
+    if (days.some(n => !Number.isInteger(n) || n < 0 || n > 365)) return flash('Document reminders: whole days from 0 to 365.', true);
+    const { error } = await sb.rpc('set_messages_settings', { p: { reminder_minutes: [...new Set(rem)].sort((a, b) => b - a), document_reminder_days: [...new Set(days)].sort((a, b) => b - a) } });
+    if (error) return flash(error.message, true); await load(); return flash('Reminder times saved. New and changed bookings use them.');
+  }
   if (act === 'msg-test-save') {
     const list = root.querySelector('#msg-test').value.split(/[,\s]+/).map(x => x.trim().toLowerCase()).filter(x => /^\S+@\S+\.\S+$/.test(x));
     const { error } = await sb.rpc('set_messages_settings', { p: { test_recipients: list } }); if (error) return flash(error.message, true); await load(); return flash('Test addresses saved.');
@@ -326,19 +334,29 @@ async function ACT(act, t) {
 }
 
 // ---- booking messages (email / SMS / WhatsApp / push) ----
-const MSG_KIND = { requested: 'Request received', confirmed: 'Confirmed', amended: 'Changed', cancelled: 'Cancelled', reminder: 'Reminder' };
+const MSG_KIND = { requested: 'Request received', confirmed: 'Confirmed', amended: 'Changed', cancelled: 'Cancelled', reminder: 'Reminder', document: 'Document expiry' };
+const MSG_DOC = { nrcpd: 'NRCPD', dbs: 'DBS', insurance: 'Insurance' };
+// minutes before a booking <-> "7d, 48h, 15m"
+const minsLabel = n => n % 1440 === 0 && n >= 2880 ? n / 1440 + 'd' : n % 60 === 0 ? n / 60 + 'h' : n + 'm';
+const remList = M => M.reminder_minutes || (M.reminder_hours || [24, 2]).map(h => h * 60);
+const remKind = m => { const n = m.minutes_before ?? (m.hours_before ?? 0) * 60; return n < 60 ? 'Join now (' + n + 'm)' : 'Reminder (' + minsLabel(n) + ')'; };
+const docKind = m => (MSG_DOC[m.detail?.doc] || 'Document') + (m.detail?.days ? ` expires in ${m.detail.days}d` : ' expired');
 const VIA = { email: 'Email', sms: 'Text', whatsapp: 'WhatsApp', push: 'App' };
 function messagesCard(D) {
   const M = D.cfg.messages || {}, list = D.messages || [], mode = M.mode || 'test';
   const bad = list.filter(m => ['failed', 'held'].includes(m.status)), sent = list.filter(m => m.status === 'sent'), next = list.filter(m => m.status === 'scheduled').sort((a, b) => new Date(a.send_at) - new Date(b.send_at)).slice(0, 8);
   const ref = id => (D.bookings.find(b => b.id === id) || {}).reference || '';
-  const row = m => `<tr><td class="small">${new Date(m.sent_at || m.send_at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</td><td><b>${esc(m.to_name || m.to_email || m.to_phone || '')}</b><div class="muted small">${esc(label(m.role))} · ${esc(ref(m.booking_id))}</div></td>
-    <td class="small">${esc(MSG_KIND[m.kind] || m.kind)}${m.kind === 'reminder' ? ' (' + m.hours_before + 'h)' : ''}</td><td class="small">${(m.sent_via || []).map(v => VIA[v] || v).join(' + ') || ''}${m.error && m.status !== 'sent' ? `<div class="muted small">${esc(m.error.slice(0, 160))}</div>` : ''}</td>
+  const row = m => `<tr><td class="small">${new Date(m.sent_at || m.send_at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</td><td><b>${esc(m.to_name || m.to_email || m.to_phone || '')}</b><div class="muted small">${esc(label(m.role))}${m.booking_id ? ' · ' + esc(ref(m.booking_id)) : ''}</div></td>
+    <td class="small">${esc(m.kind === 'reminder' ? remKind(m) : m.kind === 'document' ? docKind(m) : MSG_KIND[m.kind] || m.kind)}</td><td class="small">${(m.sent_via || []).map(v => VIA[v] || v).join(' + ') || ''}${m.error && m.status !== 'sent' ? `<div class="muted small">${esc(m.error.slice(0, 160))}</div>` : ''}</td>
     <td style="text-align:right">${m.status === 'failed' ? `<button class="sm" data-act="msg-retry" data-id="${m.id}">Send again</button>` : m.status === 'held' ? `<button class="sm sec" data-act="msg-retry" data-id="${m.id}">Send anyway</button>` : badge(m.status === 'scheduled' ? 'requested' : 'confirmed')}</td></tr>`;
   return `<div class="card" style="margin-top:16px"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Booking messages</h2>
     <label class="small">Sending: <select data-change="msg-mode">${[['live', 'Live: everyone'], ['test', 'Test: only test addresses'], ['off', 'Off']].map(([v, l]) => `<option value="${v}" ${mode === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label></div>
     ${mode !== 'live' ? `<div class="msg small" style="margin-top:8px">${mode === 'test' ? `Test mode: only ${esc((M.test_recipients || []).join(', ') || 'nobody')} receive messages. Everyone else's are held below.` : 'Messages are switched off.'} <span class="muted">Test addresses:</span> <input id="msg-test" value="${esc((M.test_recipients || []).join(', '))}" style="width:260px"> <button class="sm sec" data-act="msg-test-save">Save</button></div>` : ''}
-    <p class="muted small">Sent by each person's choice of email, text or WhatsApp, falling back to text then email if one fails, plus the app. Reminders ${(M.reminder_hours || [24, 2]).join('h and ')}h before. ${sent.length} sent in the last 14 days.</p>
+    <p class="muted small">Sent by each person's choice of email, text or WhatsApp, falling back to text then email if one fails, plus the app. ${sent.length} sent in the last 14 days.</p>
+    <div class="row small" style="gap:14px;flex-wrap:wrap;margin:4px 0 8px"><label>Booking reminders before the start <input id="msg-rem" value="${esc(remList(M).map(minsLabel).join(', '))}" style="width:130px"></label>
+      <label>Document reminders, days before expiry <input id="msg-docdays" value="${esc((M.document_reminder_days || [60, 30, 7, 0]).join(', '))}" style="width:110px"></label>
+      <button class="sm sec" data-act="msg-rem-save">Save</button></div>
+    <p class="muted small" style="margin-top:0">Booking reminders use d, h or m (7d = a week, 15m = join now, remote sessions only). Document reminders go to interpreters and CSWs about their NRCPD, DBS and insurance at 9am; 0 = the day it expires.</p>
     ${bad.length ? `<h3 class="small" style="margin:10px 0 4px">Not delivered or held (${bad.length})</h3><table>${bad.slice(0, 30).map(row).join('')}</table>` : '<p class="small"><span class="b g">All delivered</span></p>'}
     ${next.length ? `<h3 class="small" style="margin:14px 0 4px">Coming up</h3><table>${next.map(row).join('')}</table>` : ''}
     ${sent.length ? `<details style="margin-top:10px"><summary class="small">Recently sent</summary><table>${sent.slice(0, 30).map(row).join('')}</table></details>` : ''}</div>`;
