@@ -19,7 +19,7 @@ const ROUTES = ["home", "payg", "work", "talk", "org", "lsp", "book"];
 const B = {
   service: ["onsite", "remote"], appointment: ["medical", "work", "education", "legal", "social_care", "other"], repeats: ["once", "weekly", "fortnightly", "monthly"],
   platform: ["clickbsl_video", "zoom", "teams", "google_meet", "phone"], pref: ["any", "specific", "female", "male"],
-  funding: ["atw", "employer", "public_body", "minutes", "subscription", "self_pay"], support: ["interpreter", "csw"],
+  funding: ["atw", "employer", "public_body", "minutes", "subscription", "self_pay"], support: ["interpreter", "csw", "note_taker"],
 };
 const pick = (v: string, list: string[], fb: string | null = null) => (list.includes(v) ? v : fb);
 // GHL contact custom field ids (ClickBSL sub-account)
@@ -155,8 +155,8 @@ Deno.serve(async (req) => {
   add("Hours a week", d("hours")); if (route !== "book") add("Start date", d("start_date")); add("Barriers", d("barriers")); add("Why ClickBSL", d("why"));
   add("Organisation", d("organisation")); add("Sector", d("sector")); add("Interested in", d("needs").split("|").join(", ")); add("How often", d("frequency"));
   if (route === "book") {
-    add("Service", d("service") === "onsite" ? "In person" : "Online"); add("Support", d("support_type") || "interpreter"); add("For", d("who"));
-    add("Appointment", d("appointment_type")); add("When", `${d("start_date")} ${d("start_time")}, ${d("duration_minutes")} min, repeats ${d("repeats") || "once"}${d("repeats") && d("repeats") !== "once" ? (d("repeat_count") ? `, ${d("repeat_count")} sessions` : d("repeat_until") ? `, until ${d("repeat_until")}` : ", until cancelled") : ""}`);
+    add("Service", d("service") === "onsite" ? "In person" : "Online"); add("Support", ({ csw: "CSW", note_taker: "Electronic note-taker" } as Record<string, string>)[d("support_type")] || "Interpreter"); add("For", d("who"));
+    add("Appointment", d("appointment_type")); if (d("booking_purpose")) add("Booking", d("booking_purpose").replace(/_/g, " ")); if (d("summary")) add("Summary", d("summary", 300)); add("When", `${d("start_date")} ${d("start_time")}, ${d("duration_minutes")} min, repeats ${d("repeats") || "once"}${d("repeats") && d("repeats") !== "once" ? (d("repeat_count") ? `, ${d("repeat_count")} sessions` : d("repeat_until") ? `, until ${d("repeat_until")}` : ", until cancelled") : ""}`);
     add("Where", [d("address"), d("town"), d("postcode").toUpperCase(), d("ask_for") && `ask for ${d("ask_for")}`].filter(Boolean).join(", "));
     add("Platform", d("platform")); add("Meeting link", d("meeting_link")); add("Phone call to", d("call_number"));
     add("Interpreter preference", [d("interpreter_preference"), d("preferred_interpreter")].filter(Boolean).join(": "));
@@ -204,6 +204,7 @@ Deno.serve(async (req) => {
     const { error } = await db.from("bookings").insert({
       reference, status: "requested", source: "web_form", client_id: personId,
       service: d("service"), support_type: pick(d("support_type"), B.support, "interpreter"), appointment_type: pick(d("appointment_type"), B.appointment, "other"),
+      booking_purpose: /^[a-z_]{2,30}$/.test(d("booking_purpose")) ? d("booking_purpose") : null, summary: d("summary", 300) || null,
       start_date: d("start_date"), start_time: d("start_time"), duration_minutes: dur, repeats: pick(d("repeats"), B.repeats, "once"),
       repeat_count: /^\d{1,3}$/.test(d("repeat_count")) ? Number(d("repeat_count")) : null, repeat_until: /^\d{4}-\d{2}-\d{2}$/.test(d("repeat_until")) ? d("repeat_until") : null,
       address: d("address"), town: d("town"), postcode: d("postcode").toUpperCase(), ask_for: d("ask_for"),
@@ -211,8 +212,8 @@ Deno.serve(async (req) => {
       interpreter_preference: pick(d("interpreter_preference"), B.pref, "any"), preferred_interpreter: d("preferred_interpreter"),
       funding_type: pick(d("funding_type"), B.funding), atw_reference: d("atw_reference"), organisation: d("organisation"), po_number: d("po_number"), invoice_email: d("invoice_email"),
       client_name: `${d("first_name")} ${d("last_name")}`.replace(/ -$/, ""), client_email: email, client_phone: phone, deaf_person_name: d("deaf_person_name"),
-      contact_preference: pref, interpreters_needed: dur > 120 ? 2 : 1,
-      notes: [d("support_type") === "csw" ? "Support type: CSW" : "", d("who") ? `Booked for: ${d("who")}` : "", d("call_number") ? `Phone call to: ${d("call_number")}` : "", d("message", 5000)].filter(Boolean).join("\n"),
+      contact_preference: pref, interpreters_needed: dur > 120 && d("support_type") !== "note_taker" ? 2 : 1,
+      notes: [d("support_type") === "csw" ? "Support type: CSW" : d("support_type") === "note_taker" ? "Support type: electronic note-taker" : "", d("who") ? `Booked for: ${d("who")}` : "", d("call_number") ? `Phone call to: ${d("call_number")}` : "", d("message", 5000)].filter(Boolean).join("\n"),
     });
     if (error) return json({ ok: false, errors: [error.message] }, 500);
   }

@@ -314,16 +314,17 @@
 #cbsl .vid .play svg{width:20px;height:20px;fill:#fff;margin-left:3px}
 #cbsl .grp{font-weight:800;font-size:14px;text-transform:uppercase;letter-spacing:.06em;color:var(--pink-t,#C2006A);margin:30px 0 -14px}
 #cbsl .opts{display:grid;gap:12px;margin-top:28px}
-#cbsl .sgrid{display:grid;grid-template-columns:minmax(0,1.4fr) 1fr 1fr;gap:10px;margin-top:28px;align-items:stretch}
+#cbsl .sgrid{display:grid;grid-template-columns:minmax(0,1.5fr) 1fr 1fr 1fr;gap:10px;margin-top:28px;align-items:stretch}
 #cbsl .sgrid .sh{font-weight:800;font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:var(--soft);align-self:end;text-align:center;padding-bottom:2px}
 #cbsl .sgrid .srow{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;align-items:center;padding:12px 4px}
 #cbsl .sgrid .srow .ic{width:44px;height:44px;border-radius:12px;background:var(--bg);display:grid;place-items:center;border:1.5px solid var(--line)}
 #cbsl .sgrid .srow .ic svg{width:22px;height:22px;stroke:var(--selb)}
 #cbsl .sgrid .srow b{display:block;font-size:17px;font-weight:700}#cbsl .sgrid .srow small{display:block;color:var(--soft);font-size:14px;margin-top:2px}
-#cbsl .sgrid .sc{border-radius:16px;background:var(--card);border:2px solid transparent;font-weight:700;font-size:16px;padding:12px 8px;min-height:56px;transition:border-color .15s,transform .15s}
+#cbsl .sgrid .sc{border-radius:16px;background:#e9eef6;border:2px solid #cdd6e4;box-shadow:0 1px 2px rgba(4,25,63,.08);color:var(--deep);font-weight:700;font-size:16px;padding:12px 8px;min-height:56px;cursor:pointer;transition:border-color .15s,background .15s,transform .15s}
+#cbsl .sgrid .sc.off{background:transparent;border:2px dashed var(--line);box-shadow:none;color:var(--soft);font-weight:600;font-size:13px;display:grid;place-content:center;text-align:center;cursor:default}
 #cbsl .sgrid .sc small{display:block;font-weight:600;font-size:12px;color:var(--soft);margin-top:2px}
-#cbsl .sgrid .sc:hover{border-color:var(--line)}#cbsl .sgrid .sc[aria-checked="true"]{border-color:var(--selb)}
-@media (max-width:620px){#cbsl .sgrid{grid-template-columns:1fr 1fr}#cbsl .sgrid .sh{display:none}#cbsl .sgrid .srow{grid-column:span 2;padding:10px 2px 0}}
+#cbsl .sgrid button.sc:hover{border-color:var(--blue);background:#dfe7f3;transform:translateY(-1px)}#cbsl .sgrid .sc[aria-checked="true"]{border-color:var(--selb);background:var(--sel)}
+@media (max-width:620px){#cbsl .sgrid{grid-template-columns:1fr 1fr 1fr;gap:8px}#cbsl .sgrid .sh{display:none}#cbsl .sgrid .srow{grid-column:span 3;padding:10px 2px 0}#cbsl .sgrid .sc{font-size:14px;padding:10px 4px}}
 #cbsl .opts.two{grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
 #cbsl .opt{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:14px;align-items:center;text-align:left;padding:16px 18px;border-radius:16px;background:var(--card);border:2px solid transparent;transition:border-color .15s,background .15s,transform .15s;width:100%}
 #cbsl .opt:hover{border-color:var(--line);transform:translateY(-1px)}
@@ -462,7 +463,18 @@ function mode(a){ if(a.how==='help') return a.soon==='now'?'now':a.soon==='later
 function booking(a){ return ['remote','onsite'].indexOf(mode(a))>-1 }
 function rt(a){ if(SIGN.indexOf(a.how)>-1) return a.how; if(mode(a)==='now'&&a.acct==='new') return 'payg'; if(a.how==='help'&&a.soon==='talk') return 'talk'; return null }
 function signup(a){ return !!rt(a) }
-var who_=function(a){return a.support==='csw'?'CSW':'interpreter'};
+var who_=function(a){return a.support==='csw'?'CSW':a.support==='note_taker'?'note-taker':'interpreter'};
+var SUPS=[['interpreter','BSL interpreter','Interpreter'],['csw','CSW','CSW'],['note_taker','Note-taker','Note-taker']];
+var supName=function(v){var s=SUPS.filter(function(x){return x[0]===v})[0];return s?s[1]:'BSL interpreter'};
+/* what kind of booking, by appointment (keys must match PURPOSES in src/shell.html) */
+var PURP={'Medical or health':[['gp','GP or nurse appointment'],['hospital','Hospital appointment'],['surgery','Operation or procedure'],['dentist','Dentist, optician or pharmacy'],['health_other','Something else health-related']],
+  'Work':[['meeting','Meeting'],['interview','Interview'],['training','Training or course'],['appraisal','Appraisal or review'],['conference','Conference or event'],['work_other','Something else at work']],
+  'Education':[['lesson','Lesson, lecture or seminar'],['school_meeting','Parents\' evening or school meeting'],['exam','Exam or assessment'],['education_other','Something else in education']],
+  'Something else':[['funeral','Funeral'],['event','Event or celebration'],['housing','Housing, benefits or council'],['other','Something else']]};
+var PURP_IC={'Medical or health':'heart','Work':'brief','Education':'cap','Something else':'dots'};
+var PURP_OPTS=Object.keys(PURP).reduce(function(m,k){return m.concat(PURP[k].map(function(x){return [x[0],x[1],'',PURP_IC[k]]}))},[]);
+var PURP_REV=PURP_OPTS.reduce(function(m,o){m[o[0]]=[['summary','A short summary','In a sentence, what is it about? e.g. Team meeting about the new rota',1]];return m},{});
+var inPurp=function(a){return (PURP[a.why]||[]).some(function(x){return x[0]===a.purpose})};
 var GRID=['now','remote','onsite'];
 
 /* ---------- date helpers (from the booking form) ---------- */
@@ -496,7 +508,8 @@ var STEPS=[
    ['remote','No, it\'s online','Zoom, Teams, a phone call','video']],two:true},
  {id:'support',ic:'hand',sum:'Support',show:function(a){return !!mode(a)&&!(a.gridSup&&a.how!=='help')},title:'What kind of support do you need?',sub:'Not sure? Most people choose an interpreter.',opts:[
    ['interpreter','A BSL interpreter','A qualified, registered interpreter who translates between BSL and English','hand'],
-   ['csw','A Communication Support Worker (CSW)','Supports communication in education, training and some work settings','chat']]},
+   ['csw','A Communication Support Worker (CSW)','Supports communication in education, training and some work settings','chat'],
+   ['note_taker','An electronic note-taker','Types what\'s said in real time, so you can read along and keep a record','note']]},
  {id:'acct',ic:'user',sum:'ClickBSL account',show:function(a){return mode(a)==='now'&&!!a.support},title:'Have you used ClickBSL before?',sub:'Right-now calls happen in the ClickBSL app and use minutes.',opts:[
    ['have','Yes, I have the app and minutes','Open the app and tap Connect now','bolt'],
    ['new','No, I\'m new or I need minutes','Buy a minute pack, then connect in the app','card']]},
@@ -505,11 +518,11 @@ var STEPS=[
  /* booking */
  {id:'who',ic:'user',sum:'For',show:booking,title:function(a){return 'Who is the '+who_(a)+' for?'},opts:[
    ['me','Me','I\'m Deaf or a BSL user','user'],['other','Someone else','A person I support, care for or employ','users'],['org','My organisation','A meeting, event or group of people','org']]},
- {id:'why',ic:'note',sum:'Appointment',show:booking,title:'What\'s the appointment?',sub:'This helps us match an interpreter with the right experience.',opts:[
-   ['Medical or health','Medical or health','GP, hospital, dentist, mental health','heart'],['Work','Work','Meetings, interviews, training, appraisals','brief'],
-   ['Education','Education','School, college, university, parents\' evening','cap'],['Legal','Legal','Solicitor, court, police, tribunal','scale'],
-   ['Social care or housing','Social care or housing','Social worker, benefits, housing office','home'],['Something else','Something else','Weddings, funerals, events, anything else','dots']],two:true,
-   note:function(a){return ['Medical or health','Legal'].indexOf(a.why)>-1?'We\'ll only send interpreters with experience in '+(a.why==='Legal'?'legal settings.':'medical and health settings.'):''}},
+ {id:'why',ic:'note',sum:'Appointment',show:booking,title:'What\'s the appointment?',sub:'This helps us match the right person. We don\'t cover legal, police, social work, mental health or religious wedding bookings.',opts:[
+   ['Medical or health','Medical or health','GP, hospital, dentist, operations','heart'],['Work','Work','Meetings, interviews, training, appraisals','brief'],
+   ['Education','Education','School, college, university, parents\' evening','cap'],['Something else','Something else','Funerals, events, housing, anything else','dots']],two:true,
+   note:function(a){return a.why==='Medical or health'?'We\'ll only send interpreters with experience in medical and health settings.':''}},
+ {id:'purpose',ic:'note',sum:'Booking',show:function(a){return booking(a)&&!!a.why},title:'What kind of booking is it?',sub:'This tells us exactly who can do it and how it\'s priced.',opts:PURP_OPTS,two:true,reveal:PURP_REV},
  {id:'when',ic:'cal',sum:'Date & time',type:'when',show:booking,title:'When do you need them?'},
  {id:'repeat',ic:'repeat',sum:'Repeats',show:booking,title:'Is this a one-off?',opts:[
    ['once','Just this once','','one'],['weekly','Every week','Same day and time','repeat'],['fortnightly','Every two weeks','Same day and time','repeat'],['monthly','Every month','Same day and time','repeat']],two:true},
@@ -580,7 +593,7 @@ function answerOf(st){var a=S.a;
   if(st.type==='files'){var n=Object.keys(S.files).filter(function(k){return S.files[k]}).length;return n?n+' file'+(n>1?'s':''):''}
   if(st.type==='multi')return [(a.access||[]).join(', '),a.access_other].filter(Boolean).join('; ');
   if(st.type==='notes')return a.notes?(a.notes.length>60?a.notes.slice(0,60)+'…':a.notes):'';
-  if(st.opts){var v=a[st.id];if(!v)return '';var t=label(st,v);if(st.id==='how'&&a.gridSup&&mode(a))t+=' · '+(a.support==='csw'?'CSW':'BSL interpreter');if(v==='A specific interpreter'&&a.iname)t=a.iname;if(st.id==='until'&&v==='date'&&a.until_date)t='Until '+new Date(a.until_date+'T12:00').toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'});if(st.id==='pay'&&v==='Access to Work'&&a.atw)t+=' · '+a.atw;return t}
+  if(st.opts){var v=a[st.id];if(!v)return '';var t=label(st,v);if(st.id==='how'&&a.gridSup&&mode(a))t+=' · '+supName(a.support);if(st.id==='purpose'&&a.summary)t+=': '+(a.summary.length>40?a.summary.slice(0,40)+'…':a.summary);if(v==='A specific interpreter'&&a.iname)t=a.iname;if(st.id==='until'&&v==='date'&&a.until_date)t='Until '+new Date(a.until_date+'T12:00').toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'});if(st.id==='pay'&&v==='Access to Work'&&a.atw)t+=' · '+a.atw;return t}
   return ''}
 
 /* ---------- rendering ---------- */
@@ -605,14 +618,14 @@ function body(st){var a=S.a,t=T(st.title),sub=T(st.sub);
   if(st.type==='connect')return '<h2 id="cb-title" tabindex="-1">You don\'t need to book for that</h2><p class="qsub">Open the ClickBSL app and tap <b>Connect now</b>. You\'ll be on a video call with an available '+who_(a)+' in a few minutes.</p>'+bslBtn('Connect now')+
     '<div class="act">'+appButtons()+'<button type="button" class="ghost" data-switch="remote">Book ahead instead</button></div><div class="note">'+ic('info')+'<span>Need someone in person today? Choose <b>Book ahead instead</b>, then <b>In person</b>, and we\'ll treat it as urgent.</span></div>';
   if(st.id==='how'){var g='',h='',rows=st.opts.filter(function(o){return GRID.indexOf(o[0])>-1}),rest=st.opts.filter(function(o){return GRID.indexOf(o[0])<0});
-    h+='<h3 class="grp">Get an interpreter or CSW</h3><div class="sgrid" role="group" aria-label="Choose how and who"><span class="sh"></span><span class="sh">BSL interpreter</span><span class="sh">CSW</span>'+
+    h+='<h3 class="grp">Get an interpreter, CSW or note-taker</h3><div class="sgrid" role="group" aria-label="Choose how and who"><span class="sh"></span><span class="sh">BSL interpreter</span><span class="sh">CSW</span><span class="sh">Note-taker</span>'+
       rows.map(function(o){return '<div class="srow"><span class="ic">'+ic(o[3])+'</span><span><b>'+esc(o[1])+'</b><small>'+esc(o[2])+'</small></span></div>'+
-        [['interpreter','BSL interpreter'],['csw','CSW']].map(function(c){return '<button type="button" class="sc" role="radio" aria-checked="'+(!!(a.gridSup&&a.how===o[0]&&a.support===c[0]))+'" data-grid="'+o[0]+'|'+c[0]+'" aria-label="'+esc(o[1]+': '+c[1])+'">'+(c[0]==='csw'?'CSW':'Interpreter')+'</button>'}).join('')}).join('')+'</div>'+
-      '<p class="hint" style="margin:10px 0 0">A CSW (Communication Support Worker) helps with communication in education, training and work, such as written English, emails and meetings.</p>';
+        SUPS.map(function(c){if(o[0]==='now'&&c[0]==='note_taker')return '<span class="sc off" aria-hidden="true">Book ahead<small>not right now</small></span>';return '<button type="button" class="sc" role="radio" aria-checked="'+(!!(a.gridSup&&a.how===o[0]&&a.support===c[0]))+'" data-grid="'+o[0]+'|'+c[0]+'" aria-label="'+esc(o[1]+': '+c[1])+'">'+c[2]+'</button>'}).join('')}).join('')+'</div>'+
+      '<p class="hint" style="margin:10px 0 0">A CSW (Communication Support Worker) helps with communication in education, training and work, such as written English, emails and meetings. An electronic note-taker types what\'s said in real time, so you can read along and keep a record.</p>';
     var open=false;rest.forEach(function(o,i){if(o[4]!==g){g=o[4];var gl=g==='Get an interpreter'?'Other support':g;h+=(open?'</div>':'')+'<h3 class="grp">'+esc(gl)+'</h3><div class="opts" role="radiogroup" aria-label="'+esc(gl)+'">';open=true}h+=opt(st,o,i)});if(open)h+='</div>';
     return head+h+'<div class="more"><a href="'+url(LINKS.org)+'">My organisation needs BSL support</a><a href="'+url(LINKS.lsp)+'">I\'m an interpreter or CSW</a><button type="button" data-pick="help">Not sure? Two quick questions</button></div>'+actions()}
   if(st.opts){var rv=st.reveal&&st.reveal[a[st.id]],n=st.note&&st.note(a);
-    var list=st.opts.filter(function(o){return !(st.id==='pay'&&o[0]==='ClickBSL minutes'&&mode(a)!=='remote')});
+    var list=st.opts.filter(function(o){return !(st.id==='pay'&&o[0]==='ClickBSL minutes'&&mode(a)!=='remote')&&!(st.id==='support'&&o[0]==='note_taker'&&mode(a)==='now')&&!(st.id==='purpose'&&!(PURP[a.why]||[]).some(function(x){return x[0]===o[0]}))});
     return head+'<div class="opts '+(st.two?'two':'')+'" role="radiogroup" aria-labelledby="cb-title">'+list.map(function(o,i){return opt(st,o,i)}).join('')+'</div>'+
       (rv?'<div class="reveal"><div class="flds">'+rv.map(field).join('')+'</div></div>':'')+(n?'<div class="note">'+ic('info')+'<span>'+esc(n)+'</span></div>':'')+
       (st.id==='plan'&&PLANS.some(function(p){return tbc(p[3])})?'<div class="note">'+ic('info')+'<span>Minutes for each plan are being confirmed. We\'ll tell you before you pay.</span></div>':'')+actions()}
@@ -665,6 +678,7 @@ function go(id,push){if(push!==false&&S.cur!==id)S.hist.push(S.cur);S.cur=id;S.e
 
 function validate(st){var a=S.a;
   if(st.opts&&!a[st.id])return 'Please choose an option.';
+  if(st.id==='purpose'&&!inPurp(a))return 'Please choose an option.';
   var rv=st.reveal&&st.reveal[a[st.id]],fl=(st.fields||rv||[]);
   for(var i=0;i<fl.length;i++){var f=fl[i];if(f[3]===-1)continue;var v=String(a[f[0]]||'').trim();if(req(f)&&!v)return 'Please add: '+f[1].toLowerCase()+'.';
     if(v&&f[5]==='email'&&!/^\S+@\S+\.\S+$/.test(v))return 'Please check the '+f[1].toLowerCase()+'.';
@@ -696,7 +710,7 @@ function submit(){var a=S.a;if(S.busy)return;
       platform:{'ClickBSL video':'clickbsl_video','Zoom':'zoom','Microsoft Teams':'teams','Google Meet':'google_meet','Phone call':'phone'},
       interp:{'Anyone available':'any','A specific interpreter':'specific','Female interpreter':'female','Male interpreter':'male'},
       pay:{'Access to Work':'atw','Employer or organisation':'employer','NHS or public body':'public_body','ClickBSL minutes':'minutes','Pay myself':'self_pay'}};
-    add('route','book');add('service',mode(a));add('support_type',a.support||'interpreter');add('who',a.who);add('appointment_type',K.why[a.why]);
+    add('route','book');add('service',mode(a));add('support_type',a.support||'interpreter');add('who',a.who);add('appointment_type',K.why[a.why]);if(inPurp(a))add('booking_purpose',a.purpose);add('summary',a.summary);
     add('start_date',a.day);add('start_time',a.time);add('duration_minutes',a.dur);add('repeats',a.repeat||'once');if(a.repeat&&a.repeat!=='once'){if(/^\d+$/.test(a.until||''))add('repeat_count',a.until);if(a.until==='date')add('repeat_until',a.until_date)}
     add('address',a.addr);add('town',a.town);add('postcode',a.pc);add('ask_for',a.ask);
     add('platform',K.platform[a.platform]);add('meeting_link',a.link);add('call_number',a.callno);

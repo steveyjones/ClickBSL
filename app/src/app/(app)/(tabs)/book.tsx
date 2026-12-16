@@ -12,7 +12,7 @@ const pad = (n: number) => String(n).padStart(2, '0');
 export default function Book() {
   const router = useRouter();
   const tomorrow = new Date(Date.now() + 86400000); tomorrow.setHours(10, 0, 0, 0);
-  const [support, setSupport] = useState<'interpreter' | 'csw'>('interpreter');
+  const [support, setSupport] = useState<'interpreter' | 'csw' | 'note_taker'>('interpreter');
   const [service, setService] = useState<'onsite' | 'remote'>('onsite');
   const [type, setType] = useState('work');
   const [at, setAt] = useState(tomorrow);
@@ -60,12 +60,12 @@ export default function Book() {
       <P muted style={{ marginBottom: 16 }}>Tell us when and where. We’ll match a qualified interpreter or CSW and confirm by email.</P>
       <Card>
         <Choice label="What do you need?" value={support} onChange={setSupport}
-          options={[{ value: 'interpreter', label: 'BSL interpreter' }, { value: 'csw', label: 'CSW' }]} />
+          options={[{ value: 'interpreter', label: 'BSL interpreter' }, { value: 'csw', label: 'CSW' }, { value: 'note_taker', label: 'Note-taker' }]} />
         <Choice label="How?" value={service} onChange={setService}
           options={[{ value: 'onsite', label: 'In person' }, { value: 'remote', label: 'Remote video' }]} />
         <Choice label="What is it for?" value={type} onChange={setType}
           options={[{ value: 'medical', label: 'Medical' }, { value: 'work', label: 'Work' }, { value: 'education', label: 'Education' },
-            { value: 'legal', label: 'Legal' }, { value: 'social_care', label: 'Social care' }, { value: 'other', label: 'Other' }]} />
+            { value: 'other', label: 'Other' }]} />
 
         <Text style={s.label}>When?</Text>
         <View style={{ flexDirection: 'row', gap: 10, marginBottom: 14 }}>

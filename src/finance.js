@@ -242,7 +242,7 @@ function claimFormHtml(i) {
     <div class="muted">${esc(i.invoice_number ? 'Invoice ' + i.invoice_number : 'Draft invoice')} · ${fdatey(i.period_start)} to ${fdatey(i.period_end)} · supplier ClickBSL</div>
     <div class="box"><div><b>Client</b><br>${esc(i.payer_name)}<br>Access to Work reference <b>${esc(i.atw_reference || '—')}</b></div><div><b>Total claimed</b><br>${money(i.total)}${Number(i.vat) ? ` incl. VAT ${money(i.vat)}` : ''}<br>${hmin(mins)} of support</div></div>
     <table><tr><th>Date</th><th>Support worker</th><th>Service</th><th>Start</th><th>Finish</th><th>Hours</th><th class="r">Cost (net)</th></tr>
-    ${lines.map(l => `<tr><td>${fdatey(l.date)}</td><td>${esc(l.worker || '')}${l.late_cancel ? ' <span class="muted">(late cancellation)</span>' : ''}</td><td>${l.support_type === 'csw' ? 'Communication support' : 'BSL interpreting'} · ${esc(svc(l.service))}</td>
+    ${lines.map(l => `<tr><td>${fdatey(l.date)}</td><td>${esc(l.worker || '')}${l.late_cancel ? ' <span class="muted">(late cancellation)</span>' : ''}</td><td>${l.support_type === 'csw' ? 'Communication support' : l.support_type === 'note_taker' ? 'Electronic note-taking' : 'BSL interpreting'} · ${esc(svc(l.service))}</td>
       <td>${esc(l.ts_start || l.start_time || '')}</td><td>${esc(l.ts_end || '')}</td><td>${(Number(l.minutes || 0) / 60).toFixed(2)}</td><td class="r">${money(l.amount)}</td></tr>`).join('')}
     <tr class="tot"><td colspan="6">Net</td><td class="r">${money(i.subtotal)}</td></tr>${Number(i.vat) ? `<tr class="tot"><td colspan="6">VAT</td><td class="r">${money(i.vat)}</td></tr>` : ''}<tr class="tot"><td colspan="6">Total</td><td class="r">${money(i.total)}</td></tr></table>
     <h2>Confirmation</h2><p>We confirm the support above was provided on the dates and times shown.</p>
@@ -441,7 +441,8 @@ async function fn(body) {
 
 // ---------- 8b. Rate cards & professional pay ----------
 const LINES = [['interpreter.onsite', 'Interpreter · in person'], ['interpreter.remote', 'Interpreter · remote'], ['interpreter.on_demand', 'Interpreter · on demand'],
-  ['csw.onsite', 'CSW · in person'], ['csw.remote', 'CSW · remote'], ['csw.on_demand', 'CSW · on demand']];
+  ['csw.onsite', 'CSW · in person'], ['csw.remote', 'CSW · remote'], ['csw.on_demand', 'CSW · on demand'],
+  ['note_taker.onsite', 'Note-taker · in person'], ['note_taker.remote', 'Note-taker · remote']];
 const LCOLS = [['hourly', '£/hour'], ['half_day', 'Half day £'], ['full_day', 'Full day £'], ['appointment', 'Appointment £'], ['per_minute', '£/minute'], ['min_minutes', 'Min. minutes']];
 const FUNDS = [['atw', 'Access to Work'], ['employer', 'Employer'], ['public_body', 'Public body'], ['self_pay', 'Self-pay'], ['minutes', 'Minutes'], ['subscription', 'Subscription']];
 const todayS = () => ymd(new Date());
@@ -489,7 +490,7 @@ function cardEditor(D, c) {
     <h3 style="margin:18px 0 6px;font-size:15px">${isCust ? 'Prices' : 'Pay'} ${v.effective_from ? '<span class="muted small">(showing the version from ' + fdatey(v.effective_from) + ')</span>' : ''}</h3>
     <div class="tscroll wide"><table><tr><th></th>${LCOLS.map(([, l]) => `<th class="small">${l}</th>`).join('')}</tr>
       ${LINES.map(([k, l]) => `<tr><td class="small"><b>${l}</b></td>${LCOLS.map(([f]) => `<td>${n('cl-' + k.replace('.', '-') + '-' + f, (L[k] || {})[f], f === 'min_minutes' ? '1' : '0.01', 78)}</td>`).join('')}</tr>`).join('')}</table></div>
-    <p class="muted small">Blank = not offered at that unit. CSW lines fall back to the interpreter line when empty. The system uses the cheapest of hourly and the half/full-day price that fits; appointments apply to ${esc((pr.appointment_types || ['medical']).join(', '))} bookings up to the appointment length; per-minute applies to remote and on-demand.</p>
+    <p class="muted small">Blank = not offered at that unit. CSW lines fall back to the interpreter line when empty; note-taker lines fall back to the CSW line, then the interpreter line. The system uses the cheapest of hourly and the half/full-day price that fits; appointments apply to ${esc((pr.appointment_types || ['medical']).join(', '))} bookings up to the appointment length; per-minute applies to remote and on-demand.</p>
     <div class="grid g3">
       <label class="small">Round up to (minutes)<br>${n('cg-rounding_minutes', pr.rounding_minutes, '1')}</label>
       <label class="small">Minimum booking, all lines (minutes)<br>${n('cg-min_minutes', pr.min_minutes, '1')}</label>

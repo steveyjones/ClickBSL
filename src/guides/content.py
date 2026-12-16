@@ -11,13 +11,13 @@ GUIDES['bookings'] = dict(
     steps_sub='Every booking follows the same path. The bookings team drives steps 2 and 3; everything else updates itself.',
     steps=[
         dict(who='client', icon='form', short='Request comes in', title='A booking request comes in',
-             body=P('A client, a booker at an organisation or the team itself asks for support. Each request gets a reference like <b>CBSL-…</b> and starts as <b>Requested</b>.')
+             body=P('A client, a booker at an organisation or the team itself asks for support: a BSL interpreter, a CSW or an electronic note-taker. Each request says what kind of booking it is (a meeting, a hospital appointment, training and so on) with a one-line summary, gets a reference like <b>CBSL-…</b> and starts as <b>Requested</b>.')
              + UL('The ClickBSL app: <i>Book</i> tab', 'Website booking form (the Get started flow)', 'Client portal and organisation portal: <i>Book support</i>', 'The bookings team, for phone or email requests')
              + P('If it repeats (every week, every two weeks or every month), each session becomes its own booking straight away: <b>CBSL-ABC123</b>, then <b>CBSL-ABC123-2</b>, <b>-3</b> and so on, each with a <i>Weekly · session 2 of 6</i> tag.'),
              where='Bookings page → <b>Unfilled queue</b>. It also appears in CRM as a Booking record.'),
         dict(who='team', icon='search', short='Find a match', title='Find the right interpreter',
-             body=P('Pick the booking in the Unfilled queue. The page ranks every interpreter and CSW and explains why.')
-             + UL('<b>Higher:</b> offers that service, has that specialism, was asked for by name', '<b>Lower:</b> NRCPD not valid on the day', '<b>Blocked:</b> already booked at that time, marked unavailable, or the client asked for a male or female interpreter'),
+             body=P('Pick the booking in the Unfilled queue. The page ranks every interpreter, CSW and note-taker set up for that type of support, and explains why.')
+             + UL('<b>Higher:</b> offers that service, has that specialism, was asked for by name', '<b>Lower:</b> NRCPD not valid on the day', '<b>Blocked:</b> already booked at that time, marked unavailable, the client asked for a male or female interpreter, or a trainee interpreter (TSLI) for work they can\'t take: operations, mental health, legal or police'),
              where='Bookings page → select a booking → <b>matches table</b>'),
         dict(who='team', icon='send', short='Send offers', title='Send offers',
              body=P('Tick one or more interpreters and press <b>Send offers</b>. The booking moves to <b>Offered</b>. Each interpreter gets an email alert and sees the offer in their portal and the app.'),
@@ -142,7 +142,7 @@ GUIDES['applications'] = dict(
     steps=[
         dict(who='applicant', icon='form', short='Apply online', title='They apply on the website',
              body=P('Nine short steps, about 10 minutes: application type, details, work, registration, availability, insurance, DBS, documents and declaration.')
-             + UL('Interpreters (RSLI, TSLI, Deaf interpreters)', 'CSWs, notetakers and other support professionals (they also give 2 referees and right-to-work)'),
+             + UL('Interpreters (RSLI, TSLI, Deaf interpreters)', 'CSWs, electronic note-takers and other support professionals (they follow the same rules: DBS, right to work, insurance and 2 referees)'),
              where='Website → <b>Interpreters → Apply</b>'),
         dict(who='system', icon='cloud', short='Saved to CRM', title='Everything lands in CRM',
              body=UL('A CRM contact is created or updated with every answer', 'Documents go into the contact\'s file fields', 'Tags show the type: <b>lsp-rsli</b>, <b>lsp-tsli</b>, <b>lsp-csw</b>, <b>lsp-deaf-interpreter</b>', 'A note holds the full application, with a CHECK line if DBS isn\'t Enhanced', 'The applicant gets a "Thanks for applying" email with their reference'),
@@ -153,9 +153,9 @@ GUIDES['applications'] = dict(
         dict(who='team', icon='video', short='Onboarding call', title='Onboarding call',
              body=P('A short call to welcome them, agree rates and explain offers, the app and timesheets. Send anything missing back to them first.')),
         dict(who='team', icon='key', short='Add to portals', title='Add them to the portals',
-             body=P('On the Bookings page, <b>Interpreters &amp; CSWs → Add interpreter</b>, then choose them under <b>Fill from an application</b>. Their details, services, specialisms and NRCPD, DBS and insurance dates fill in from the CRM. Check them, add anything missing, and save.')
+             body=P('On the Bookings page, <b>Interpreters, CSWs &amp; note-takers → Add</b>, then choose them under <b>Fill from an application</b>. Their details, services, specialisms and NRCPD, DBS and insurance dates fill in from the CRM. Tick what they work as (interpreter, CSW or note-taker), set <b>RSLI</b> or <b>TSLI</b> for interpreters, add anything missing, and save.')
              + P('They can then sign in to the interpreter portal and the app with a code sent to that email.'),
-             where='Bookings page → <b>Interpreters &amp; CSWs</b>'),
+             where='Bookings page → <b>Interpreters, CSWs &amp; note-takers</b>'),
         dict(who='system', icon='bell', short='Stay compliant', title='Keeping them compliant',
              body=P('Expiry dates are watched. Anything missing or due within 30 days shows in Management under <b>Needs attention</b>, and an expired NRCPD pushes them down the matches.')
              + P('The interpreter or CSW is reminded automatically before their <b>NRCPD, DBS or insurance</b> runs out: <b>60, 30 and 7 days before</b>, and on the day it expires. Reminders go at 9am by their chosen email, text or WhatsApp, with a link to upload the renewal, and stop once a renewed document is accepted.')
@@ -176,7 +176,7 @@ GUIDES['applications'] = dict(
          ('Their DBS or insurance has expired', P('Ask them to upload the new certificate in their portal, then check and accept it under Documents to check. Until then they will show in Needs attention.')),
          ('Can I change when document reminders go out?', P('Yes. Bookings page → <b>Booking messages → Document reminders</b>, in days before expiry (0 = the day it expires). Someone added with only 20 days left gets the 30-day reminder, not all of them.')),
          ('Can I change dates in the CRM instead?', P('Yes. Dates and postcode changed on the CRM contact come across within 10 minutes, and changes made on the Bookings page update the CRM straight away. Whichever was changed last wins. A blank CRM field never wipes a date.')),
-         ('How do I fix a mistake on someone\'s record?', P('Bookings page → <b>Interpreters &amp; CSWs</b> → <b>Edit</b> on their row.'))],
+         ('How do I fix a mistake on someone\'s record?', P('Bookings page → <b>Interpreters, CSWs &amp; note-takers</b> → <b>Edit</b> on their row.'))],
     links=[('Bookings page', 'Add interpreter', 'ops'), ('Management', 'Needs attention', 'mgmt'),
            ('Interpreter portal', 'What they see', 'lsp'), ('CRM contacts', 'Applications live here', 'ghl')],
 )
@@ -203,7 +203,7 @@ GUIDES['app'] = dict(
              body=P('Time runs from when the interpreter accepts to when the call ends, rounded up to the whole minute, and comes off the client\'s minutes. If nobody accepts, the client can cancel and nothing is charged.')),
     ],
     steps2=('Booking ahead in the app', 'Second: booking an interpreter or CSW for a set date and time, in person or on video. It lands in exactly the same place as a website booking.', [
-        dict(who='client', icon='cal', title='Open the Book tab', body=P('Choose an <b>interpreter or CSW</b>, <b>in person or remote video</b>, what it\'s for (work, medical, education, legal, social care, other), the date, start time and how long.')),
+        dict(who='client', icon='cal', title='Open the Book tab', body=P('Choose an <b>interpreter, CSW or note-taker</b>, <b>in person or remote video</b>, what it\'s for (work, medical, education or other), the date, start time and how long.')),
         dict(who='client', icon='form', title='Where, and any preferences', body=UL('<b>In person:</b> address, town and postcode', '<b>Remote:</b> ClickBSL video, Zoom, Teams or Google Meet, with the meeting link', 'Interpreter preference, the Deaf person\'s name if it isn\'t them, and notes (who to ask for, access needs)')),
         dict(who='system', icon='check', title='Booking created', body=P('They get a reference straight away. The booking appears in the bookings team\'s <b>Unfilled queue</b> as <b>Requested</b>, and in CRM.'), where='Bookings page → <b>Unfilled queue</b>'),
         dict(who='team', icon='send', title='Matched and confirmed as normal', body=P('The team sends offers, an interpreter accepts, and the client sees the confirmed booking in the app\'s <b>Bookings</b> tab. App users also get a notification with each reminder (7 days, 48 hours, and "join now" 15 minutes before an online session). From here it follows <i>How bookings work</i>.'), where='App → <b>Bookings</b> tab'),
