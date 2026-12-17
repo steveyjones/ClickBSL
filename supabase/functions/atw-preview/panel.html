@@ -21,7 +21,7 @@
     <div class="card">
       <p style="margin:0 0 6px"><b>What this is.</b> A one-off check of the Access to Work invoices already sent this month, in the simpler layout: one line per booking, hours × hourly rate, no times, no remote/on-site, and the cancellation policy at the bottom.</p>
       <p style="margin:0 0 6px">For each invoice: open the <b>preview</b> to see exactly how it will look. Change any line here if needed and press <b>Save changes</b> (this only changes the preview). When it's right, press <b>Approve &amp; update live invoice</b> (Sally or Sabrina; choose your name at the top). The client's existing link then shows the new version, with the same invoice number. Nobody is emailed.</p>
-      <p class="muted" style="margin:0">The total can't change here. If a rate needs to change the amount owed, leave a note for Steve instead.</p>
+      <p class="muted" style="margin:0">You can change hours or rates. If the total changes, approving changes the amount the client owes on the same invoice, and you'll be asked to confirm the old and new totals first.</p>
     </div>
     <div id="rv-list"><div class="card">Loading…</div></div>
   </div>
@@ -85,9 +85,10 @@
       if (b.dataset.ok != null) {
         var by = document.getElementById('rv-by').value;
         if (!by) { msg(i, 'Choose your name at the top first.', true); b.disabled = false; return; }
-        if (!confirm('Update the live invoice INV-' + inv.number + ' for ' + inv.payer + ' to this version? The client\'s link will show it straight away.')) { b.disabled = false; return; }
+        var nt = sumOf(inv.items), ch = Math.abs(nt - inv.total_live) > 0.005;
+        if (!confirm('Update the live invoice INV-' + inv.number + ' for ' + inv.payer + ' to this version?' + (ch ? '\n\nThe total will change from ' + gbp(inv.total_live) + ' to ' + gbp(nt) + ' (' + (nt > inv.total_live ? '+' : '-') + gbp(Math.abs(nt - inv.total_live)) + ').' : '\n\nThe total stays ' + gbp(nt) + '.') + '\n\nThe client\'s link will show it straight away. Nobody is emailed.')) { b.disabled = false; return; }
         msg(i, 'Updating the live invoice…'); var r = await call({ action: 'approve', id: inv.preview, by: by });
-        inv.approved = r.approved; render(); msg(i, 'Done. The live invoice now shows the new layout.');
+        inv.approved = r.approved; inv.total_live = Number(r.total); render(); msg(i, 'Done. The live invoice now shows the new layout' + (Math.abs(Number(r.total) - r.was) > 0.005 ? ', total ' + gbp(r.total) + ' (was ' + gbp(r.was) + ').' : '.'));
       }
     } catch (err) { msg(i, err.message, true); }
     b.disabled = false;

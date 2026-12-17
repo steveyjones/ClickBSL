@@ -6,7 +6,7 @@
 //   { action: "delete" }                     delete every preview draft this function made
 // Review panel (Sally, 17 Dec 2026): GET returns panel.html, which a CRM page loads; the panel opens with a private link carrying the review key.
 //   { action: "review_list" }                every preview with its lines, the live invoice and whether it's approved
-//   { action: "approve", id }                re-save the LIVE invoice with the preview's lines and notes (same number, contact, dates, total)
+//   { action: "approve", id }                re-save the LIVE invoice with the preview's lines and notes (same number, contact, dates); a total change adds a ledger adjustment and updates invoices.total
 // Keys: header x-preview-key. KEY_HASH (admin) can do everything; REVIEW_HASH can do review_list, update and approve. Keys are kept outside the repo.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { PANEL } from "./panel.ts";
@@ -90,7 +90,9 @@ async function approve(id: string, by: string) {
   if (!inv?.crm_invoice_id) throw new Error("Couldn't find the live invoice " + num);
   const o = await crm("GET", `/invoices/${inv.crm_invoice_id}?altId=${LOC}&altType=location`);
   if (o.status !== "sent") throw new Error(`The live invoice is ${o.status}, so it can't be changed here. Ask Steve.`);
-  if (Math.abs(Number(p.total) - Number(o.total)) > 0.005) throw new Error(`The total would change from £${Number(o.total).toFixed(2)} to £${Number(p.total).toFixed(2)}. The total can't change here: change the lines back, or ask Steve.`);
+  if (Number(o.amountPaid || 0) > 0 || Number(inv.amount_paid || 0) > 0) throw new Error("Part of this invoice has been paid, so it can't be changed here. Ask Steve.");
+  const oldTotal = Math.round(Number(o.total) * 100) / 100, newTotal = Math.round(Number(p.total) * 100) / 100;
+  if (!(newTotal > 0)) throw new Error("The new total must be above zero");
   const cd = o.contactDetails || {};
   const u = await crm("PUT", `/invoices/${inv.crm_invoice_id}`, {
     altId: LOC, altType: "location", name: o.name, title: o.title || "INVOICE", currency: o.currency || "GBP",
@@ -100,7 +102,7 @@ async function approve(id: string, by: string) {
     invoiceItems: (p.invoiceItems || []).map((it: any) => ({ name: it.name, description: it.description || "", currency: "GBP", amount: it.amount, qty: it.qty, type: "one_time" })),
     issueDate: String(o.issueDate).slice(0, 10), dueDate: String(o.dueDate).slice(0, 10), liveMode: o.liveMode ?? true,
   });
-  if (Math.abs(Number(u.total) - Number(o.total)) > 0.005 || u.status !== "sent") throw new Error(`Check this one: the CRM now shows ${u.status} £${u.total} (was sent £${o.total})`);
+  if (Math.abs(Number(u.total) - newTotal) > 0.005 || u.status !== "sent") throw new Error(`Check this one: the CRM now shows ${u.status} £${u.total} (expected £${newTotal.toFixed(2)})`);
   const when = new Date().toLocaleString("en-GB", { timeZone: "Europe/London", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) + " by " + by;
   const pc = p.contactDetails || {};
   await crm("PUT", `/invoices/${id}`, {
@@ -110,9 +112,22 @@ async function approve(id: string, by: string) {
     invoiceItems: (p.invoiceItems || []).map((it: any) => ({ name: it.name, description: "", currency: "GBP", amount: it.amount, qty: it.qty, type: "one_time" })),
     issueDate: String(p.issueDate).slice(0, 10), dueDate: String(p.dueDate).slice(0, 10), liveMode: true,
   });
-  await db.from("invoices").update({ synced_at: new Date().toISOString() }).eq("id", inv.id);
-  console.log("approved", num, inv.crm_invoice_id, when);
-  return { number: num, approved: when, total: u.total };
+  const diff = Math.round((newTotal - oldTotal) * 100) / 100;
+  if (Math.abs(diff) > 0.005) {
+    // ledger rows can't be edited: record the change as one adjustment on the invoice, which also moves the award's amount used
+    let fref: string | null = null;
+    if (inv.funding_id) fref = (await db.from("funding_accounts").select("reference").eq("id", inv.funding_id).maybeSingle()).data?.reference ?? null;
+    const { error: le } = await db.from("ledger_entries").insert({
+      reference: `ADJ-INV-${num}-${Date.now()}`, entry_type: "adjustment", direction: diff > 0 ? "debit" : "credit", amount: Math.abs(diff), minutes: 0,
+      entry_date: new Date().toISOString().slice(0, 10), status: "invoiced", funding_id: inv.funding_id, funding_reference: fref, invoice_id: inv.id,
+      description: `Invoice ${num} changed in Sally's review by ${by}: £${oldTotal.toFixed(2)} to £${newTotal.toFixed(2)}`,
+    });
+    if (le) throw new Error("The live invoice was updated but the ledger wasn't: tell Steve (" + le.message + ")");
+  }
+  const { error: ue } = await db.from("invoices").update({ subtotal: newTotal, total: newTotal, synced_at: new Date().toISOString() }).eq("id", inv.id);
+  if (ue) throw new Error("The live invoice was updated but our record wasn't: tell Steve (" + ue.message + ")");
+  console.log("approved", num, inv.crm_invoice_id, when, oldTotal, newTotal);
+  return { number: num, approved: when, total: u.total, was: oldTotal, xero: (u.syncDetails || []).map((x: any) => x.type + ":" + (x.status || "")).join(",") };
 }
 
 Deno.serve(async (req) => {
