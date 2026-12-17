@@ -82,7 +82,7 @@ async function reviewList() {
 }
 
 async function approve(id: string, by: string) {
-  if (!["Sally", "Sabrina", "Steve"].includes(by)) throw new Error("Choose your name at the top first");
+  if (!["Sally", "Sabrina", "George", "Steve"].includes(by)) throw new Error("Choose your name at the top first");
   const p = await crm("GET", `/invoices/${id}?altId=${LOC}&altType=location`);
   if (!String(p.invoiceNumber || "").startsWith("PREVIEW-") || p.status !== "draft") throw new Error("That isn't a preview invoice");
   const num = String(p.invoiceNumber).replace(/^PREVIEW-/, "");
