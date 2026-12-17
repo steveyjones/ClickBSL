@@ -185,7 +185,7 @@
 </header>
 
 <nav class="nav" aria-label="Sections"><div class="scroll">
- <a href="#signin">Sign in</a><a href="#rules">Ground rules</a><a href="#dashboards">The three views</a><a href="#scenarios">Test list</a><a href="#report">Report back</a>
+ <a href="#signin">Sign in</a><a href="#rules">Ground rules</a><a href="#dashboards">The four views</a><a href="#scenarios">Test list</a><a href="#report">Report back</a>
 </div></nav>
 
 <section class="band" id="signin"><div class="in">
@@ -207,7 +207,7 @@
  </div>
  <div class="later">From then on: <span>Email + password</span> <em>then</em> <span>6-digit code from your authenticator app</span></div>
  <div class="tips">
-  <div class="tip"><b>One account, every view</b>The same email, password and authenticator code work for Bookings, the Interpreter portal and My Bookings. The booking form needs no sign-in at all.</div>
+  <div class="tip"><b>One account, every view</b>The same email, password and authenticator code work for Bookings, Finance, the Interpreter portal and My Bookings. Finance opens on the password screen, like Bookings. The booking form needs no sign-in at all.</div>
   <div class="tip"><b>Interpreter portal and My Bookings open differently</b>They start on "Enter your email". Press <i>ClickBSL staff: sign in with your password</i> underneath instead.</div>
   <div class="tip"><b>Forgotten your password?</b>Use <i>Email me a sign-in code instead</i> again, then set a new one.</div>
   <div class="tip"><b>The address looks unfamiliar</b>The pages run on link.clickmovements.com for now. That's expected; it moves to a ClickBSL address later.</div>
@@ -230,13 +230,14 @@
     <li>Press <b>Send anyway</b> on a held message. It would reach a real person.</li>
     <li>Record payments, approve real timesheets or edit real clients, interpreters or funding.</li>
     <li>Use "new caller" with a real person's email or phone.</li>
+    <li>In <b>Finance</b>: create, send, approve or void invoices, record payments, change rates, rules or settings, or download pay files. Finance shows real money, so look and read only.</li>
    </ul></div>
   <div class="rule"><div class="k" style="color:var(--blue)">Why no emails arrive</div>Messages are in test mode, so confirmations to pretend clients and to you are held, not sent. You'll see them listed as "held" under Booking messages. That's correct, not a bug.</div>
  </div>
 </div></section>
 
 <section class="band" id="dashboards"><div class="in">
- <h2>The three views you'll use</h2>
+ <h2>The four views you'll use</h2>
  <p>Each opens in its own page. Keep them in tabs and press <b>Refresh</b> at the top to see changes you made in another tab.</p>
  <div class="dash">
   <div class="d d1"><div class="hd"><h3>Bookings</h3><p>Your day as booking coordinator</p></div>
@@ -248,6 +249,15 @@
     <li>Also: funding alerts, confirmed for the next 14 days, the interpreter list and booking messages.</li>
    </ul>
    <div class="ft"><a href="https://link.clickmovements.com/preview/RbgpmRzXmhmXUh2GkwZO">Open Bookings</a><a href="https://link.clickmovements.com/preview/tyuXWevGAmfzjHZ92jxe">How bookings work</a></div></div>
+  <div class="d d2"><div class="hd"><h3>Finance</h3><p>Real money: look, don't change</p></div>
+   <ul>
+    <li><b>Overview:</b> the last 6 months' revenue, costs and margin, and who owes us.</li>
+    <li><b>Ready to invoice:</b> approved sessions waiting to go on an invoice, grouped by who pays.</li>
+    <li><b>Invoices</b> and <b>Access to Work:</b> what has been sent, paid or needs chasing.</li>
+    <li><b>Interpreter pay:</b> each interpreter's statement for the pay run, plus bank details.</li>
+    <li>Also: minutes and plans, adjustments, timesheet rules, rate cards and pay (with a pricing calculator), exports and settings.</li>
+   </ul>
+   <div class="ft"><a href="https://link.clickmovements.com/preview/S1pWZvPsrtTmht75jL5J">Open Finance</a><a href="https://link.clickmovements.com/preview/WmwwP0fCO539z5JoIdBx">How finance works</a></div></div>
   <div class="d d3"><div class="hd"><h3>Interpreter portal</h3><p>What interpreters see, as you</p></div>
    <ul>
     <li><b>Job offers:</b> accept or decline what Bookings sent you.</li>
@@ -269,9 +279,9 @@
 </div></section>
 
 <section class="band" id="scenarios" style="background:var(--mist)"><div class="in">
- <h2>Eleven things to try</h2>
+ <h2>Fifteen things to try</h2>
  <p>Work through them in order if you can; each builds on the last. Tick them off here as you go (the ticks stay in this browser). If a step doesn't match what's written, stop and note it in the report below.</p>
- <div class="prog"><b id="pc">0 of 11</b><div class="track"><i id="pb"></i></div></div>
+ <div class="prog"><b id="pc">0 of 15</b><div class="track"><i id="pb"></i></div></div>
  <div class="scen" id="scen"></div>
 </div></section>
 
@@ -289,7 +299,7 @@
   </div>
   <div>
    <form id="rf">
-    <label>Dashboard<select id="r-where"><option>Bookings</option><option>Interpreter portal</option><option>Booking form or My Bookings</option><option>Signing in</option><option>Something else</option></select></label>
+    <label>Dashboard<select id="r-where"><option>Bookings</option><option>Finance</option><option>Interpreter portal</option><option>Booking form or My Bookings</option><option>Signing in</option><option>Something else</option></select></label>
     <label>Which test (if any)<select id="r-test"></select></label>
     <label>How much did it get in the way?<select id="r-sev"><option>Stopped me completely</option><option>Got round it, but it was confusing</option><option>Small thing or an idea</option></select></label>
     <label>What I was doing<textarea id="r-did" placeholder="e.g. Assigning myself to a booking for Priya Demo"></textarea></label>
@@ -319,6 +329,10 @@ const S = [
  { t: 'Approve, or send back, a timesheet', w: 'Bookings', m: '3 min', s: ['In Bookings, find your timesheet under Timesheets in.', 'Try sending it back with a reason first, then correct and resend it from the Interpreter portal.', 'Approve it in Bookings.'], e: 'The reason shows in the Interpreter portal when it is sent back, and the booking ends up approved. Only approve timesheets for your test bookings.' },
  { t: 'Check, then cancel, as the client', w: 'My Bookings → Bookings', m: '5 min', s: ['Open My Bookings and sign in (use the staff password link).', 'Find the booking you made with the form under Upcoming.', 'If you put an interpreter on it in Bookings, check their name shows here. Then press Cancel, add a reason and confirm.', 'Refresh Bookings and check it has gone from the queue.'], e: 'It moves to Past and cancelled for you, and leaves the Unfilled queue in Bookings. This is also the way to tidy up your own test bookings.' },
  { t: 'Try it on your phone', w: 'Interpreter portal', m: '5 min', s: ['Open the Interpreter portal link on your phone and sign in.', 'Check Job offers, My schedule and the timesheet form.', 'Open Bookings on the phone too, just to see how it looks.'], e: 'Everything is readable without zooming. Tell us anything that is hard to tap or read.' },
+ { t: 'Finance: find your way round', w: 'Finance', m: '10 min', s: ['Open Finance and sign in with your staff password and phone code.', 'Click through each tab along the top, from Overview to Settings. Don\'t press any buttons that create, send, record or save.', 'Open How finance works (in the Guides bar at the top) alongside it.'], e: 'Every tab opens without a red error. Note any word or figure that doesn\'t make sense to you, or anything Positive Signs does that you can\'t find.' },
+ { t: 'Finance: follow your test session through', w: 'Bookings → Finance', m: '5 min', s: ['Do this after test 9, once your Aisha Demo timesheet is approved.', 'In Finance press Refresh and open Ready to invoice. Look for the session under Aisha Demo.', 'Open Interpreter pay and find yourself.'], e: 'The approved session shows as ready to invoice, and appears on your own pay statement with the times you sent. Don\'t create the invoice. Tell us if it is missing or the amounts look wrong.' },
+ { t: 'Finance: check the money owed', w: 'Finance', m: '10 min', s: ['On Overview, look at Who owes us.', 'Open Invoices and Access to Work, and check a few you know about against Positive Signs\' own records.', 'Look at To chase on the Access to Work tab.'], e: 'The amounts and statuses match what you know. Note any invoice that shows as unpaid but has been paid, or the other way round. Look only; please don\'t record payments.' },
+ { t: 'Finance: try the pricing calculator', w: 'Finance', m: '5 min', s: ['Open Rate cards & pay and find the Pricing calculator.', 'Pick a service, type in hours, a pay rate and mileage, and see the suggested price and margin.', 'Check the charge-out and pay rates listed below it against what Positive Signs charges and pays.'], e: 'The calculator works it out as you type and saves nothing. Tell us any rate that is wrong. Please don\'t edit the rates themselves.' },
 ];
 const K = 'cbsl-tester-ticks-v2';
 let done = {};
