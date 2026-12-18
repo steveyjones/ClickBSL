@@ -1073,14 +1073,15 @@ function atwView(D) {
     <div class="row"><label class="small">Claim month <input type="month" value="${m}" data-change="amonth"></label><button class="sm sec" data-act="atw-csv">Export month CSV</button></div></div>
   ${atwInvoicesCard(D)}
   ${atwMoneyCard(D)}
-  <div class="card" style="margin-top:16px"><h2>Awards</h2>${accts.length ? `<table><tr><th>Client</th><th>Award</th><th>Used</th><th>End date</th><th>Manager <span class="muted small">(confirms the claim)</span></th><th>${monthName(m)}</th><th></th></tr>
+  <div class="card" style="margin-top:16px"><h2>Awards</h2>${accts.length ? `<table><tr><th>Client</th><th>Award</th><th>Used</th><th>End date</th><th>Rates <span class="muted small">(from the award letter)</span></th><th>Manager <span class="muted small">(confirms the claim)</span></th><th>${monthName(m)}</th><th></th></tr>
     ${accts.map(f => { const rs = rowsFor(f), al = fundAlert(f); return `<tr><td><b>${esc(f.holder_name || '')}</b><div class="muted small">${esc(f.atw_reference ? 'ATW ' + f.atw_reference : f.reference)}</div></td>
       <td>${money(f.award_amount)}</td><td style="min-width:140px"><div class="bar"><i style="width:${funded(f)}%;background:${funded(f) >= 90 ? '#d43b3b' : '#004899'}"></i></div><div class="small muted">${money(f.amount_remaining)} left</div></td>
       <td>${fdatey(f.end_date)}${al ? `<div>${badge(al === 'ending' ? 'pending' : al).replace('Pending', 'Ending soon')}</div>` : ''}</td>
+      <td style="min-width:150px"><label class="small">Hourly £<input class="rt-hr" data-id="${f.id}" type="number" step="0.01" min="0" value="${esc(f.hourly_rate ?? '')}" style="width:70px"></label><br><label class="small">Out of hours £<input class="rt-ooh" data-id="${f.id}" type="number" step="0.01" min="0" value="${esc(f.out_of_hours_rate ?? '')}" placeholder="card %" style="width:70px"></label></td>
       <td style="min-width:220px"><input class="mg-name" data-id="${f.id}" placeholder="Name" value="${esc(f.manager_name || '')}" style="width:100%;margin-bottom:4px"><input class="mg-email" data-id="${f.id}" type="email" placeholder="Email" value="${esc(f.manager_email || '')}" style="width:100%">${f.manager_email ? '' : '<div class="small" style="color:#9b1f1f">Needed before invoices can go</div>'}</td>
       <td>${rs.length} session${rs.length === 1 ? '' : 's'}<div class="muted small">${money(rs.reduce((s, l) => s + Number(l.amount), 0))}</div></td>
       <td style="text-align:right">${rs.length ? `<button class="sm" data-act="atw-sheet" data-id="${f.id}">Claim sheet</button>` : ''}</td></tr>`; }).join('')}</table>
-    <div class="row" style="margin-top:10px"><button class="sm" data-act="mg-save">Save managers</button><span class="muted small">Unsent invoices on that award are checked again when you save.</span></div>`
+    <div class="row" style="margin-top:10px"><button class="sm" data-act="mg-save">Save rates and managers</button><span class="muted small">Unsent invoices on that award are checked again when you save. Out of hours: the whole session (evenings, early starts, weekends and bank holidays) is billed at that rate; leave it blank to use the rate card's percentage. New rates apply to sessions approved from now on; sessions already approved keep their price.</span></div>`
     : '<div class="empty">No Access to Work accounts yet.</div>'}
   <p class="muted small">The claim sheet lists each session's date, times, hours and cost for the client's Access to Work claim form. Amounts are before VAT; the invoice shows the VAT.</p></div>`;
 }
@@ -1571,7 +1572,14 @@ async function ACT(act, t) {
   }
   if (act === 'mg-save') {
     let n = 0;
+    const numOrNull = el => el && el.value.trim() !== '' ? Number(el.value) : null;
     for (const f of D.funding.filter(x => x.funding_type === 'atw')) {
+      const hr = numOrNull(root.querySelector(`.rt-hr[data-id="${f.id}"]`)), ooh = numOrNull(root.querySelector(`.rt-ooh[data-id="${f.id}"]`));
+      if ((f.hourly_rate == null ? null : Number(f.hourly_rate)) !== hr || (f.out_of_hours_rate == null ? null : Number(f.out_of_hours_rate)) !== ooh) {
+        const { error } = await sb.rpc('set_funding_rates', { p_funding: f.id, p_hourly: hr, p_out_of_hours: ooh });
+        if (error) return flash(`${f.holder_name || f.reference}: ${error.message}`, true);
+        n++;
+      }
       const nm = root.querySelector(`.mg-name[data-id="${f.id}"]`), em = root.querySelector(`.mg-email[data-id="${f.id}"]`);
       if (!nm || !em) continue;
       const name = nm.value.trim(), email = em.value.trim().toLowerCase();
@@ -1580,7 +1588,7 @@ async function ACT(act, t) {
       if (error) return flash(`${f.holder_name || f.reference}: ${error.message}`, true);
       n++;
     }
-    await load(); return flash(n ? `${n} manager${n === 1 ? '' : 's'} saved.` : 'Nothing changed.');
+    await load(); return flash(n ? `${n} change${n === 1 ? '' : 's'} saved.` : 'Nothing changed.');
   }
   if (act === 'inv-paid') {
     const i = D.invoices.find(x => x.id === t.dataset.id);

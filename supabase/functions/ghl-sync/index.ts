@@ -87,6 +87,7 @@ var FUNDING_FIELDS = [
   { db: "minutes_remaining", ghl: "minutes_remaining", kind: "number" },
   { db: "services_allowed", ghl: "services_allowed", kind: "options", options: SERVICE },
   { db: "hourly_rate", ghl: "hourly_rate", kind: "money" },
+  { db: "out_of_hours_rate", ghl: "out_of_hours_rate", kind: "money" },
   { db: "invoice_email", ghl: "invoice_email", kind: "email" },
   { db: "po_number", ghl: "po_number", kind: "text" },
   { db: "xero_contact_id", ghl: "xero_contact_id", kind: "text" },

@@ -11,7 +11,7 @@ const KEY = "custom_objects.funding_accounts";
 const OWN_INTEGRATION = "6b0f16164fa7dc47dc6dcb68";
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 const EDITABLE: Record<string, "text" | "money" | "date" | "number" | "email"> = {
-  atw_reference: "text", start_date: "date", end_date: "date", award_amount: "money", hourly_rate: "money",
+  atw_reference: "text", start_date: "date", end_date: "date", award_amount: "money", hourly_rate: "money", out_of_hours_rate: "money",
   invoice_email: "email", po_number: "text", notes: "text", manager_name: "text", manager_email: "email",
   opening_used: "money", payer_organisation: "text", award_letter_date: "date", hours_allowed: "number",
   hours_allowed_period: "text", atw_adviser_name: "text", atw_adviser_email: "email",
