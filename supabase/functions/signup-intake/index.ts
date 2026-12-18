@@ -80,6 +80,10 @@ function applicationAlert(a: { name: string; first: string; type: string; ref: s
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 const cors = { "access-control-allow-origin": "*", "access-control-allow-headers": "content-type", "access-control-allow-methods": "POST, OPTIONS" };
+// "2026-02-31" is not a real date; Date would roll it over to March
+const realDate = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v) && new Date(v + "T12:00:00Z").toISOString().slice(0, 10) === v;
+// now in UK time as "YYYY-MM-DD HH:MM", to compare with the form's date and time
+const londonNow = () => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/London", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date()).replace(",", "");
 const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { ...cors, "content-type": "application/json" } });
 const s = (v: FormDataEntryValue | null, max = 2000) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 
@@ -113,9 +117,14 @@ Deno.serve(async (req) => {
   if (route === "org" && !d("organisation")) errors.push("Organisation is missing");
   if (route === "book") {
     if (!B.service.includes(d("service"))) errors.push("Choose online or in person");
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(d("start_date"))) errors.push("Date is missing");
-    if (!/^\d{2}:\d{2}$/.test(d("start_time"))) errors.push("Start time is missing");
-    if (!(Number(d("duration_minutes")) > 0)) errors.push("Length is missing");
+    const sd = d("start_date"), stm = d("start_time"), dur = Number(d("duration_minutes"));
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(sd) || !realDate(sd)) errors.push("Date is missing or not a real date");
+    else if (/^([01]\d|2[0-3]):[0-5]\d$/.test(stm) && `${sd} ${stm}` <= londonNow()) errors.push("The booking needs to be in the future");
+    else if (sd > new Date(Date.now() + 730 * 864e5).toISOString().slice(0, 10)) errors.push("Bookings can be made up to two years ahead");
+    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(stm)) errors.push("Start time is missing");
+    if (!(dur > 0)) errors.push("Length is missing");
+    else if (dur < 15 || dur > 720) errors.push("Length needs to be between 15 minutes and 12 hours");
+    if (d("repeat_until") && (!realDate(d("repeat_until")) || d("repeat_until") < sd)) errors.push("Repeat until date is not valid");
     if (d("service") === "onsite" && !d("postcode")) errors.push("Postcode is missing");
   }
   const lspApp = route === "lsp" && !!d("app_type"); // full application (new site); older short form sends lsp_role only
@@ -124,7 +133,7 @@ Deno.serve(async (req) => {
     // note-takers follow the CSW rules (DBS, right to work, insurance, 2 referees)
     const ip = d("app_type") === "interpreter", csw = ["csw", "note_taker"].includes(d("app_type"));
     if (!ip && !csw) errors.push("Choose interpreter, CSW or note-taker");
-    if (ip && d("interpreter_level") && !["RSLI", "TSLI"].includes(d("interpreter_level"))) errors.push("Choose RSLI or TSLI");
+    if (ip && !["RSLI", "TSLI"].includes(d("interpreter_level"))) errors.push("Choose RSLI or TSLI");
     const need = (k: string, label: string) => { if (!d(k)) errors.push(`${label} is missing`); };
     const needFile = (k: string, label: string) => { if (!f.getAll(k).some((x) => x instanceof File && x.size)) errors.push(`${label} is missing`); };
     need("phone", "Mobile number"); need("address", "Street address"); need("town", "Town"); need("postcode", "Postcode");
@@ -147,12 +156,17 @@ Deno.serve(async (req) => {
 
   // 1. person (client routes only; organisation enquiries and interpreter applicants live in GHL until approved)
   const clientRoute = ["home", "payg", "work", "talk", "book"].includes(route);
-  const { data: existing } = await db.from("people").select("id, ghl_contact_id").eq("email", email).maybeSingle();
-  let personId = existing?.id as string | undefined;
-  if (!personId && clientRoute) {
+  const { data: existing } = await db.from("people").select("id, ghl_contact_id, first_name, last_name").eq("email", email).maybeSingle();
+  // An email that's already on file but with a different name is not linked automatically (it could be a shared or mistyped
+  // address): the booking/sign-up is saved without a client and flagged for the bookings team to check.
+  const norm = (v: unknown) => String(v ?? "").toLowerCase().replace(/[^a-z]/g, "");
+  const nameClash = !!existing && (norm(existing.first_name) !== norm(d("first_name")) || (!!norm(existing.last_name) && norm(existing.last_name) !== norm(d("last_name"))));
+  let personId = nameClash ? undefined : existing?.id as string | undefined;
+  let createdPerson = false;
+  if (!existing && clientRoute) {
     const { data, error } = await db.from("people").insert({ email, first_name: d("first_name"), last_name: d("last_name"), phone: phone || null, contact_preference: pref }).select("id").single();
     if (error) return json({ ok: false, errors: [error.message] }, 500);
-    personId = data.id;
+    personId = data.id; createdPerson = true;
   }
 
   // 2. documents
@@ -180,6 +194,7 @@ Deno.serve(async (req) => {
   if (pack) add("Minute pack", `${pack.mins} minutes, £${pack.price}`);
   if (route === "work") add("AtW status", ATW[d("atw_status")]);
   add("Name", `${d("first_name")} ${d("last_name")}`); add("Email", email); add("Mobile", phone);
+  if (nameClash) add("CHECK", `This email is already on file for ${[existing!.first_name, existing!.last_name].filter(Boolean).join(" ")}, so this ${route === "book" ? "booking" : "sign-up"} was NOT linked to them. Check who it's for and link it by hand.`);
   add("Contact by", pref);
   if (route === "home") add("Delivery address", [d("addr1"), d("addr2"), d("town"), d("postcode").toUpperCase()].filter(Boolean).join(", "));
   if (route === "work") add("Home address", [d("address"), d("town"), d("postcode").toUpperCase()].filter(Boolean).join(", "));
@@ -210,6 +225,7 @@ Deno.serve(async (req) => {
     add("Insurance expiry", d("insurance_expiry"));
     add("DBS level", d("dbs_level")); add("DBS Update Service", d("dbs_update")); add("DBS number", d("dbs_number")); add("DBS expiry", d("dbs_expiry"));
     if (d("dbs_level") && d("dbs_level") !== "Enhanced") add("CHECK", "DBS is not Enhanced");
+    for (const [k, label] of [["membership_expiry", "Membership"], ["dbs_expiry", "DBS"], ["insurance_expiry", "Insurance"]]) if (d(k) && d(k) < new Date().toISOString().slice(0, 10)) add("CHECK", `${label} has expired (${d(k)})`);
     for (const n of [1, 2]) add(`Reference ${n}`, [d(`ref${n}_name`), d(`ref${n}_org`), d(`ref${n}_email`)].filter(Boolean).join(", "));
     add("Declaration", d("declaration") === "yes" ? `Agreed, signed "${d("signed_name")}" on ${new Date().toISOString().slice(0, 10)}${f.get("signature") ? " (drawn signature attached)" : ""}` : "");
   }
@@ -247,9 +263,13 @@ Deno.serve(async (req) => {
       funding_type: pick(d("funding_type"), B.funding), atw_reference: d("atw_reference"), organisation: d("organisation"), po_number: d("po_number"), invoice_email: d("invoice_email"),
       client_name: `${d("first_name")} ${d("last_name")}`.replace(/ -$/, ""), client_email: email, client_phone: phone, deaf_person_name: d("deaf_person_name"),
       contact_preference: pref, interpreters_needed: dur > 120 && d("support_type") !== "note_taker" ? 2 : 1,
-      notes: [d("support_type") === "csw" ? "Support type: CSW" : d("support_type") === "note_taker" ? "Support type: electronic note-taker" : "", d("who") ? `Booked for: ${d("who")}` : "", d("call_number") ? `Phone call to: ${d("call_number")}` : "", d("message", 5000)].filter(Boolean).join("\n"),
+      notes: [nameClash ? `CHECK: the email is already on file for ${[existing!.first_name, existing!.last_name].filter(Boolean).join(" ")}; not linked automatically.` : "", d("support_type") === "csw" ? "Support type: CSW" : d("support_type") === "note_taker" ? "Support type: electronic note-taker" : "", d("who") ? `Booked for: ${d("who")}` : "", d("call_number") ? `Phone call to: ${d("call_number")}` : "", d("message", 5000)].filter(Boolean).join("\n"),
     });
-    if (error) return json({ ok: false, errors: [error.message] }, 500);
+    if (error) {
+      if (createdPerson) await db.from("people").delete().eq("id", personId!); // don't leave a half-made client behind
+      console.error("booking insert", error.message);
+      return json({ ok: false, errors: ["Sorry, we couldn't save the booking. Please check the details and try again, or email us."] }, 500);
+    }
   }
 
   // 5. GHL contact, tags and note
@@ -296,8 +316,11 @@ Deno.serve(async (req) => {
     const addr = route === "home" ? { address1: [d("addr1"), d("addr2")].filter(Boolean).join(", "), city: d("town"), postalCode: d("postcode").toUpperCase() }
       : route === "work" ? { address1: d("address"), city: d("town"), postalCode: d("postcode").toUpperCase() }
       : route === "lsp" ? { address1: d("address") || undefined, city: d("town") || undefined, postalCode: d("postcode").toUpperCase(), dateOfBirth: d("dob") || undefined } : {};
-    const r = await ghl("POST", "/contacts/upsert", { locationId: LOCATION_ID, country: "GB", firstName: d("first_name"), lastName: d("last_name"), email, phone: phone || undefined, source: route === "org" ? "clickbsl.com organisation enquiry" : route === "lsp" ? "clickbsl.com interpreter application" : route === "book" ? "clickbsl.com booking" : "clickbsl.com sign-up", companyName: d("organisation") || undefined, customFields, ...addr });
+    const r = await ghl("POST", "/contacts/upsert", { locationId: LOCATION_ID, country: "GB", firstName: d("first_name"), lastName: d("last_name"), email, source: route === "org" ? "clickbsl.com organisation enquiry" : route === "lsp" ? "clickbsl.com interpreter application" : route === "book" ? "clickbsl.com booking" : "clickbsl.com sign-up", companyName: d("organisation") || undefined, customFields, ...addr });
     const cid = r.contact?.id;
+    if (cid && phone && !r.contact?.phone) {
+      try { await ghl("PUT", `/contacts/${cid}`, { phone }); } catch (e) { console.error("crm phone", String(e)); } // another contact may already have this number
+    }
     if (cid) {
       // add tags separately: sending tags in the upsert REPLACES the contact's existing tags (found in testing, 2 Dec)
       await ghl("POST", `/contacts/${cid}/tags`, { tags });
@@ -326,6 +349,10 @@ Deno.serve(async (req) => {
           if (d("dbs_level") && d("dbs_level") !== "Enhanced") checks.push(`DBS is ${d("dbs_level")}, not Enhanced`);
           if (d("app_type") === "interpreter" && d("interpreter_level") === "TSLI") checks.push("TSLI: not for operations, mental health, legal or police work");
           if (d("app_type") !== "interpreter") checks.push("Two references to follow up");
+          const today = new Date().toISOString().slice(0, 10);
+          for (const [k, label] of [["membership_expiry", "Membership (NRCPD or other)"], ["dbs_expiry", "DBS"], ["insurance_expiry", "Insurance"]]) {
+            if (d(k) && d(k) < today) checks.unshift(`${label} expired on ${ukDay(d(k))}`);
+          }
           checks.push("Right to work before their first job");
           for (const staffEmail of to) {
             const { data: who } = await db.from("people").select("first_name, last_name").eq("email", staffEmail).maybeSingle();

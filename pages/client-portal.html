@@ -823,8 +823,8 @@ function VIEW(D) {
   const laterCount = b => D.bookings.filter(x => x.series_id === b.series_id && (x.series_index || 0) >= (b.series_index || 0) && !['cancelled', 'in_progress', 'completed', 'timesheet_in', 'invoiced', 'paid'].includes(x.status)).length;
   const row = (b, canCancel) => `<tr><td><b>${when(b)}</b><div class="muted small">${hrs(b.duration_minutes)} · ${esc(b.reference)}</div>${b.series_id ? `<div>${seriesTag(b, sOf(b))}</div>` : ''}</td>
     <td>${svc(b.service)} · ${who(b)}<div class="muted small">${where(b)}</div></td>
-    <td>${b.interpreter_name ? esc(b.interpreter_name) + (b.coworker_name ? ' + ' + esc(b.coworker_name) : '') : '<span class="muted">Being arranged</span>'}${b.meeting_link ? `<div><a href="${esc(b.meeting_link)}" target="_blank" rel="noopener">Join link</a></div>` : ''}</td>
-    <td>${badge(b.status)}</td>
+    <td>${b.interpreter_name ? esc(b.interpreter_name) + (b.coworker_name ? ' + ' + esc(b.coworker_name) : '') : '<span class="muted">Being arranged</span>'}${b.meeting_link && canCancel && b.status !== 'cancelled' ? `<div><a href="${esc(b.meeting_link)}" target="_blank" rel="noopener">Join link</a></div>` : ''}</td>
+    <td>${!canCancel && ['confirmed', 'in_progress'].includes(b.status) && startOf(b) && startOf(b) < now ? '<span class="b">Finished</span>' : badge(b.status)}</td>
     <td style="text-align:right;white-space:nowrap">${canCancel && amendable(b) ? `<button class="sm" data-act="am-open" data-id="${b.id}">Change</button> ` : ''}${canCancel && !['completed', 'timesheet_in', 'invoiced', 'paid'].includes(b.status) ? `<button class="sm sec" data-act="cancel" data-id="${b.id}">Cancel</button>` : ''}${!canCancel && b.status !== 'cancelled' && startOf(b) && startOf(b) < now ? feedbackRow(b, D.support) : ''}</td></tr>
     ${canCancel && S.ui.amend && S.ui.amend.id === b.id ? amendForm(b, 5) : ''}
     ${S.ui.fb === b.id && !canCancel ? feedbackForm(b, D.support) : ''}

@@ -4,7 +4,7 @@ async function LOAD() {
   if (!V.subject) return { V, offers: [], jobs: [], avail: [], subj: null };
   const me = V.subject.id;
   const [offers, jobs, avail, meRow, sheets, docs, stmts] = await Promise.all([
-    q(sb.from('booking_offers').select('*, booking:bookings(*)').eq('interpreter_id', me).eq('status', 'sent')),
+    sb.rpc('my_offers', { p_person: me }).then(r => r.data || [], () => []), // offer details without the client's contact details
     q(sb.from('bookings').select('*').or(`interpreter_id.eq.${me},coworker_id.eq.${me}`).neq('status', 'cancelled').order('starts_at')),
     q(sb.from('availability').select('*').eq('interpreter_id', me).gte('ends_at', new Date().toISOString()).order('starts_at')),
     q(sb.from('people').select('*').eq('id', me).single()),

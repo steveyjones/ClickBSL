@@ -116,7 +116,7 @@ function VIEW(D) {
         if (!low.length) return '';
         const fin = (S.me?.roles || []).some(x => ['finance', 'admin'].includes(x));
         return `<div class="msg small" style="margin-top:8px"><b>${low.length} candidate${low.length === 1 ? ' is' : 's are'} below the ${minM}% target margin.</b> ${fin ? `Approve to allow offers to them: <input id="mg-reason" placeholder="Reason (e.g. long-standing client, only qualified interpreter)" style="width:320px"> <button class="sm" data-act="mg-approve">Approve margin</button>` : 'Offers to them need finance approval first: ask finance to open this booking and approve it.'}</div>`; })()}
-      ${e0 ? `<div class="small" style="margin-top:6px">Customer charge <b>${gbp2(e0.charge)}</b> <span class="muted">(${esc(e0.customer_card || 'no card')}, ${esc(e0.customer_unit || '')}${e0.premium ? ', ' + esc(e0.premium) + ' premium' : ''})</span> · the same whoever is allocated</div>` : ''}
+      ${e0 ? `<div class="small" style="margin-top:6px">Customer charge <b>${gbp2(e0.charge)}</b>${sel.interpreters_needed > 1 ? ` per ${sel.support_type === 'csw' ? 'CSW' : 'interpreter'} (<b>${gbp2(e0.charge * sel.interpreters_needed)}</b> total for ${sel.interpreters_needed})` : ''} <span class="muted">(${esc(e0.customer_card || 'no card')}, ${esc(e0.customer_unit || '')}${e0.premium ? ', ' + esc(e0.premium) + ' premium' : ''})</span> · the same whoever is allocated</div>` : ''}
       ${r.length ? `<table style="margin-top:10px"><tr><th></th><th>Interpreter</th><th>Score</th><th>Why</th><th>Pay · margin</th><th>Offer</th></tr>
       ${r.map(m => `<tr><td>${m.blocked || m.offer ? '' : `<input type="checkbox" data-act="pick" data-id="${m.p.id}" ${S.ui.pick[m.p.id] ? 'checked' : ''}>`}</td>
         <td><b>${esc(m.name)}</b><div class="muted small">${esc(m.p.base_postcode || '')}</div></td>
@@ -754,13 +754,15 @@ function chime() { try { const a = new (window.AudioContext || window.webkitAudi
 async function supPoll() {
   if (!S.user || !S.data || !S.data.sup) return;
   const X = S.data.sup;
-  if (X.me && X.me.online) await sb.rpc('support_heartbeat');
+  // only keep someone online who is actually here: an "online" left over from a page closed hours ago is not refreshed
+  const live = X.me && X.me.online && X.me.last_seen && Date.now() - new Date(X.me.last_seen) < 3 * 6e4;
+  if (live) { await sb.rpc('support_heartbeat'); X.me.last_seen = new Date().toISOString(); }
   const { data } = await sb.from('support_requests').select('id,topic,created_at,status,kind,person:people!support_requests_person_id_fkey(first_name,last_name,email)').eq('kind', 'live_call').eq('status', 'waiting').order('created_at');
   const waiting = data || [];
-  const mine = X.me && X.me.online ? waiting.filter(r => (X.me.topics || []).includes(r.topic || 'other')) : waiting;
+  const mine = live ? waiting.filter(r => (X.me.topics || []).includes(r.topic || 'other')) : waiting;
   const fresh = mine.filter(r => !supSeen.has(r.id));
   fresh.forEach(r => supSeen.add(r.id));
-  if (fresh.length && X.me && X.me.online) { chime(); flash(`${supName(fresh[0])} is waiting for a BSL video call.`); }
+  if (fresh.length && live) { chime(); flash(`${supName(fresh[0])} is waiting for a BSL video call.`); }
   document.title = mine.length ? `(${mine.length}) BSL call waiting · ${TITLE}` : TITLE;
   const box = root.querySelector('#sup-alert'); if (box) box.innerHTML = supAlertHtml(waiting, X);
 }
