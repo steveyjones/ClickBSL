@@ -578,7 +578,7 @@ function nbCard(D) {
       <label class="small">Date<br><input id="nb-date" type="date" data-change="nb-recalc" value="${esc(nv('nb-date'))}"></label>
       <label class="small">Start time<br><input id="nb-time" type="time" step="300" data-change="nb-recalc" value="${esc(nv('nb-time'))}"></label>
       <label class="small">Length<br>${sel('nb-len', NB_LEN, b.duration_minutes)}</label>
-      <label class="small">Interpreters needed<br>${sel('nb-needed', [[1, 'One'], [2, 'Two (co-worked)']], nv('nb-needed') || 1)}</label>
+      <label class="small">Interpreters needed<br>${sel('nb-needed', [[1, 'One'], [2, 'Two (co-worked)']], nv('nb-needed') || (b.support_type === 'interpreter' && Number(b.duration_minutes) > 60 ? 2 : 1))}</label>
       <label class="small">Preference<br>${sel('nb-pref', [['any', 'No preference'], ['female', 'Female'], ['male', 'Male']], b.interpreter_preference)}</label>
       ${b.service === 'onsite' ? `<input id="nb-address" placeholder="Address" value="${esc(nv('nb-address'))}"><input id="nb-town" placeholder="Town" value="${esc(nv('nb-town'))}"><input id="nb-postcode" placeholder="Postcode" value="${esc(nv('nb-postcode'))}"><input id="nb-askfor" placeholder="Ask for (on arrival)" value="${esc(nv('nb-askfor'))}">`
         : `<label class="small">Platform<br>${sel('nb-platform', [['clickbsl_video', 'ClickBSL video'], ['zoom', 'Zoom'], ['teams', 'Microsoft Teams'], ['google_meet', 'Google Meet'], ['phone', 'Phone call']], nv('nb-platform') || 'clickbsl_video')}</label><label class="small" style="grid-column:span 2">Meeting link (if they have one)<br><input id="nb-link" value="${esc(nv('nb-link'))}" style="width:100%"></label>`}

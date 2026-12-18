@@ -262,7 +262,7 @@ Deno.serve(async (req) => {
       interpreter_preference: pick(d("interpreter_preference"), B.pref, "any"), preferred_interpreter: d("preferred_interpreter"),
       funding_type: pick(d("funding_type"), B.funding), atw_reference: d("atw_reference"), organisation: d("organisation"), po_number: d("po_number"), invoice_email: d("invoice_email"),
       client_name: `${d("first_name")} ${d("last_name")}`.replace(/ -$/, ""), client_email: email, client_phone: phone, deaf_person_name: d("deaf_person_name"),
-      contact_preference: pref, interpreters_needed: dur > 120 && d("support_type") !== "note_taker" ? 2 : 1,
+      contact_preference: pref, interpreters_needed: dur > 60 && pick(d("support_type"), B.support, "interpreter") === "interpreter" ? 2 : 1, // Steve 18 Dec 2026: interpreters over 1 hour co-work; CSWs and note-takers work alone
       notes: [nameClash ? `CHECK: the email is already on file for ${[existing!.first_name, existing!.last_name].filter(Boolean).join(" ")}; not linked automatically.` : "", d("support_type") === "csw" ? "Support type: CSW" : d("support_type") === "note_taker" ? "Support type: electronic note-taker" : "", d("who") ? `Booked for: ${d("who")}` : "", d("call_number") ? `Phone call to: ${d("call_number")}` : "", d("message", 5000)].filter(Boolean).join("\n"),
     });
     if (error) {
