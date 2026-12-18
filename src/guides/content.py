@@ -209,12 +209,12 @@ GUIDES['applications'] = dict(
 GUIDES['app'] = dict(
     short='The app', eyebrow='How it works · The ClickBSL app',
     title='How the ClickBSL app works',
-    lead='One app for Deaf clients, interpreters and staff. Instant video interpreting at the tap of a button, and booking an interpreter ahead, online or in person.',
+    lead='One app for Deaf clients and interpreters. Instant video interpreting at the tap of a button, and booking an interpreter ahead, online or in person.',
     actors=['client', 'interp', 'system', 'team'],
     steps_sub='Two ways to get an interpreter in the app. First: instant video, right now.',
     steps=[
         dict(who='client', icon='phone', short='Sign in', title='Sign in with an email code',
-             body=P('No passwords. The app emails a code and the person types it in. What they see depends on who they are: client, interpreter or staff.')),
+             body=P('No passwords. The app emails a code and the person types it in. What they see depends on who they are: client or interpreter.')),
         dict(who='client', icon='video', short='Tap for help', title='Tap Call, Meet, Read & write or Tech',
              body=UL('<b>Call:</b> a phone call voiced by the interpreter', '<b>Meet:</b> a face-to-face chat through the phone or tablet', '<b>Read &amp; write:</b> letters, forms and emails', '<b>Tech:</b> help with devices and apps')),
         dict(who='system', icon='shield', short='Minutes checked', title='The app checks their minutes',
@@ -235,7 +235,7 @@ GUIDES['app'] = dict(
     ]),
     lanes=[('client', ['Instant video: Call, Meet, Read & write, Tech', 'Book support ahead, online or in person', 'See bookings, change one, or cancel one session or the rest of a repeating booking', 'See minutes and funding']),
            ('interp', ['Go online to take instant calls', 'Accept or decline booking offers', 'See upcoming jobs', 'Send timesheets']),
-           ('team', ['Ops board: today\'s bookings and live calls', 'Same sign-in as the web pages']),
+           ('team', ['Works from the Bookings page on a computer, not the app', 'Sees app bookings and calls there like any other']),
            ('system', ['Push alerts for calls', 'Minutes and funding kept in step', 'Everything syncs with the portals and CRM'])],
     rules_sub='Good to know.',
     rules=[('clock', 'Mon–Fri', 'Instant video hours', '9am to 5pm. Booked-ahead support can be any time we agree.'),

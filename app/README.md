@@ -6,7 +6,7 @@ One app, one login (email + 6-digit code). What each person sees depends on thei
 |---|---|
 | Client / booker | **Home** (Connect now: Call, Meet, Read/Write, Tech), **Book**, **Bookings**, Account |
 | Interpreter | **Live** (go online, waiting queue, take calls), **My work** (offers, timesheets, schedule), Account |
-| Staff (admin/ops/finance) | Everything above, plus **Ops** (who's online, live calls, bookings needing cover) |
+| Staff (admin/ops/finance) | The client tabs, so the team can test the app. There is no staff view: the bookings team works from the web portals and the CRM. |
 
 New people who sign in with an email we don't know get a client profile automatically.
 
@@ -54,7 +54,7 @@ Also swap `assets/icon.png` and the Android icon files for the real ClickBSL app
 ## Test accounts
 
 - `trainingguyfx+12@gmail.com` — client **and** interpreter, with 300 test on-demand minutes. Sign in on two phones (or phone + second account) to test a full call: one taps **Call** on Home, the other goes **online** on Live and taps **Take this call**.
-- `steve@clickmovements.com`, `george@positivesigns.uk` — staff (see every tab).
+- `steve@clickmovements.com`, `george@positivesigns.uk` — staff (see the client tabs, for testing).
 
 ## Backend pieces (already deployed)
 

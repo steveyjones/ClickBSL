@@ -78,8 +78,8 @@ label{display:block;font-size:13px;font-weight:700;margin:12px 0 4px}
   <div>
     <img src="https://cdn.jsdelivr.net/gh/steveyjones/ClickBSL@main/assets/brand/clickbsl-logo-white-800.png" alt="ClickBSL" style="height:44px;width:auto;display:block">
     <h1>The ClickBSL app, ready to try.</h1>
-    <p class="lead">One app and one simple sign-in for Deaf clients, interpreters and the bookings team. Pick a role and tap around the phone.</p>
-    <div class="roles" id="roles"><button data-role="client" class="on">Deaf client</button><button data-role="interp">Interpreter</button><button data-role="staff">Bookings team</button></div>
+    <p class="lead">One app and one simple sign-in for Deaf clients and interpreters. Pick a role and tap around the phone.</p>
+    <div class="roles" id="roles"><button data-role="client" class="on">Deaf client</button><button data-role="interp">Interpreter</button></div>
     <ul class="tips" id="tips"></ul>
     <p class="small">Demo with sample data. It isn't connected to the live system, so nothing you do here books anything or sends any messages.</p>
   </div>
@@ -98,11 +98,10 @@ const S={role:'client',tab:'home',signed:false,email:'',step:'email',minutes:300
   coming:[{d:'Fri 4 Dec',t:'10:00',svc:'In person · Work',where:'Exeter EX1 1AA'}],
   queue:[],today:[]};
 const TABS={client:[['home','⌂','Home'],['book','＋','Book'],['bookings','▤','Bookings'],['account','◉','Account']],
-  interp:[['live','●','Live'],['work','▤','My work'],['account','◉','Account']],staff:[['board','▦','Ops board'],['account','◉','Account']]};
+  interp:[['live','●','Live'],['work','▤','My work'],['account','◉','Account']]};
 const TIPS={client:['Tap Call for a live interpreter in seconds','Book ahead for in-person or remote support','Cancel a booking, with the 48-hour warning'],
-  interp:['Go online to receive live calls','Take a waiting call: first to take it gets it','Accept job offers and send timesheets'],
-  staff:['See live calls and who is online','Spot bookings that still need an interpreter','The full ops tools are in the web portals']};
-const NAMES={client:'Sam',interp:'Jo',staff:'Lucy'};
+  interp:['Go online to receive live calls','Take a waiting call: first to take it gets it','Accept job offers and send timesheets']};
+const NAMES={client:'Sam',interp:'Jo'};
 const scr=document.getElementById('scr');
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let timer=null,secs=0,findT=null,simT=null;
@@ -135,7 +134,7 @@ function bookings(){const C=S.cancel;const row=(b,can)=>`<div class="li"><div cl
   ${can?(C===b.id?`<div class="card" style="background:#fff4fa"><b>Cancel this booking?</b><p class="mut">Inside 48 hours a late-cancellation charge may apply.</p><div class="row" style="margin-top:8px"><button class="btn sm pink" data-a="docancel" data-id="${b.id}">Yes, cancel</button><button class="btn sm ghost" data-a="keep">Keep it</button></div></div>`:`<button class="btn sm ghost" style="margin-top:8px" data-a="cancel" data-id="${b.id}">Cancel</button>`):''}</div>`;
   return `<h2>Your bookings</h2><div class="card"><h3 style="margin-top:0">Upcoming</h3>${S.bookings.length?S.bookings.map(b=>row(b,true)).join(''):'<p class="mut">No upcoming bookings.</p>'}</div>
   <div class="card"><h3 style="margin-top:0">Past</h3>${S.past.map(b=>row(b,false)).join('')}</div>`}
-function account(){const r=S.role;return `<h2>Account</h2><div class="card"><b>${NAMES[r]} Demo</b><div class="mut">${r==='client'?'Deaf client':r==='interp'?'Interpreter':'Bookings team'} · ${esc(S.email||'demo@example.com')}</div></div>
+function account(){const r=S.role;return `<h2>Account</h2><div class="card"><b>${NAMES[r]} Demo</b><div class="mut">${r==='client'?'Deaf client':'Interpreter'} · ${esc(S.email||'demo@example.com')}</div></div>
   ${r==='client'?`<div class="card"><div class="row"><b>Home package</b><span class="pill g">Active</span></div><div style="height:9px;background:#e9eef6;border-radius:99px;margin:10px 0;overflow:hidden"><i style="display:block;height:100%;width:${Math.round(100*S.minutes/300)}%;background:#004899"></i></div><div class="mut">${S.minutes} of 300 minutes left · renews 1 Jan</div></div>`:''}
   ${r!=='client'?`<div class="card"><b>Web portal</b><p class="mut">Full tools on a computer: offers, schedule, documents, reports.</p></div>`:''}
   <button class="btn ghost" data-a="signout">Sign out</button>`}
@@ -146,18 +145,14 @@ function live(){return `<h2>Live calls</h2><div class="card row"><div><b>${S.onl
 function work(){return `<h2>My work</h2><div class="card"><h3 style="margin-top:0">Job offers</h3>${S.offers.length?S.offers.map(o=>`<div class="li"><b>${esc(o.d)} · ${esc(o.t)} · ${esc(o.len)}</b><div class="mut">${esc(o.svc)} · ${esc(o.where)}</div><div class="row" style="margin-top:8px;justify-content:flex-start"><button class="btn sm pink" data-a="accept" data-id="${o.id}">Accept</button><button class="btn sm ghost" data-a="decline" data-id="${o.id}">Decline</button></div></div>`).join(''):'<p class="mut">No offers right now.</p>'}</div>
   <div class="card"><h3 style="margin-top:0">Timesheets to send</h3>${S.sheets.length?S.sheets.map(s=>`<div class="li"><b>${esc(s.d)}</b><div class="mut">${esc(s.svc)} · booked ${s.len} min</div><label for="m${s.id}">Minutes worked</label><input id="m${s.id}" inputmode="numeric" value="${s.len}"><button class="btn" data-a="sheet" data-id="${s.id}">Send timesheet</button></div>`).join(''):'<p class="mut">All sent.</p>'}</div>
   <div class="card"><h3 style="margin-top:0">Coming up</h3>${S.coming.map(c=>`<div class="li"><b>${esc(c.d)} · ${esc(c.t)}</b><div class="mut">${esc(c.svc)} · ${esc(c.where)}</div></div>`).join('')}</div>`}
-function board(){return `<h2>Ops board</h2><p class="mut">Live right now</p><div class="grid2">${[['Live calls','2'],['Online','5'],['Waiting','1'],['Need cover','3']].map(([l,v])=>`<div class="card" style="margin:0"><div class="mut">${l}</div><div class="big">${v}</div></div>`).join('')}</div>
-  <div class="card"><h3 style="margin-top:0">Live calls</h3>${[['Meet','Interpreter A','6 min'],['Call','Interpreter D','2 min']].map(([m,i,t])=>`<div class="li row"><span><b>${m}</b> · ${i}</span><span class="pill g">${t}</span></div>`).join('')}</div>
-  <div class="card"><h3 style="margin-top:0">Needs an interpreter (next 14 days)</h3>${[['Tue 8 Dec 14:00','Remote · Work'],['Thu 10 Dec 11:00','In person · Medical'],['Mon 14 Dec 15:00','Remote · Work']].map(([d,s])=>`<div class="li"><b>${d}</b><div class="mut">${s}</div></div>`).join('')}</div>
-  <div class="card"><h3 style="margin-top:0">Online interpreters</h3><p class="mut">Interpreter A, C, D, E, F</p></div>`}
 function callScreen(){const c=S.call;if(c.stage==='finding')return `<div class="full"><div style="flex:1;display:grid;place-items:center;text-align:center;padding:24px"><div><div class="spin"></div><h2>Finding your interpreter</h2><p style="opacity:.8">${esc(c.mode)} · online interpreters have been alerted</p></div></div><div style="padding:18px"><button class="btn ghost" data-a="endcall">Cancel</button></div></div>`;
   if(c.stage==='live'){const m=Math.floor(secs/60),s=String(secs%60).padStart(2,'0');return `<div class="full"><div class="bar"><b>${esc(c.mode)}</b><span>${m}:${s}</span></div><div class="vid"><div class="them"><div><div class="av">${c.role==='interp'?'S':'J'}</div><b>${c.role==='interp'?'Sam (client)':'Jo (interpreter)'}</b><p style="opacity:.7;font-size:13px;margin:4px 0 0">Private video room</p></div></div><div class="me">You</div></div><div style="padding:16px"><button class="btn pink" data-a="endcall">End call</button></div></div>`}
   return `<div class="full"><div style="flex:1;display:grid;place-items:center;text-align:center;padding:24px"><div><h2>Call ended</h2><p style="font-size:44px;font-weight:800;margin:8px 0">${c.min} min</p><p style="opacity:.85">${c.role==='client'?`${S.minutes} minutes left`:'Added to your calls today'}</p></div></div><div style="padding:18px"><button class="btn" data-a="closecall">Done</button></div></div>`}
 function draw(){const y=scr.querySelector('.body')?.scrollTop||0;
   const head=`<div class="sb"><span>9:41</span><span>●●● ▮</span></div>`;
   if(!S.signed){scr.innerHTML=head+signIn();return}
-  const views={home,book,bookings,account,live,work,board};
-  scr.innerHTML=head+`<div class="top"><img src="https://cdn.jsdelivr.net/gh/steveyjones/ClickBSL@main/assets/brand/clickbsl-logo-800.png" alt="ClickBSL" style="height:26px;width:auto"><span class="pill">${S.role==='client'?'Client':S.role==='interp'?'Interpreter':'Staff'}</span></div><div class="body">${views[S.tab]()}</div>
+  const views={home,book,bookings,account,live,work};
+  scr.innerHTML=head+`<div class="top"><img src="https://cdn.jsdelivr.net/gh/steveyjones/ClickBSL@main/assets/brand/clickbsl-logo-800.png" alt="ClickBSL" style="height:26px;width:auto"><span class="pill">${S.role==='client'?'Client':'Interpreter'}</span></div><div class="body">${views[S.tab]()}</div>
   <nav class="tabs">${TABS[S.role].map(([k,i,l])=>`<button class="${S.tab===k?'on':''}" data-a="tab" data-t="${k}"><i>${i}</i>${l}</button>`).join('')}</nav>`
   +(S.call?callScreen():'')+(S.toast?`<div class="toast ${S.toast.pink?'pinkt':''}">${esc(S.toast.text)}</div>`:'');
   const b=scr.querySelector('.body');if(b)b.scrollTop=y}

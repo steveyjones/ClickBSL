@@ -106,12 +106,11 @@ def app_demo_js():
             'var R=H.attachShadow({mode:"open"});R.innerHTML="<style>"+' + json.dumps(css) + '+"</style><div class=\\"ph\\"><div class=\\"scr\\" id=\\"scr\\"></div></div>";'
             'var CTAS=' + json.dumps({
                 'client': [['Get started', V['START']], ['How it works', '/#modes']],
-                'interp': [['Join as an interpreter', '/interpreters#apply'], ['Interpreter portal', V['LSP_PORTAL']]],
-                'staff': [['For organisations', '/organisations'], ['Book an interpreter', V['BOOKING_FORM']]]}) + ';'
+                'interp': [['Join as an interpreter', '/interpreters#apply'], ['Interpreter portal', V['LSP_PORTAL']]]}) + ';'
             'function CTA(r){var c=document.getElementById("cbapp-cta");if(!c)return;c.innerHTML=(CTAS[r]||[]).map(function(x,i){return \'<a class="btn \'+(i?"btn-outline":"btn-primary")+\'" href="\'+x[1]+\'">\'+x[0]+"</a>"}).join("")}'
             + '\n' + js + '\n})();</script>')
 
-def demo_section(role='client', tab='', title='Try the ClickBSL app', lead='One app and one sign-in for Deaf people, interpreters and the bookings team. Pick a view and tap around the phone.', mist=True):
+def demo_section(role='client', tab='', title='Try the ClickBSL app', lead='One app and one sign-in for Deaf people and interpreters. Pick a view and tap around the phone.', mist=True):
     pressed = lambda r: 'true' if r == role else 'false'
     return f'''<section class="sec{' mist' if mist else ''}" id="try-the-app" aria-labelledby="demo-h">
   <div class="wrap demo">
@@ -121,7 +120,6 @@ def demo_section(role='client', tab='', title='Try the ClickBSL app', lead='One 
       <div class="role-switch" id="cbapp-roles" role="group" aria-label="Choose a view of the app">
         <button type="button" data-role="client" aria-pressed="{pressed('client')}">Deaf person</button>
         <button type="button" data-role="interp" aria-pressed="{pressed('interp')}">Interpreter</button>
-        <button type="button" data-role="staff" aria-pressed="{pressed('staff')}">Bookings team</button>
       </div>
       <ul class="help-list" id="cbapp-tips" aria-live="polite"></ul>
       <div class="btn-row" id="cbapp-cta"></div>
