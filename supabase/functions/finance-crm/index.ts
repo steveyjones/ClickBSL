@@ -56,13 +56,16 @@ function sessionAsRate(l: any, it: { name: string; description: string; amount: 
 }
 // What the invoice line calls the person who did the session (bookings.support_type)
 const ROLE: Record<string, string> = { interpreter: "BSL interpreter", csw: "Communication support worker", note_taker: "Electronic note-taker" };
-function lineItems(l: any): { name: string; description: string; amount: number; qty?: number }[] {
+// atw: on Access to Work invoices a late cancellation is shown as an ordinary session line, with no cancellation wording
+// (Sabrina, 18 Dec 2026: Access to Work queries cancellation charges). The amount is unchanged.
+function lineItems(l: any, atw = false): { name: string; description: string; amount: number; qty?: number }[] {
   const role = ROLE[l.support_type] ?? "BSL interpreter";
   const who = l.worker ? ` – ${l.worker}` : "";
   const when = [l.ts_start && l.ts_end ? `${l.ts_start}–${l.ts_end}` : l.start_time, SVC[l.service]].filter(Boolean).join(" · ");
   const tail = [l.reference, l.deaf_person && `for ${l.deaf_person}`].filter(Boolean).join(" · ");
   const amount = Number(l.amount);
   if (l.adjustment) return [{ name: `Adjustment · ${dt(l.date)}`, description: [l.description, l.reference].filter(Boolean).join(" · "), amount }];
+  if (l.late_cancel && atw) return [{ name: `${role}${who} · ${dt(l.date)}`, description: [when, hm(l.minutes) && `${hm(l.minutes)} billed`, tail].filter(Boolean).join(" · "), amount }].map((it) => sessionAsRate({ ...l, description: "" }, it));
   if (l.late_cancel) return [{ name: `Late cancellation${who} · ${dt(l.date)}`, description: [when, tail].filter(Boolean).join(" · "), amount }];
   const q = l.quote;
   const fallback = [{ name: `${role}${who} · ${dt(l.date)}`,
@@ -129,7 +132,7 @@ async function push(inv: any) {
   const c = await contactFor(inv);
   const vat = Number(cfg.vat_rate || 0);
   const taxes = vat > 0 ? [{ _id: "uk-vat-" + vat, name: "VAT", rate: vat, calculation: "exclusive", description: `VAT ${vat}%` }] : undefined;
-  const items = (inv.lines || []).flatMap((l: any) => lineItems(l)).map((it: any) => ({ ...it, qty: it.qty ?? 1, currency: "GBP", type: "one_time", ...(taxes ? { taxes } : {}) }));
+  const items = (inv.lines || []).flatMap((l: any) => lineItems(l, inv.payer_kind === "atw")).map((it: any) => ({ ...it, qty: it.qty ?? 1, currency: "GBP", type: "one_time", ...(taxes ? { taxes } : {}) }));
   const bank = String(cfg.bank_details || "").trim();
   const notes = [cfg.invoice_note, inv.po_number && `PO number: ${inv.po_number}`, inv.atw_reference && `Access to Work reference: ${inv.atw_reference}`, `Sessions ${dt(inv.period_start)} – ${dt(inv.period_end)}.`,
     bank && `<br><b>Pay by bank transfer</b><br>${bank.split(/\r?\n/).map((x) => x.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]!))).join("<br>")}`,
@@ -434,7 +437,7 @@ Deno.serve(async (req) => {
           if (r.status !== "draft") { out.push({ payer: inv.payer_name, skipped: "not a draft in the CRM" }); continue; }
           const cfg = await finance(); const vat = Number(cfg.vat_rate || 0);
           const taxes = vat > 0 ? [{ _id: "uk-vat-" + vat, name: "VAT", rate: vat, calculation: "exclusive", description: `VAT ${vat}%` }] : undefined;
-          const items = (inv.lines || []).flatMap((l: any) => lineItems(l)).map((it: any) => ({ name: it.name, description: it.description, amount: it.amount, qty: it.qty ?? 1, currency: "GBP", type: "one_time", ...(taxes ? { taxes } : {}) }));
+          const items = (inv.lines || []).flatMap((l: any) => lineItems(l, true)).map((it: any) => ({ name: it.name, description: it.description, amount: it.amount, qty: it.qty ?? 1, currency: "GBP", type: "one_time", ...(taxes ? { taxes } : {}) }));
           const sum = Math.round(items.reduce((s: number, it: any) => s + it.amount * it.qty, 0) * 100) / 100;
           // the lines must come to the invoice's own total (sessions can be added to a draft, so the CRM total may be out of date)
           if (Math.abs(sum - Number(inv.subtotal)) > 0.005) { out.push({ payer: inv.payer_name, skipped: `lines come to ${sum}, invoice subtotal ${inv.subtotal}` }); continue; }
