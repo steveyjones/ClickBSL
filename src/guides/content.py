@@ -144,14 +144,16 @@ GUIDES['applications'] = dict(
         dict(who='applicant', icon='form', short='Apply online', title='They apply on the website',
              body=P('Nine short steps, about 10 minutes: application type, details, work, registration, availability, insurance, DBS, documents and declaration. There are three types:')
              + UL('<b>Interpreter</b>: they say whether they are an <b>RSLI</b> (registered) or <b>TSLI</b> (trainee). Deaf interpreters apply here too', '<b>CSW</b>, and other support professionals', '<b>Electronic note-taker</b>: the same rules as CSWs (DBS, right to work, insurance and 2 referees)')
-             + P('Specialisms are medical, education, employment and conferences. Legal, mental health and social care aren\'t offered.'),
+             + P('Specialisms are medical, education, employment and conferences. Legal, mental health and social care aren\'t offered.')
+             + P('Each type sees its own memberships: interpreters NRCPD, NUBSLI, ASLI, RBSLI, RSLI or TSLI; CSWs and note-takers ANP (Association of Notetaking Professionals) or NRCPD. Everyone must upload their DBS certificate with its number and expiry, and CSWs and note-takers can\'t apply without an Enhanced DBS.'),
              where='Website → <b>Interpreters → Apply</b>'),
         dict(who='system', icon='cloud', short='Saved to CRM', title='Everything lands in CRM',
-             body=UL('A CRM contact is created or updated with every answer', 'Documents go into the contact\'s file fields', 'Tags show the type: <b>lsp-app-interpreter</b>, <b>lsp-app-csw</b> or <b>lsp-app-notetaker</b>, and the level: <b>lsp-rsli</b> or <b>lsp-tsli</b>', 'A note holds the full application, with a CHECK line if DBS isn\'t Enhanced', 'The applicant gets a "Thanks for applying" email with their reference'),
+             body=UL('A CRM contact is created or updated with every answer', 'Documents go into the contact\'s file fields', 'Tags show the type: <b>lsp-app-interpreter</b>, <b>lsp-app-csw</b> or <b>lsp-app-notetaker</b>, and the level: <b>lsp-rsli</b> or <b>lsp-tsli</b>', 'A note holds the full application', 'The applicant gets a "Thanks for applying" email with their reference', '<b>Sabrina gets a "New application" email</b> with their details, what to check and a button that opens Applications'),
              where='CRM → <b>Contacts</b> (search the name or tag)'),
         dict(who='team', icon='check', short='Track status', title='Every application has a status',
              body=P('Bookings page → <b>Interpreters, CSWs &amp; note-takers → Applications</b> lists everyone who has applied, with what they applied as (including RSLI or TSLI) and a status:')
              + UL('<b>New</b>: not looked at yet', '<b>On hold</b>: waiting for something, such as a missing document or a reference', '<b>Rejected</b>: not going ahead. This doesn\'t email them', '<b>Approved</b>: added to the portals')
+             + P('The <b>Applications</b> button shows how many are new, for example <b>2 new</b>.')
              + P('Change it with the buttons on each row. You can add a reason, and the status and reason go on their CRM contact as a tag and a note.'),
              where='Bookings page → <b>Applications</b>'),
         dict(who='team', icon='shield', short='Check compliance', title='Check the paperwork',
@@ -183,9 +185,9 @@ GUIDES['applications'] = dict(
     ],
     lanes=[('applicant', ['Applies as an interpreter (RSLI or TSLI), CSW or note-taker', 'Replies with anything missing', 'Joins the onboarding call', 'Uploads renewed documents in their portal']),
            ('team', ['Sets the status: new, on hold, rejected or approved', 'Checks registration, DBS and insurance', 'Checks and records right to work', 'Contacts referees (CSWs)', 'Runs the onboarding call', 'Adds them to the portals', 'Checks and accepts renewed documents']),
-           ('system', ['Saves the application to CRM', 'Sends the confirmation email', 'Flags expiring documents', 'Reminds them 60, 30 and 7 days before a document expires', 'Lowers matches if NRCPD has expired'])],
+           ('system', ['Saves the application to CRM', 'Sends the confirmation email', 'Emails Sabrina about each new application', 'Flags expiring documents', 'Reminds them 60, 30 and 7 days before a document expires', 'Lowers matches if NRCPD has expired'])],
     rules_sub='What every interpreter or CSW needs before their first job.',
-    rules=[('shield', 'Enhanced', 'DBS', 'Enhanced DBS for everyone. The note flags it if not.'),
+    rules=[('shield', 'Enhanced', 'DBS', 'Enhanced DBS. Everyone uploads their certificate; CSWs and note-takers can\'t apply without Enhanced.'),
            ('doc', 'Checked', 'Right to work', 'Checked and recorded for everyone before their first job.'),
            ('pound', '£1m', 'Insurance', 'Professional indemnity insurance of at least £1 million.'),
            ('doc', 'In date', 'Registration', 'NRCPD or equivalent registration, with expiry date recorded.'),

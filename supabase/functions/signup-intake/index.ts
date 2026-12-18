@@ -50,6 +50,34 @@ const LSP_FILES: Record<string, { field: string; label: string }> = {
 const FILES = ["award_letter", "budget_breakdown", "portal_screenshot", "adviser_contact"];
 const CONTACT_PREF = ["email", "sms", "whatsapp_video"];
 
+// New-applicant alert (Sabrina, 18 Dec 2026). Recipients can be changed without a deploy in app_settings key 'applications' -> {"alert_to": ["a@b.com"]}.
+const APP_ALERT_TO = ["sabrina@positivesigns.uk"];
+const BOOKINGS_DASHBOARD = "https://pages.clickbsl.com/preview/RbgpmRzXmhmXUh2GkwZO#applications";
+const CRM_CONTACT = (id: string) => `https://app.clickmovements.com/v2/location/${LOCATION_ID}/contacts/detail/${id}`;
+const LOGO = "https://assets.cdn.filesafe.space/jWVYkhK8m7JctGKdVpG4/media/de763ecc-6098-461a-9899-d89da1ae49da.png";
+const h = (v: unknown) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
+const ukDay = (v: string) => (/^\d{4}-\d{2}-\d{2}$/.test(v) ? new Date(v + "T12:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : v);
+
+// branded staff email (same layout as the booking and document emails in send-messages)
+function applicationAlert(a: { name: string; first: string; type: string; ref: string; rows: [string, string][]; checks: string[]; crmId?: string }) {
+  const subject = `New application: ${a.name}, ${a.type}`;
+  const rows = a.rows.filter(([, v]) => v).map(([k, v], i) => `<tr><td style="padding:9px 14px;font-size:13px;color:#4A5878;vertical-align:top;${i ? "border-top:1px solid #e3e9f4;" : ""}">${h(k)}</td><td style="padding:9px 14px;font-size:14px;font-weight:bold;color:#04193f;${i ? "border-top:1px solid #e3e9f4;" : ""}">${h(v)}</td></tr>`).join("");
+  const checks = a.checks.length ? `<div style="margin:16px 0 0;padding:12px 14px;border-radius:10px;background:#FDEAF3;color:#04193f;font-size:14px"><b style="color:#C2006A">To check</b><ul style="margin:6px 0 0;padding-left:18px">${a.checks.map((c) => `<li style="margin:3px 0">${h(c)}</li>`).join("")}</ul></div>` : "";
+  const html = `<div style="background:#f3f6fb;padding:24px 0;font-family:Montserrat,Arial,sans-serif;color:#04193f"><table role="presentation" width="100%" style="max-width:560px;margin:0 auto;background:#fff;border-radius:14px;overflow:hidden">
+    <tr><td style="height:6px;background:#E6007E"></td></tr>
+    <tr><td style="padding:24px 28px"><img src="${LOGO}" alt="ClickBSL" style="height:32px">
+    <p style="margin:18px 0 0;font-size:12px;font-weight:bold;letter-spacing:1px;text-transform:uppercase;color:#C2006A">New application</p>
+    <h2 style="margin:4px 0 6px">${h(a.name)}</h2>
+    <p style="margin:0 0 16px">Hi ${h(a.first)}, someone has just applied to work with ClickBSL as ${/^[aeiou]/i.test(a.type) ? "an" : "a"} <b>${h(a.type)}</b>. Their reference is <b>${h(a.ref)}</b>.</p>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #d6e0f0;border-radius:12px;border-collapse:separate">${rows}</table>
+    ${checks}
+    <p style="margin:20px 0 8px"><a href="${BOOKINGS_DASHBOARD}" style="background:#E6007E;color:#fff;text-decoration:none;font-weight:bold;padding:12px 22px;border-radius:10px;display:inline-block">Open Applications</a></p>
+    ${a.crmId ? `<p style="margin:0;font-size:14px"><a href="${CRM_CONTACT(a.crmId)}" style="color:#004899">See their documents on the CRM contact</a></p>` : ""}
+    <p style="color:#5a6b86;font-size:13px;margin:18px 0 0">They're listed as <b>New</b> in the Bookings dashboard under Interpreters, CSWs &amp; note-takers → Applications. Check their registration, DBS, insurance and right to work, then use Approve &amp; add, On hold or Reject.</p></td></tr>
+    <tr><td style="background:#04193f;color:#fff;padding:14px 28px;font-size:12px">ClickBSL · BSL interpreting and communication support</td></tr></table></div>`;
+  return { subject, html };
+}
+
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 const cors = { "access-control-allow-origin": "*", "access-control-allow-headers": "content-type", "access-control-allow-methods": "POST, OPTIONS" };
 const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { ...cors, "content-type": "application/json" } });
@@ -105,7 +133,10 @@ Deno.serve(async (req) => {
     need("signed_name", "Signature name"); if (d("declaration") !== "yes") errors.push("Declaration is missing");
     needFile("pi_certificate", "Insurance certificate"); needFile("qualifications", "Qualification certificates"); needFile("cv", "CV"); needFile("id_photo", "ID badge photo");
     if (ip) { need("memberships", "Registration"); need("membership_number", "Membership number"); need("membership_expiry", "Membership expiry");
-      need("dbs_number", "DBS certificate number"); need("dbs_expiry", "DBS expiry"); needFile("membership_card", "Membership card"); needFile("dbs_certificate", "DBS certificate"); }
+      needFile("membership_card", "Membership card"); }
+    // DBS is compulsory for everyone (Sabrina, 18 Dec 2026); CSWs and note-takers need an Enhanced certificate
+    need("dbs_number", "DBS certificate number"); need("dbs_expiry", "DBS expiry"); needFile("dbs_certificate", "DBS certificate");
+    if (csw && d("dbs_level") && d("dbs_level") !== "Enhanced") errors.push("CSW and note-taker work needs an Enhanced DBS certificate");
     if (csw) { need("dbs_level", "DBS level"); for (const n of [1, 2]) { need(`ref${n}_name`, `Reference ${n} name`); need(`ref${n}_org`, `Reference ${n} organisation`); need(`ref${n}_email`, `Reference ${n} email`); } }
   }
   if (errors.length) return json({ ok: false, errors }, 422);
@@ -283,6 +314,37 @@ Deno.serve(async (req) => {
         for (const { key, file } of lspFiles) up.append(`${LSP_FILES[key].field}_${crypto.randomUUID()}`, file, file.name);
         const res = await fetch(`${GHL}/forms/upload-custom-files?contactId=${cid}&locationId=${LOCATION_ID}`, { method: "POST", headers: { Authorization: `Bearer ${Deno.env.get("GHL_TOKEN")}`, Version: "2021-07-28", Accept: "application/json" }, body: up });
         if (!res.ok) console.error("ghl file upload", res.status, (await res.text()).slice(0, 300));
+      }
+      if (lspApp) {
+        // tell the bookings team (Sabrina) about the new applicant; never fails the application
+        try {
+          const { data: cfgRow } = await db.from("app_settings").select("value").eq("key", "applications").maybeSingle();
+          const to: string[] = Array.isArray(cfgRow?.value?.alert_to) && cfgRow!.value.alert_to.length ? cfgRow!.value.alert_to : APP_ALERT_TO;
+          const type = d("app_type") === "interpreter" ? `interpreter${d("interpreter_level") ? " (" + d("interpreter_level") + ")" : ""}` : d("app_type") === "note_taker" ? "electronic note-taker" : "CSW";
+          const yn = (k: string) => d(k).split("|").filter(Boolean).join(", ");
+          const checks: string[] = [];
+          if (d("dbs_level") && d("dbs_level") !== "Enhanced") checks.push(`DBS is ${d("dbs_level")}, not Enhanced`);
+          if (d("app_type") === "interpreter" && d("interpreter_level") === "TSLI") checks.push("TSLI: not for operations, mental health, legal or police work");
+          if (d("app_type") !== "interpreter") checks.push("Two references to follow up");
+          checks.push("Right to work before their first job");
+          for (const staffEmail of to) {
+            const { data: who } = await db.from("people").select("first_name, last_name").eq("email", staffEmail).maybeSingle();
+            const staff = await ghl("POST", "/contacts/upsert", { locationId: LOCATION_ID, email: staffEmail, firstName: who?.first_name || undefined, lastName: who?.last_name || undefined, source: "ClickBSL staff alerts" });
+            const sid = staff?.contact?.id;
+            if (!sid) continue;
+            const first = who?.first_name || staff.contact.firstName || staff.contact.firstNameRaw || "there";
+            const { subject, html } = applicationAlert({
+              name: `${d("first_name")} ${d("last_name")}`.trim(), first, type, ref: reference, crmId: cid, checks,
+              rows: [["Applying as", type.replace(/^./, (c) => c.toUpperCase())], ["Email", email], ["Mobile", phone],
+                ["Lives in", [d("town"), d("postcode").toUpperCase()].filter(Boolean).join(", ")], ["Areas of work", yn("areas")], ["Specialisms", yn("specialisms")],
+                ["Memberships", [yn("memberships"), d("membership_number") ? "no. " + d("membership_number") : "", d("membership_expiry") ? "expires " + ukDay(d("membership_expiry")) : ""].filter(Boolean).join(" · ")],
+                ["DBS", [d("dbs_level"), d("dbs_update") === "Yes" ? "on the Update Service" : "", d("dbs_expiry") ? "expires " + ukDay(d("dbs_expiry")) : ""].filter(Boolean).join(" · ")],
+                ["Insurance expires", ukDay(d("insurance_expiry"))], ["Can start", ukDay(d("start_date"))]],
+            });
+            const res = await fetch(`${GHL}/conversations/messages`, { method: "POST", headers: { Authorization: `Bearer ${Deno.env.get("GHL_TOKEN")}`, Version: "2021-04-15", Accept: "application/json", "Content-Type": "application/json" }, body: JSON.stringify({ type: "Email", contactId: sid, subject, html }) });
+            if (!res.ok) console.error("application alert", staffEmail, res.status, (await res.text()).slice(0, 300));
+          }
+        } catch (e) { console.error("application alert", String(e)); }
       }
     }
   } catch (e) { console.error(String(e)); }

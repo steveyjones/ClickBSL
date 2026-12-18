@@ -813,6 +813,7 @@ async function LOAD() {
   if (docs.length) { const { data } = await sb.storage.from('compliance').createSignedUrls(docs.map(d => d.file_path), 3600); (data || []).forEach(u => { if (u.signedUrl) docUrls[u.path] = u.signedUrl; }); }
   const changes = await sb.from('booking_changes').select('*').gte('changed_at', new Date(Date.now() - 30 * 864e5).toISOString()).order('changed_at', { ascending: false }).limit(200).then(r => r.data || [], () => []);
   const sup = await loadSupport();
+  if (!APPS_BG) { APPS_BG = true; setTimeout(bgApps, 0); }
   return { bookings, funding, interpreters: people, offers, avail, sheets, receiptUrls: urls, cfg, payments, docs, docUrls, messages, proposals, series, changes, sup };
 }
 
@@ -955,7 +956,7 @@ function VIEW(D) {
   </div>
   <div class="card" style="margin-top:16px"><h2>Confirmed, next 14 days</h2>${upcoming.length ? `<table><tr><th>When</th><th>Client</th><th>Interpreter</th><th>Type</th><th>Where</th><th>Status</th></tr>
     ${upcoming.map(b => `<tr><td><b>${when(b)}</b><div class="muted small">${esc(b.reference)}</div></td><td>${esc(b.client_name || '')}</td><td>${esc(b.interpreter_name || '')}${b.coworker_name ? '<div class="muted small">+ ' + esc(b.coworker_name) + '</div>' : ''}</td><td>${svc(b.service)}</td><td>${where(b)}</td><td>${badge(b.status)}</td></tr>`).join('')}</table>` : '<div class="empty">Nothing confirmed in the next 14 days.</div>'}</div>  ${seriesCard(D)}${paymentsCard(D)}${messagesCard(D)}
-  <div class="card" style="margin-top:16px"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Interpreters, CSWs &amp; note-takers</h2><div class="row"><button class="sm sec" data-act="apps-open">${S.ui.appsOpen ? 'Hide applications' : 'Applications'}</button><button class="sm" data-act="team-new">${S.ui.teamNew ? 'Close' : 'Add interpreter, CSW or note-taker'}</button></div></div>
+  <div class="card" style="margin-top:16px"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Interpreters, CSWs &amp; note-takers</h2><div class="row"><button class="sm sec" data-act="apps-open">${S.ui.appsOpen ? 'Hide applications' : 'Applications'}${appsNew() ? ` <span style="display:inline-block;min-width:18px;padding:1px 7px;margin-left:4px;border-radius:10px;background:#E6007E;color:#fff;font-size:12px;font-weight:700">${appsNew()} new</span>` : ''}</button><button class="sm" data-act="team-new">${S.ui.teamNew ? 'Close' : 'Add interpreter, CSW or note-taker'}</button></div></div>
     ${docsCard(D)}${S.ui.appsOpen ? appsCard() : ''}
     ${S.ui.teamNew ? `${S.ui.editId ? `<h3 style="margin:14px 0 0">Editing ${esc([S.ui.pre.first_name, S.ui.pre.last_name].filter(Boolean).join(' '))}</h3>` : appPicker()}<div class="grid g3" style="margin:14px 0">
       <input id="tn-first" placeholder="First name" value="${pv('first_name')}"><input id="tn-last" placeholder="Last name" value="${pv('last_name')}"><input id="tn-email" type="email" placeholder="Email (used to sign in)" value="${pv('email')}">
@@ -1014,6 +1015,19 @@ function docsCard(D) {
 const pv = k => esc(S.ui.pre && S.ui.pre[k] != null ? S.ui.pre[k] : '');
 const APP_STATUS = { new: ['', 'New'], on_hold: ['a', 'On hold'], rejected: ['r', 'Rejected'], approved: ['g', 'Approved'] };
 const appWho = x => [...(x.professions || []).map(v => supShort(v)), x.interpreter_level].filter(Boolean).join(' · ') || esc(x.app_type || 'Applicant');
+// applications are fetched once in the background so the button can show how many are new;
+// a link ending #applications (as in the new-applicant email) opens the list straight away
+let APPS_BG = false;
+async function bgApps() {
+  try {
+    const { data, error } = await sb.functions.invoke('lsp-applicants');
+    if (!error && data && Array.isArray(data.applicants) && !Array.isArray(S.ui.apps)) S.ui.apps = data.applicants;
+  } catch (e) { /* the button still works; it just shows no count */ }
+  if (location.hash === '#applications' && !S.ui.appsOpen) { S.ui.appsOpen = true; if (!Array.isArray(S.ui.apps)) await loadApps(); }
+  draw();
+  if (location.hash === '#applications') setTimeout(() => { const el = document.getElementById('cbsl-apps'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 50);
+}
+const appsNew = () => Array.isArray(S.ui.apps) ? S.ui.apps.filter(x => x.status === 'new').length : 0;
 async function loadApps() {
   S.ui.apps = 'loading'; draw();
   try {
@@ -1024,7 +1038,7 @@ async function loadApps() {
 // every application from the website, with its status: New, On hold, Rejected or Approved (added to the portals)
 function appsCard() {
   const a = S.ui.apps;
-  const box = inner => `<div style="margin:14px 0;padding:12px 14px;border-radius:12px;background:#f3f6fb"><div class="row" style="justify-content:space-between"><b>Applications</b>${Array.isArray(a) ? `<label class="small"><input type="checkbox" data-change="apps-all" ${S.ui.appsAll ? 'checked' : ''}> Show approved and rejected</label>` : ''}</div>${inner}</div>`;
+  const box = inner => `<div id="cbsl-apps" style="margin:14px 0;padding:12px 14px;border-radius:12px;background:#f3f6fb"><div class="row" style="justify-content:space-between"><b>Applications</b>${Array.isArray(a) ? `<label class="small"><input type="checkbox" data-change="apps-all" ${S.ui.appsAll ? 'checked' : ''}> Show approved and rejected</label>` : ''}</div>${inner}</div>`;
   if (a === 'loading' || !a) return box('<p class="small muted" style="margin:6px 0 0">Loading applications from the CRM…</p>');
   if (a.error) return box(`<p class="small muted" style="margin:6px 0 0">Couldn't load applications from the CRM (${esc(a.error)}).</p>`);
   const order = { new: 0, on_hold: 1, approved: 2, rejected: 3 };
