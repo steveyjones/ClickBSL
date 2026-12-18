@@ -25,7 +25,6 @@ export default function TabsLayout() {
       <Tabs.Screen name="help" options={{ title: 'Help', tabBarIcon: icon('?'), ...hide(isClient) }} />
       <Tabs.Screen name="live" options={{ title: 'Live', tabBarIcon: icon('◉'), ...hide(isInterpreter) }} />
       <Tabs.Screen name="work" options={{ title: 'My work', tabBarIcon: icon('▤'), ...hide(isInterpreter) }} />
-      <Tabs.Screen name="board" options={{ title: 'Ops', tabBarIcon: icon('▦'), ...hide(isStaff) }} />
       <Tabs.Screen name="account" options={{ title: 'Account', tabBarIcon: icon('◎') }} />
     </Tabs>
   );

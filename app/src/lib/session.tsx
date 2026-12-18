@@ -68,7 +68,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     signOut: async () => { await supabase.auth.signOut(); },
     isStaff,
     isInterpreter: roles.includes('interpreter'),
-    // Staff can use every part of the app; people with no role yet are treated as clients.
+    // The app has no staff view (staff work in the web portals); staff see the client tabs so they can test. People with no role yet are treated as clients.
     isClient: roles.includes('client') || roles.includes('booker') || roles.length === 0 || isStaff,
   };
   return <SessionCtx.Provider value={value}>{children}</SessionCtx.Provider>;
