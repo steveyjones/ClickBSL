@@ -18,6 +18,7 @@ const label = (s: unknown) => String(s ?? "").replace(/_/g, " ").replace(/^./, (
 const PLATFORM: Record<string, string> = { clickbsl_video: "ClickBSL video", zoom: "Zoom", teams: "Microsoft Teams", google_meet: "Google Meet", phone: "Phone call" };
 const CHANGE: Record<string, string> = { time: "date or time", length: "length", place: "address", link: "video link", professional: "interpreter", service: "in person or remote", type: "appointment type", notes: "notes" };
 const DOC: Record<string, string> = { nrcpd: "NRCPD registration", dbs: "DBS certificate", insurance: "professional indemnity insurance", rtw: "permission to work in the UK" };
+const hoursText = (mins: number) => mins < 60 ? `${mins} minutes` : `${Math.round(mins / 6) / 10} hour${mins === 60 ? "" : "s"}`;
 const ukDate = (d: string) => new Date(d + "T12:00:00Z").toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
 
 // shared email layout
@@ -42,9 +43,9 @@ function docContent(m: any, cfg: any) {
   const soon = days > 1 ? `expires in ${days} days` : days === 1 ? "expires tomorrow" : days === 0 ? "expires today" : "has expired";
   const subject = `Your ${doc} ${soon}`;
   const lead = days >= 0
-    ? `Your ${doc} runs out on ${date}. Please upload the renewed one in your portal (Documents → Upload a renewed document) so we can keep offering you work.`
-    : `Your ${doc} ran out on ${date}. Until we've checked a renewed one, we can't offer you sessions after that date. Please upload it in your portal (Documents → Upload a renewed document).`;
-  const sms = `ClickBSL: your ${doc} ${days >= 0 ? `expires on ${date}` : `expired on ${date}`}. Please upload the renewal in your portal${portal ? `: ${portal}` : ""}`;
+    ? `Your ${doc} runs out on ${date}. Please upload the renewed one in your dashboard (Documents → Upload a renewed document) so we can keep offering you work.`
+    : `Your ${doc} ran out on ${date}. Until we've checked a renewed one, we can't offer you sessions after that date. Please upload it in your dashboard (Documents → Upload a renewed document).`;
+  const sms = `ClickBSL: your ${doc} ${days >= 0 ? `expires on ${date}` : `expired on ${date}`}. Please upload the renewal in your dashboard${portal ? `: ${portal}` : ""}`;
   const html = wrap(subject, first, lead, portal ? button(portal, "Upload a renewed document") : "", "Already renewed? Upload it and we'll check it. Questions? Reply to this message.");
   return { subject, html, sms: sms.slice(0, 600), push: { title: subject, body: sms.replace(/^ClickBSL: /, "") } };
 }
@@ -53,7 +54,7 @@ function docContent(m: any, cfg: any) {
 function bankContent(m: any) {
   const d = m.detail || {}, toFinance = d.to === "finance";
   const first = toFinance ? "" : String(m.to_name || "").split(" ")[0];
-  const who = d.source === "finance" ? `the finance team${d.by ? ` (${d.by})` : ""}` : toFinance ? `${d.worker} in their portal` : "you, in your portal";
+  const who = d.source === "finance" ? `the finance team${d.by ? ` (${d.by})` : ""}` : toFinance ? `${d.worker} in their dashboard` : "you, in your dashboard";
   const subject = toFinance ? `Bank details ${d.first ? "added" : "changed"}: ${d.worker}` : `Your bank details for ClickBSL pay were ${d.first ? "added" : "changed"}`;
   const lead = toFinance
     ? `${d.worker}'s bank details for their pay were ${d.first ? "added" : "changed"} by ${who} on ${d.at}.`
@@ -63,7 +64,7 @@ function bankContent(m: any) {
   const middle = `<table role="presentation" style="width:100%;font-size:15px">${rows.map(([k, v]) => `<tr><td style="padding:6px 0;color:#5a6b86;width:130px;vertical-align:top">${esc(k)}</td><td style="padding:6px 0;font-weight:bold">${esc(v)}</td></tr>`).join("")}</table>`;
   const foot = toFinance
     ? (d.first ? "The next pay run's Revolut file will use these details." : "Before the next payment, check this change is genuine with them, using a phone number you already have (not one from an email). The next pay run's Revolut file will use the new details.")
-    : "If you didn't make this change, contact the ClickBSL team straight away, before your next payment. You can see your details in your portal under Bank details.";
+    : "If you didn't make this change, contact the ClickBSL team straight away, before your next payment. You can see your details in your dashboard under Bank details.";
   const sms = toFinance ? `ClickBSL: ${d.worker}'s bank details were ${d.first ? "added" : "changed"} (${d.sort}, ${d.account}).` : `ClickBSL: your bank details for pay were ${d.first ? "added" : "changed"} (${d.sort}, ${d.account}). Not you? Contact us straight away.`;
   return { subject, html: wrap(subject, first, lead, middle, foot), sms, push: { title: subject, body: sms.replace(/^ClickBSL: /, "") } };
 }
@@ -77,9 +78,10 @@ async function ghl(method: string, path: string, body?: unknown, version = "2021
 
 async function contactId(m: any, person: any): Promise<string> {
   if (person?.ghl_contact_id) return person.ghl_contact_id;
-  const r = await ghl("POST", "/contacts/upsert", { locationId: LOC, country: "GB", email: m.to_email || undefined, phone: m.to_phone || undefined, firstName: person?.first_name || m.to_name || undefined, lastName: person?.last_name || undefined, source: "ClickBSL messages" });
+  const r = await ghl("POST", "/contacts/upsert", { locationId: LOC, country: "GB", email: m.to_email || undefined, phone: m.to_email ? undefined : m.to_phone || undefined, firstName: person?.first_name || m.to_name || undefined, lastName: person?.last_name || undefined, source: "ClickBSL messages" });
   const id = r?.contact?.id;
   if (!id) throw new Error("no CRM contact");
+  if (m.to_email && m.to_phone && !r?.contact?.phone) await ghl("PUT", `/contacts/${id}`, { phone: m.to_phone }).catch((e) => console.error("crm phone", String(e)));
   if (person?.id) await db.from("people").update({ ghl_contact_id: id }).eq("id", person.id);
   return id;
 }
@@ -127,9 +129,9 @@ function content(m: any, b: any, cfg: any) {
       }
       if (m.detail?.reconfirm) {
         subject = isPro ? `Job changed, please accept again: ${b.reference}` : `Booking changed: ${b.reference}`;
-        lead = isPro ? `The client has changed this job (${changed}). The new details are below. If you can still do it, please accept it again in your portal.`
+        lead = isPro ? `The client has changed this job (${changed}). The new details are below. If you can still do it, please accept it again in your dashboard.`
           : `Your booking has changed (${changed}). We're checking your ${pro} can do the new details and will confirm again shortly.`;
-        sms = isPro ? `ClickBSL: job ${b.reference} has changed (${changed}), now ${when}, ${where}. Please accept again in your portal if you can still do it.`
+        sms = isPro ? `ClickBSL: job ${b.reference} has changed (${changed}), now ${when}, ${where}. Please accept again in your dashboard if you can still do it.`
           : `ClickBSL: booking ${b.reference} changed (${changed}), now ${when}. We'll confirm your ${pro} again shortly.`;
         break;
       }
@@ -139,7 +141,7 @@ function content(m: any, b: any, cfg: any) {
       break;
     case "cancelled":
       subject = m.detail?.removed ? `Job no longer yours: ${b.reference}` : `Cancelled: ${b.reference} on ${date}`;
-      lead = m.detail?.removed ? (m.detail?.changed ? `The client has changed this job (${changed}) and you're not free or covered for the new time, so you're no longer needed for it. Thank you for keeping the time free.` : `You're no longer needed for this job. Thank you for keeping the time free.`) : `This booking on ${when} has been cancelled.`;
+      lead = m.detail?.removed ? (m.detail?.changed ? `The client has changed this job (${changed}) and you're not free or covered for the new time, so you're no longer needed for it. Thank you for keeping the time free.` : `You're no longer needed for this job. Thank you for keeping the time free.`) : `This booking on ${when} has been cancelled.${!isPro && Number(b.charge_total) > 0 ? ` As it was cancelled at short notice, a late cancellation charge of £${Number(b.charge_total).toFixed(2)} applies, in line with our cancellation terms.` : ""}`;
       sms = m.detail?.removed ? `ClickBSL: you're no longer needed for job ${b.reference} on ${when}.` : `ClickBSL: booking ${b.reference} on ${when} has been cancelled.`;
       break;
     default: { // reminder
@@ -147,8 +149,8 @@ function content(m: any, b: any, cfg: any) {
       if (mins < 60) { // "join now", remote sessions only
         subject = `Starting in ${mins} minutes: join now`;
         lead = link ? `Your ${isPro ? "job" : pro + " session"} starts in ${mins} minutes (${when}). Use the button below to join.`
-                    : `Your ${isPro ? "job" : pro + " session"} starts in ${mins} minutes (${when}). Open the ClickBSL app or your portal to join.`;
-        sms = `ClickBSL: ${isPro ? `job with ${who}` : `your ${pro}`} starts in ${mins} min. ${link ? `Join now: ${link}` : "Open the ClickBSL app or your portal to join."}`;
+                    : `Your ${isPro ? "job" : pro + " session"} starts in ${mins} minutes (${when}). Open the ClickBSL app or your dashboard to join.`;
+        sms = `ClickBSL: ${isPro ? `job with ${who}` : `your ${pro}`} starts in ${mins} min. ${link ? `Join now: ${link}` : "Open the ClickBSL app or your dashboard to join."}`;
         break;
       }
       const h = mins / 60, d = h / 24;
@@ -159,14 +161,14 @@ function content(m: any, b: any, cfg: any) {
     }
   }
   const rows: [string, string][] = [["When", when], ["Where", where]];
-  if (b.duration_minutes) rows.push(["Length", `${Math.round(b.duration_minutes / 6) / 10} hours`]);
+  if (b.duration_minutes) rows.push(["Length", hoursText(b.duration_minutes)]);
   if (who && m.kind !== "requested" && !isStaff) rows.push([isPro ? "Client" : label(pro), who]);
   if (isStaff) rows.push(["Client", b.client_name || b.deaf_person_name || ""]);
   if (isPro && b.ask_for) rows.push(["Ask for", b.ask_for]);
   rows.push(["Reference", b.reference]);
   const middle = `${m.kind === "cancelled" && !isPro ? "" : `<table role="presentation" style="width:100%;font-size:15px">${rows.map(([k, v]) => `<tr><td style="padding:6px 0;color:#5a6b86;width:100px;vertical-align:top">${k}</td><td style="padding:6px 0;font-weight:bold">${esc(v)}</td></tr>`).join("")}</table>`}
     ${link && m.kind !== "cancelled" ? button(link, m.kind === "reminder" ? "Join now" : "Join the call") : ""}
-    ${portal ? `<p style="margin:14px 0 0"><a href="${esc(portal)}" style="color:#004899">${isStaff ? "Open the Bookings page" : isPro ? "Open your portal" : "See your bookings"}</a></p>` : ""}`;
+    ${portal ? `<p style="margin:14px 0 0"><a href="${esc(portal)}" style="color:#004899">${isStaff ? "Open the Bookings page" : isPro ? "Open your dashboard" : "See your bookings"}</a></p>` : ""}`;
   const html = wrap(subject, first, lead, middle, isStaff ? "Sent to the bookings team when a client changes a booking." : isPro ? "Need to change something? Reply to this message." : "Need to change something? Use Change on your bookings page, or reply to this message.");
   return { subject, html, sms: sms.slice(0, 600), push: { title: subject, body: sms.replace(/^ClickBSL( reminder)?: /, "") } };
 }

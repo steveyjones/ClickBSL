@@ -25,7 +25,8 @@ export default function Work() {
     if (!person) return;
     const nowIso = new Date().toISOString();
     const [o, j, d] = await Promise.all([
-      supabase.from('booking_offers').select(`id,expires_at,booking:bookings(${BOOKING_COLS})`).eq('interpreter_id', person.id).eq('status', 'sent'),
+      // offers come through my_offers(): the job details without the client's contact details
+      supabase.rpc('my_offers'),
       supabase.from('bookings').select(BOOKING_COLS).or(`interpreter_id.eq.${person.id},coworker_id.eq.${person.id}`)
         .gte('starts_at', nowIso).in('status', ['confirmed', 'in_progress']).order('starts_at').limit(50),
       supabase.from('bookings').select(BOOKING_COLS).eq('interpreter_id', person.id)
