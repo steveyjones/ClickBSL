@@ -134,7 +134,7 @@ declare pid uuid := coalesce(p_person, (private.me()).id);
 begin
   if pid is distinct from (private.me()).id and not private.is_staff() then raise exception 'not allowed'; end if;
   return coalesce((select jsonb_agg(jsonb_build_object('id', o.id, 'booking_id', o.booking_id, 'interpreter_id', o.interpreter_id, 'status', o.status,
-      'expires_at', o.expires_at, 'created_at', o.created_at,
+      'expires_at', o.expires_at, 'sent_at', o.sent_at, 'score', o.score, 'reasons', o.reasons,
       'booking', jsonb_build_object('id', b.id, 'reference', b.reference, 'status', b.status, 'service', b.service, 'support_type', b.support_type,
         'appointment_type', b.appointment_type, 'booking_purpose', b.booking_purpose, 'summary', b.summary,
         'starts_at', b.starts_at, 'start_date', b.start_date, 'start_time', b.start_time, 'duration_minutes', b.duration_minutes,
