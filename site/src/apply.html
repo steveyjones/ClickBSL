@@ -54,7 +54,8 @@ var AREAS=['Education - College','Education - University','Employment','Interpre
 var WORK=['In person','Remote','Instant video calls'];
 /* Positive Signs doesn't cover legal, mental health, social work, police or religious weddings, so they're not offered */
 var SPEC=['Medical','Education','Employment','Conference and events'];
-var MEMB=['NRCPD','NUBSLI','RBSLI','RSLI','TSLI'];
+/* each type sees only its own professional bodies (ANP = Association of Notetaking Professionals) */
+var MEMB={interpreter:['NRCPD','NUBSLI','ASLI','RBSLI','RSLI','TSLI'],csw:['ANP','NRCPD'],note_taker:['ANP','NRCPD']};
 var AVAIL=['Anytime','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday','Evenings','Half term/School holidays'];
 var T=null; /* 'interpreter' | 'csw' | 'note_taker' (note-takers follow the CSW rules) */
 var I=0;
@@ -92,8 +93,8 @@ function steps(){var csw=T==='csw'||T==='note_taker',ip=T==='interpreter',nt=T==
     boxes('work_types','How you would like to work',WORK,0)+
     boxes('specialisms','Specialisms',SPEC,0)+
     inp('travel_radius','How far will you travel? (miles)','number',0,{im:'numeric',min:0})+'</div>'});
-  s.push({k:'reg',n:'Registration',h:'<h3>Professional registration and memberships</h3><p class="sub">'+(ip?'For example your NRCPD registration.':'If you have any, for example NRCPD.')+'</p><div class="form">'+
-    boxes('memberships','Registrations and memberships you hold',MEMB,ip)+
+  s.push({k:'reg',n:'Registration',h:'<h3>Professional registration and memberships</h3><p class="sub">'+(ip?'For example your NRCPD registration, or ASLI membership.':'If you have any, for example ANP (Association of Notetaking Professionals) or NRCPD.')+'</p><div class="form">'+
+    boxes('memberships','Registrations and memberships you hold',MEMB[T]||MEMB.interpreter,ip)+
     '<div class="row2">'+inp('membership_number','Membership or registration number','text',ip)+inp('membership_expiry','Expiry date','date',ip)+'</div>'+
     file('membership_card','Membership card(s)',ip,{multi:1,hint:'You can choose more than one file.'})+
     '<label class="check"><input type="checkbox" name="has_additional" value="yes" id="ap-has-additional"> I have more registrations or memberships</label>'+
@@ -105,8 +106,8 @@ function steps(){var csw=T==='csw'||T==='note_taker',ip=T==='interpreter',nt=T==
   s.push({k:'dbs',n:'DBS',h:'<h3>Disclosure and Barring (DBS)</h3><p class="sub">'+(csw?'We need enhanced checks to meet safeguarding and contract requirements. Basic and standard certificates can’t be accepted.':'We need background checks to meet safeguarding and contract requirements.')+'</p><div class="form">'+
     (csw?radios('dbs_level','Which DBS certificate do you hold?',['Basic','Standard','Enhanced','None of the above'],1):'')+
     radios('dbs_update','Are you on the DBS Update Service?',['Yes','No'],1)+
-    file('dbs_certificate','DBS certificate'+(csw?' (Enhanced only)':''),ip)+
-    '<div class="row2">'+inp('dbs_number','DBS certificate number','text',ip)+inp('dbs_expiry','DBS expiry or renewal date','date',ip)+'</div></div>'});
+    file('dbs_certificate','DBS certificate'+(csw?' (Enhanced only)':''),1)+
+    '<div class="row2">'+inp('dbs_number','DBS certificate number','text',1)+inp('dbs_expiry','DBS expiry or renewal date','date',1)+'</div></div>'});
   s.push({k:'docs',n:'Documents',h:'<h3>Qualifications, CV and ID photo</h3><p class="sub">The photo is for your ClickBSL ID badge: head and shoulders, plain background.</p><div class="form">'+
     file('qualifications','Qualification certificates',1,{multi:1,hint:'You can choose more than one file.'})+file('cv','Latest CV',1)+file('id_photo','Photo for ID badge',1,{img:1})+
     (csw?file('passport','Photo of your passport',0,{img:1,hint:'Evidence of your right to work in the UK.'}):'')+'</div>'});
@@ -169,7 +170,7 @@ function validate(stepEl){var bad=[];
     if(!fs.querySelector('input:checked')){fs.setAttribute('aria-invalid','true');bad.push(fs.querySelector('input'))}});
   [].forEach.call(stepEl.querySelectorAll('input[type=file]'),function(x){
     [].forEach.call(x.files||[],function(f){if(f.size>MAXMB*1048576){x.setAttribute('aria-invalid','true');bad.push(x);err.textContent=f.name+' is larger than '+MAXMB+'MB.'}})});
-  if(S[I].k==='dbs'&&T!=='interpreter'){var lv=form.querySelector('input[name=dbs_level]:checked');if(lv&&lv.value!=='Enhanced'){/* allowed, flagged for the team */}}
+  if(S[I].k==='dbs'&&T!=='interpreter'){var lv=form.querySelector('input[name=dbs_level]:checked');if(lv&&lv.value!=='Enhanced'){bad.push(lv);lv.closest('fieldset').setAttribute('aria-invalid','true');err.textContent='CSW and note-taker work needs an Enhanced DBS certificate. If you don’t have one yet, please get in touch and we can talk it through.'}}
   return bad}
 form.addEventListener('change',function(e){
   if(e.target.name==='app_type'){T=e.target.value;render();}
