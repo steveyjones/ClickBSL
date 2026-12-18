@@ -49,3 +49,21 @@ for key, title, roles, slug in PAGES:
     (ROOT / f'pages/{slug}.html').write_text(html)
     (ROOT / f'ghl-snippets/{slug}.html').write_text(LOADER.format(title=title, repo=REPO, slug=slug))
     print('built', slug)
+
+# Interpreter portal demo (pages/interpreter-demo.html): the real interpreter portal with sample data and no
+# sign-in, linked from the website's app preview. src/lsp-demo.js swaps in the data; nothing reaches Supabase.
+DEMO_SB = ('const sb = { auth: { onAuthStateChange() {}, async getSession() { return { data: { session: null } }; }, async signOut() {} },'
+           ' from() { throw new Error("Not available in the demo."); }, rpc() { throw new Error("Not available in the demo."); } };')
+REAL_SB = "const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, storageKey: 'cbsl-auth', detectSessionInUrl: true } });"
+SIGNOUT = '<button class="ghost sm" data-act="refresh">Refresh</button><button class="ghost sm" data-act="signout">Sign out</button>'
+demo = shell
+for a, b in [('<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.46.1/dist/umd/supabase.min.js"></script>\n', ''),
+             ('Full-screen, live from Supabase.', 'A demo with sample data: nothing is saved.'),
+             (REAL_SB, DEMO_SB), (SIGNOUT, '<span class="b bl">Demo</span><button class="ghost sm" data-act="demo-reset">Start again</button>')]:
+    if a not in demo: raise SystemExit('shell.html changed; update the interpreter demo in build.py: ' + a[:50])
+    demo = demo.replace(a, b)
+demo = (demo.replace('__PORTAL_JS__', (ROOT / 'src/lsp.js').read_text() + '\n' + (ROOT / 'src/lsp-demo.js').read_text())
+            .replace('__PORTAL__', 'lsp').replace('__TITLE__', 'ClickBSL Interpreter Portal (demo)').replace('__ROLES__', json.dumps(['interpreter'])))
+(ROOT / 'pages/interpreter-demo.html').write_text(demo)
+(ROOT / 'ghl-snippets/interpreter-demo.html').write_text(LOADER.format(title='Interpreter Portal demo', repo=REPO, slug='interpreter-demo'))
+print('built interpreter-demo')

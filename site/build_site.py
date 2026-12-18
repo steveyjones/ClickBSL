@@ -35,6 +35,7 @@ V = {
   'BOOKING_FORM': '/start-here',  # merged Get started flow (2 Dec); /external-booking-form shows the same flow full screen
   'ORG_PORTAL': '/organisation-portal',
   'LSP_PORTAL': '/interpreter',
+  'LSP_DEMO': '/interpreter-demo',  # CRM page holding ghl-snippets/interpreter-demo.html (sample data, no sign-in)
   'CLIENT_PORTAL': '/client-portal',
   'FEEDBACK': 'https://connect.positivesigns.uk/widget/survey/tGMcwoUjkKtJHBfKcgHu',
   # CRM checkout pages (Main Website). Leave a value as '' to stop at a thank-you screen instead.
@@ -106,7 +107,7 @@ def app_demo_js():
             'var R=H.attachShadow({mode:"open"});R.innerHTML="<style>"+' + json.dumps(css) + '+"</style><div class=\\"ph\\"><div class=\\"scr\\" id=\\"scr\\"></div></div>";'
             'var CTAS=' + json.dumps({
                 'client': [['Get started', V['START']], ['How it works', '/#modes']],
-                'interp': [['Join as an interpreter', '/interpreters#apply'], ['Interpreter portal', V['LSP_PORTAL']]]}) + ';'
+                'interp': [['Join as an interpreter', '/interpreters#apply'], ['Try the interpreter portal', V['LSP_DEMO']]]}) + ';'
             'function CTA(r){var c=document.getElementById("cbapp-cta");if(!c)return;c.innerHTML=(CTAS[r]||[]).map(function(x,i){return \'<a class="btn \'+(i?"btn-outline":"btn-primary")+\'" href="\'+x[1]+\'">\'+x[0]+"</a>"}).join("")}'
             + '\n' + js + '\n})();</script>')
 
