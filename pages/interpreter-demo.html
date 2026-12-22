@@ -56,6 +56,7 @@ html,body{overflow:hidden!important;overscroll-behavior:none;max-width:100%}
 #cbsl .seg{display:inline-flex;background:#e9eef6;border-radius:10px;padding:3px}
 #cbsl .seg button{background:transparent;color:#04193f;padding:6px 14px}
 #cbsl .seg button.on{background:#fff;box-shadow:0 1px 3px rgba(4,25,63,.15)}
+#cbsl .tabn{display:inline-block;min-width:18px;padding:0 6px;border-radius:99px;background:#C2006A;color:#fff;font-size:11.5px;line-height:18px;text-align:center}
 #cbsl .bar{height:9px;background:#e9eef6;border-radius:99px;overflow:hidden}
 #cbsl .bar i{display:block;height:100%;background:#004899}
 #cbsl .hbar{display:grid;grid-template-columns:130px 1fr 60px;gap:10px;align-items:center;margin:7px 0}
@@ -70,13 +71,19 @@ html,body{overflow:hidden!important;overscroll-behavior:none;max-width:100%}
 #cbsl .sw::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:.15s}
 #cbsl .sw.on{background:#1a9e5c}#cbsl .sw.on::after{left:23px}
 #cbsl .stack>*+*{margin-top:16px}
+/* a panel on top of the page (Manage booking); the page behind stays where it was */
+#cbsl:has(.ov){overflow:hidden}
+#cbsl .ov{position:fixed;inset:0;z-index:50;display:flex;align-items:flex-start;justify-content:center;padding:28px 16px;background:rgba(4,25,63,.55)}
+#cbsl .ov-box{width:100%;max-width:980px;max-height:100%;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;box-shadow:0 20px 60px rgba(4,25,63,.35);outline:0;padding-top:0}
+#cbsl .ov-head{position:sticky;top:0;z-index:2;background:#fff;margin:0 -20px;padding:16px 20px 12px;border-bottom:1px solid #e2e8f2}
 #cbsl .card{overflow-x:auto}
 @media (max-width:900px){#cbsl .grid[style*="grid-template-columns"]{grid-template-columns:1fr!important}}
 @media (max-width:700px){#cbsl .top .pt{font-size:14px}#cbsl .tiles{grid-template-columns:1fr 1fr}#cbsl .tile .v{font-size:22px}#cbsl td,#cbsl th{padding:7px 6px}#cbsl .wrap{padding:16px}#cbsl .g2,#cbsl .g3{grid-template-columns:1fr}#cbsl .top{padding:10px 16px}#cbsl .top .who{display:none}}
 #cbsl #sup-card{scroll-margin-top:70px}#cbsl .top>*{min-width:0}#cbsl .grid>*{min-width:0}#cbsl .card,#cbsl .msg{overflow-wrap:anywhere}
 @media (max-width:600px){#cbsl .top{gap:8px;padding:8px 12px}#cbsl .top img{height:22px}#cbsl .top .pt{display:none}#cbsl .top button.sm{padding:7px 10px}#cbsl .wrap{padding:12px}#cbsl .card{padding:14px}
 #cbsl #sup-card .grid{grid-template-columns:1fr!important}#cbsl #sup-card .grid>button{width:100%;min-height:64px}#cbsl #sup-card .sup-call{min-height:84px;font-size:17px}
-#cbsl #sup-card .row>button{flex:1 1 auto;min-height:48px}}
+#cbsl #sup-card .row>button{flex:1 1 auto;min-height:48px}
+#cbsl .ov{padding:0}#cbsl .ov-box{height:100%;border-radius:0;border:0;padding-top:0;padding-bottom:calc(24px + env(safe-area-inset-bottom))}#cbsl .ov-head{margin:0 -14px;padding:12px 14px 10px}}
 </style>
 <div id="cbsl"><div class="wrap"><p class="muted">Loading…</p></div></div>
 <script>
@@ -413,11 +420,18 @@ function draw() {
   if (S.pw) { root.innerHTML = pwView(); root.querySelector('#cb-newpass')?.focus(); return; }
   if (S.err) { root.innerHTML = frame(`<div class="msg err">Couldn't load data: ${esc(S.err)}</div>`); return; }
   if (!S.data) { root.innerHTML = frame('<p class="muted">Loading…</p>'); return; }
-  const y = root.scrollTop;
+  const y = root.scrollTop, ov = root.querySelector('.ov-box'), oy = ov ? ov.scrollTop : 0, at = ov && ov.contains(document.activeElement) ? document.activeElement : null;
   root.innerHTML = frame(VIEW(S.data));
   // wide tables scroll sideways on phones instead of squashing the page
   root.querySelectorAll('table').forEach(t => { if (!t.parentElement.classList.contains('tscroll')) { const w = document.createElement('div'); const n = t.rows[0]?.cells.length || 0; w.className = 'tscroll' + (n >= 6 ? ' wide wider' : n >= 4 ? ' wide' : ''); t.replaceWith(w); w.appendChild(t); } });
   root.scrollTop = y;
+  // an open panel keeps its place, and the box being typed in, through a redraw
+  const nov = root.querySelector('.ov-box');
+  if (nov) {
+    nov.scrollTop = oy;
+    const el = (at && at.id && nov.querySelector('#' + CSS.escape(at.id))) || nov; el.focus({ preventScroll: true });
+    if (el !== nov && at.selectionStart != null) try { el.setSelectionRange(at.selectionStart, at.selectionEnd); } catch (e) { /* not a text box */ }
+  }
   // a BSL video being recorded keeps its live preview through a redraw
   if (S.vid && S.vid.stream) { const live = root.querySelector('#vid-live'); if (live) live.srcObject = S.vid.stream; }
 }
