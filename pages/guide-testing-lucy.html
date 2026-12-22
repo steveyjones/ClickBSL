@@ -1,0 +1,261 @@
+<!-- ClickBSL quick tester pack for Lucy, bookings team (Demos and Helps > Guide - Testing (Lucy)). Loaded live by ghl-snippets/guide-testing-lucy.html. Edit here, commit, live in ~5 min. -->
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+#cbtr{color-scheme:light;position:fixed!important;inset:0!important;z-index:2147483000;overflow-y:auto;overflow-x:hidden;scroll-padding-top:72px;
+--ink:#04193F;--bg:#fff;--mist:#F2F5FB;--blue:#004899;--pink:#E6007E;--pinkt:#C2006A;--muted:#4A5878;--line:#d9e1ef;--ok:#0f7a4a;
+margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Montserrat,"Segoe UI",Arial,sans-serif}
+#cbtr *{box-sizing:border-box;min-width:0}
+#cbtr a{color:var(--blue);font-weight:600}
+#cbtr h1,#cbtr h2,#cbtr h3{line-height:1.1;margin:0 0 .4em}
+#cbtr h2{font-size:clamp(26px,3.4vw,38px);font-weight:800}
+#cbtr h3{font-size:19px;font-weight:700}
+#cbtr p{margin:0 0 1em;max-width:70ch}
+#cbtr .band{padding:clamp(32px,5vw,68px) max(5vw,16px)}
+#cbtr .in{max-width:1180px;margin:0 auto}
+#cbtr .muted{color:var(--muted)}
+#cbtr .small{font-size:14px}
+#cbtr .mist{background:var(--mist)}
+/* hero */
+#cbtr .hero{background:#04193F;color:#fff;padding-top:22px}
+#cbtr .hero .top{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:clamp(24px,4vw,44px)}
+#cbtr .hero .top img{height:30px;width:auto}
+#cbtr .hero .tag{font-size:14px;color:#c9d6f2}
+#cbtr .hero h1{font-size:clamp(34px,5vw,54px);font-weight:800;color:#fff;max-width:18ch}
+#cbtr .hero p{color:#dbe4f7;font-size:17px}
+#cbtr .btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}
+#cbtr .btn{display:inline-flex;align-items:center;min-height:44px;padding:10px 18px;border-radius:999px;background:var(--pink);color:#fff;text-decoration:none;font-weight:700;font-size:15px;border:0;cursor:pointer;font-family:inherit}
+#cbtr .btn.alt{background:transparent;border:2px solid #fff}
+#cbtr .btn.blue{background:var(--blue)}
+#cbtr .btn.ghost{background:#fff;color:var(--blue);border:2px solid var(--blue)}
+#cbtr :focus-visible{outline:3px solid #7fb2ff;outline-offset:2px}
+#cbtr .promise{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-top:28px}
+#cbtr .promise div{background:#0b2552;border-radius:14px;padding:14px 16px;font-size:15px;color:#e8eefb}
+#cbtr .promise b{display:block;color:#fff;font-size:22px;font-weight:800}
+/* nav */
+#cbtr .nav{position:sticky;top:0;z-index:5;background:#fff;border-bottom:1px solid var(--line)}
+#cbtr .nav .scroll{display:flex;gap:4px;max-width:1180px;margin:0 auto;padding:8px max(5vw,16px);overflow-x:auto}
+#cbtr .nav a{flex:none;padding:8px 12px;border-radius:999px;text-decoration:none;font-size:14px;color:var(--ink)}
+#cbtr .nav a:hover{background:var(--mist)}
+/* loop */
+#cbtr .loop{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:22px;counter-reset:l}
+#cbtr .stop{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px;position:relative}
+#cbtr .stop .n{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--pink);color:#fff;font-weight:800;margin-bottom:8px}
+#cbtr .stop b{display:block;font-size:15.5px;line-height:1.25;margin-bottom:4px}
+#cbtr .stop span{display:block;font-size:13.5px;color:var(--muted);line-height:1.45}
+#cbtr .stop em{display:inline-block;margin-top:8px;font-style:normal;font-size:12px;font-weight:700;background:var(--mist);color:var(--blue);border-radius:999px;padding:2px 9px}
+#cbtr .edges{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-top:16px}
+#cbtr .edge{border-left:4px solid var(--blue);background:#fff;border-radius:0 14px 14px 0;padding:12px 14px;font-size:14.5px}
+#cbtr .edge b{display:block}
+/* dashboards table */
+#cbtr .dash{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px;margin-top:18px}
+#cbtr .dcard{border:1px solid var(--line);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:6px}
+#cbtr .dcard .who{font-size:12.5px;font-weight:700;color:var(--pinkt);text-transform:uppercase;letter-spacing:.04em}
+#cbtr .dcard p{font-size:14.5px;margin:0}
+#cbtr .dcard a{margin-top:auto;font-size:14.5px}
+/* week */
+#cbtr .week{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-top:20px}
+#cbtr .day{background:#fff;border-radius:16px;padding:16px;border:2px solid transparent;cursor:pointer;text-align:left;font:inherit;color:inherit}
+#cbtr .day:hover{border-color:var(--line)}
+#cbtr .day .d{font-size:12.5px;font-weight:800;color:var(--pinkt);text-transform:uppercase;letter-spacing:.04em}
+#cbtr .day b{display:block;font-size:17px;margin:4px 0}
+#cbtr .day span{font-size:14px;color:var(--muted);display:block}
+#cbtr .day .bar{height:6px;border-radius:6px;background:var(--mist);margin-top:10px;overflow:hidden}
+#cbtr .day .bar i{display:block;height:100%;background:var(--ok);width:0}
+#cbtr .day.on{border-color:var(--pink)}
+/* sign in */
+#cbtr .steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-top:16px}
+#cbtr .step{background:var(--mist);border-radius:16px;padding:16px}
+#cbtr .step .n{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--blue);color:#fff;font-weight:800;margin-bottom:8px}
+#cbtr .step p{font-size:14.5px;margin:0}
+/* module */
+#cbtr .tabs{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+#cbtr .tab{border:2px solid var(--line);background:#fff;border-radius:999px;padding:8px 14px;font:600 14.5px Montserrat,sans-serif;color:var(--ink);cursor:pointer}
+#cbtr .tab[aria-selected=true]{border-color:var(--pink);background:#fdeaf3}
+#cbtr .tab .tk{color:var(--ok);font-weight:800}
+#cbtr .mod{margin-top:22px;display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.3fr);gap:clamp(18px,3vw,36px)}
+#cbtr .mhead{grid-column:1/-1}
+#cbtr .mhead .meta{display:flex;gap:8px;flex-wrap:wrap;font-size:13px;font-weight:700;margin-bottom:8px}
+#cbtr .mhead .meta span{background:var(--mist);border-radius:999px;padding:2px 10px}
+#cbtr .why{font-size:18px;max-width:62ch}
+#cbtr .know{background:var(--mist);border-radius:18px;padding:18px 20px}
+#cbtr .know h3{font-size:16px;text-transform:uppercase;letter-spacing:.04em;color:var(--pinkt)}
+#cbtr .know ol{margin:0;padding-left:20px}
+#cbtr .know li{margin-bottom:10px;font-size:15px}
+#cbtr .know li b{display:block}
+#cbtr .deeper{margin-top:14px;font-size:14.5px}
+#cbtr .deeper a{display:inline-block;margin:4px 10px 0 0}
+#cbtr .tries h3{font-size:16px;text-transform:uppercase;letter-spacing:.04em;color:var(--pinkt)}
+#cbtr .sc{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin-bottom:10px}
+#cbtr .sc.done{border-color:var(--ok);background:#f1fbf5}
+#cbtr .sc input{width:24px;height:24px;margin:2px 0 0;accent-color:#E6007E;cursor:pointer}
+#cbtr .sc label{font-weight:700;font-size:16.5px;cursor:pointer}
+#cbtr .sc .meta{grid-column:2;font-size:13px;color:var(--muted);display:flex;gap:8px;flex-wrap:wrap}
+#cbtr .sc .meta span{background:var(--mist);border-radius:999px;padding:1px 9px;font-weight:600}
+#cbtr .sc ol{grid-column:2;margin:6px 0 0;padding-left:20px;font-size:14.5px}
+#cbtr .sc ol li{margin-bottom:3px}
+#cbtr .sc .exp{grid-column:2;font-size:14px;margin-top:6px;padding:8px 12px;border-radius:10px;background:var(--mist)}
+#cbtr .sc .exp b{color:var(--ok)}
+#cbtr .look{grid-column:1/-1;background:#fdeaf3;border-radius:12px;padding:10px 14px;font-size:14.5px}
+#cbtr .check{grid-column:1/-1;border:2px dashed var(--blue);border-radius:16px;padding:14px 18px;font-size:15px}
+#cbtr .check b{color:var(--blue)}
+#cbtr .next{grid-column:1/-1;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+/* rules */
+#cbtr .rgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px;margin-top:18px}
+#cbtr .rule{background:#fff;border-radius:16px;padding:18px;font-size:15px}
+#cbtr .rule.no{box-shadow:inset 0 0 0 2px var(--pink)}
+#cbtr .rule .k{font-weight:800;font-size:13px;color:var(--pinkt);margin-bottom:4px}
+#cbtr .rule.yes .k{color:var(--ok)}
+#cbtr .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+#cbtr .chip{background:var(--mist);border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-size:13.5px;font-weight:600}
+/* glossary */
+#cbtr .gl{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px 24px;margin-top:16px}
+#cbtr .gl div{border-top:1px solid var(--line);padding-top:8px;font-size:14.5px}
+#cbtr .gl b{display:block;font-size:15.5px}
+#cbtr #gq{width:100%;max-width:360px;min-height:44px;border:1px solid var(--line);border-radius:999px;padding:8px 16px;font:inherit}
+/* report */
+#cbtr .report{background:#04193F;color:#fff}
+#cbtr .report h2{color:#fff}
+#cbtr .report p{color:#dbe4f7}
+#cbtr .rg{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;margin-top:16px}
+#cbtr .f{display:flex;flex-direction:column;gap:12px}
+#cbtr .f label{font-size:14px;font-weight:700;color:#fff;display:flex;flex-direction:column;gap:5px}
+#cbtr .f select,#cbtr .f textarea,#cbtr .f input{font:inherit;font-size:15px;border-radius:10px;border:0;padding:10px 12px;min-height:44px}
+#cbtr .f textarea{min-height:84px;resize:vertical}
+#cbtr pre{white-space:pre-wrap;background:#0b2552;color:#e8eefb;border-radius:14px;padding:14px;font:13.5px/1.5 ui-monospace,Menlo,monospace;margin:0}
+#cbtr footer{padding:24px max(5vw,16px);font-size:13px;color:var(--muted)}
+@media(max-width:820px){#cbtr .mod,#cbtr .rg{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){#cbtr *{transition:none!important;scroll-behavior:auto!important}}
+/* quick pack */
+#cbtr .jr{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-top:22px}
+#cbtr .grp{margin-top:30px}
+#cbtr .grp h3{font-size:22px;margin-bottom:4px}
+#cbtr .grp .sc{background:#fff;max-width:900px}
+#cbtr .sc .rep{grid-column:2;justify-self:start;margin-top:8px;background:none;border:0;padding:6px 0;min-height:32px;color:var(--blue);font:600 14px Montserrat,sans-serif;text-decoration:underline;cursor:pointer}
+#cbtr .prog{display:flex;align-items:center;gap:14px;max-width:900px;margin-top:14px;font-weight:700}
+#cbtr .prog .bar{flex:1;height:10px;border-radius:10px;background:#dfe6f3;overflow:hidden}
+#cbtr .prog .bar i{display:block;height:100%;width:0;background:var(--ok)}
+</style>
+
+<div id="cbtr">
+<header class="band hero"><div class="in">
+ <div class="top"><img src="https://raw.githubusercontent.com/steveyjones/ClickBSL/main/assets/brand/clickbsl-logo-white-800.png" alt="ClickBSL"><span class="tag">Quick tester pack · for Lucy</span></div>
+ <h1>Hi Lucy, please try to break our bookings.</h1>
+ <p>You'll follow one booking all the way through: ask for it as a client, then fill it as the bookings team. After that there are a few quick checks. You're testing the system, not the other way round, so if something is confusing, that's a useful find.</p>
+ <div class="btns"><a class="btn" href="#signin">1. Sign in</a><a class="btn alt" href="#tests">2. Start the tests</a></div>
+ <div class="promise">
+  <div><b>About an hour</b>Ten short tests. Stop and come back whenever you like; your ticks are saved in this browser.</div>
+  <div><b>Pretend clients</b>Booking messages are in test mode, so nothing you do for them reaches a real client or interpreter.</div>
+  <div><b>Before 4 January</b>That's go-live, so anything you spot now can be put right first.</div>
+ </div>
+ <p class="small" style="margin-top:20px">Please keep this within the small testing group for now.</p>
+</div></header>
+
+<nav class="nav" aria-label="Sections"><div class="scroll"><a href="#links">Your links</a><a href="#signin">Signing in</a><a href="#rules">Ground rules</a><a href="#tests">The tests</a><a href="#report">Report something</a></div></nav>
+
+<section class="band" id="links"><div class="in">
+ <h2>Your three links</h2>
+ <div class="dash">
+  <div class="dcard"><span class="who">Your main one</span><h3>Bookings dashboard</h3><p>Where requests arrive, get matched with an interpreter, CSW or note-taker, and are confirmed.</p><a href="https://pages.clickbsl.com/preview/RbgpmRzXmhmXUh2GkwZO" target="_blank" rel="noopener">Open the Bookings dashboard</a></div>
+  <div class="dcard"><span class="who">What clients fill in</span><h3>Booking form</h3><p>The public form for asking for support. No sign-in needed.</p><a href="https://pages.clickbsl.com/preview/yLmjyzG2ycc0YbNzBGEa" target="_blank" rel="noopener">Open the booking form</a></div>
+  <div class="dcard"><span class="who">What clients see afterwards</span><h3>My Bookings</h3><p>A client's own page, where they check, change or cancel what they've booked.</p><a href="https://pages.clickbsl.com/preview/rBuS0uHEdkuNoycFWSIb" target="_blank" rel="noopener">Open My Bookings</a></div>
+ </div>
+ <p class="small muted" style="margin-top:14px">Want the background first? Read <a href="https://pages.clickbsl.com/preview/tyuXWevGAmfzjHZ92jxe" target="_blank" rel="noopener">How bookings work</a>. You don't need it to start.</p>
+</div></section>
+
+<section class="band mist" id="signin"><div class="in">
+ <h2>Signing in: four steps, once</h2>
+ <p>Staff accounts protect clients' details, so they use a password plus a code from an app on your phone. Allow five minutes, with your phone and your work inbox to hand.</p>
+ <div class="steps">
+  <div class="step"><div class="n">1</div><h3>Open Bookings</h3><p>Open the <a href="https://pages.clickbsl.com/preview/RbgpmRzXmhmXUh2GkwZO" target="_blank" rel="noopener">Bookings dashboard</a> on a laptop. Type your ClickBSL work email, then press <b>Email me a sign-in code instead</b>, as you have no password yet.</p></div>
+  <div class="step"><div class="n">2</div><h3>Type the emailed code</h3><p>It comes from <b>ClickBSL Team</b>. Check Junk if it's slow.</p></div>
+  <div class="step"><div class="n">3</div><h3>Add the authenticator</h3><p>Install Google Authenticator or Microsoft Authenticator on your phone. Press <b>Set up</b>, scan the QR code and type the 6-digit code.</p></div>
+  <div class="step"><div class="n">4</div><h3>Choose a password</h3><p>At least 10 characters. From then on it's email and password, then the 6-digit code.</p></div>
+ </div>
+ <p class="small" style="margin-top:16px"><b>My Bookings</b> uses the same sign-in, but opens on "Enter your email". Press <i>ClickBSL staff: sign in with your password</i> underneath.</p>
+</div></section>
+
+<section class="band" id="rules"><div class="in">
+ <h2>Ground rules</h2>
+ <p>This is the real system, so you'll see real clients too. Look around freely, but only create or change things for these pretend people.</p>
+ <div class="rgrid">
+  <div class="rule yes mist"><div class="k">Use these clients</div>Type "demo" in the client box to find them.<div class="chips"><span class="chip">Alex Tester (demo)</span><span class="chip">Jo Hart (demo)</span><span class="chip">Priya Demo</span><span class="chip">Tom Demo</span><span class="chip">Aisha Demo</span></div></div>
+  <div class="rule yes mist"><div class="k">Use this interpreter</div>Only send offers to, or assign:<div class="chips"><span class="chip">Steve Test</span></div><p class="small muted" style="margin:8px 0 0">Everyone else in the list may be a real person. Sam Reid (demo) is pretend too, but the documents have run out, which is one of the tests.</p></div>
+  <div class="rule yes mist"><div class="k">You as a client</div>On the booking form use your <b>ClickBSL work email</b>, and your name <b>exactly as it shows at the top right</b> of the Bookings dashboard. That links the booking to your My Bookings. Leave the mobile box empty.</div>
+  <div class="rule no"><div class="k">Please don't</div><ul style="margin:0;padding-left:18px">
+   <li>Change <b>Sending</b> under Booking messages, or press <b>Send anyway</b>.</li>
+   <li>Approve timesheets, record payments, or press <b>Approve &amp; add</b> on an application.</li>
+   <li>Switch on <b>Go online for BSL video calls</b>. Real clients could call you.</li>
+   <li>Book for a new caller with a real person's email or phone.</li></ul></div>
+ </div>
+ <p class="small" style="margin-top:16px"><b>Emails:</b> booking confirmations are held while we test, so don't expect them. You may still get one "we've got your request" email after using the booking form.</p>
+</div></section>
+
+<section class="band mist" id="tests"><div class="in">
+ <h2>The tests</h2>
+ <p>Do 1 to 6 in order, because they follow the same booking. The rest can be done in any order. Tick each one when you've tried it, even if it went wrong.</p>
+ <div class="prog"><span id="pn"></span><div class="bar"><i id="pb"></i></div></div>
+ <div id="list"></div>
+</div></section>
+
+<section class="band report" id="report"><div class="in">
+ <h2>Tell us what you found</h2>
+ <p>Fill this in for anything wrong, slow or confusing, press Copy, and paste it into an email to Steve. A screenshot helps.</p>
+ <div class="rg">
+  <div class="f">
+   <label>Where were you?<select id="r-where"><option>Bookings dashboard</option><option>Booking form</option><option>My Bookings</option><option>Signing in</option><option>This tester pack</option></select></label>
+   <label>Which test<select id="r-test"></select></label>
+   <label>What kind of thing is it?<select id="r-sev"><option>Something didn't work</option><option>A question</option><option>Something was confusing</option><option>An idea</option></select></label>
+   <label>What I was doing<textarea id="r-did"></textarea></label>
+   <label>What I expected, and what happened<textarea id="r-what"></textarea></label>
+   <label>Booking reference, if any<input id="r-ref" placeholder="CBSL-…"></label>
+   <div class="btns" style="margin-top:0"><button class="btn" id="r-copy" type="button">Copy</button><button class="btn alt" id="r-clear" type="button">Start a new one</button></div>
+  </div>
+  <div><div class="small" style="color:#c9d6f2;margin-bottom:6px">Preview</div><pre id="r-out"></pre></div>
+ </div>
+</div></section>
+<footer>ClickBSL tester pack, December 2026. Practice bookings stay in the system and don't reach real clients while messages are in test mode.</footer>
+
+<script>
+{
+const T = [
+ { g:'Follow one booking, start to finish', d:'The whole booking journey, from both sides.', x:[
+  ['Sign in','Bookings dashboard','5 min',['Follow the four sign-in steps above.','Press Sign out (top right), then sign back in with your email, password and phone code.'],'The Bookings dashboard opens with your name at the top right.'],
+  ['Ask for an interpreter, as a client','Booking form','5 min',['Open the booking form. Under "Online, booked ahead" choose BSL interpreter.','It\'s for you, for Work, then Meeting. Add a short summary.','Pick a weekday <b>at least a week from today</b>, any start time, 1 hour, just this once.','ClickBSL video, anyone available, and "I\'ll pay myself".','Use your name as it shows in Bookings, and your ClickBSL work email. Check it, agree, and press Send booking request.'],'"Request sent", with a reference starting CBSL-. Write it down. Was any question unclear, or hard for a Deaf client?'],
+  ['Find it in Bookings','Bookings dashboard','2 min',['Press Refresh (top right).','Find your reference in the Unfilled queue and click it.'],'The date, length and summary match what you typed, and a list of possible interpreters appears on the right.'],
+  ['Change it, as the client','My Bookings, then Bookings','5 min',['Open My Bookings and find the booking under Upcoming.','Press Change, move the start time by 30 minutes and press Save changes.','Go back to Bookings and press Refresh.'],'Bookings shows the new time, and lists it under "Changed by clients". Press Got it to clear it.'],
+  ['Offer it, then assign it','Bookings dashboard','5 min',['Click your booking in the Unfilled queue. Tick <b>Steve Test</b> only, and press Send offers.','Now pretend Steve Test has rung to say yes. Press Assign now on the same row and note how they agreed.'],'It leaves the Unfilled queue and appears under "Confirmed, next 14 days" (if it\'s within 14 days).'],
+  ['Check it and cancel it, as the client','My Bookings','3 min',['Press Refresh. Steve Test should now be named on your booking.','Press Cancel, add a reason and confirm.','Refresh Bookings too.'],'It moves to Past and cancelled in My Bookings, and drops off the confirmed list in Bookings.'] ] },
+ { g:'Quick checks', d:'Everyday things a booking person does.', x:[
+  ['Take a phone booking','Bookings dashboard','5 min',['Press + New booking. In "Client on file" type "demo" and choose Alex Tester (demo).','Remote, Work, Meeting, a one-line summary, a weekday next week, 1 hour.','Leave Assign now as "Not yet" and press Create booking.'],'A green message with a CBSL- reference, and the booking is in the Unfilled queue. Leave it there and send Steve the reference: one-off bookings can\'t be cancelled from this screen yet.'],
+  ['See if the rules catch you out','Bookings dashboard','5 min',['Press + New booking for Jo Hart (demo), BSL interpreter, next week. Change the length to 2 hours and look at "Interpreters needed".','Change Support to CSW and look again.','Set Support back to BSL interpreter, then open the Assign now list and find Sam Reid (demo).','Press Cancel at the top of the form. Don\'t create it.'],'A 2-hour interpreter booking needs two people; a CSW works alone. Sam can\'t be picked, and the list says why.'],
+  ['Make a booking that repeats, then stop it','Bookings dashboard','5 min',['Press + New booking for Priya Demo, remote, 1 hour, next week. Set Repeats to every week, 3 sessions in total. Leave Assign now as "Not yet" and create it.','Find it under Repeating bookings.','Press Cancel the rest and type "test" as the reason.'],'Three sessions are made, each with its own reference, and all three disappear from the queue when you cancel.'],
+  ['Have a look round','Bookings dashboard','5 min',['Without changing anything, look at Funding alerts, Timesheets in, Help & support and Booking messages.','Open Applications, under Interpreters, CSWs & note-takers.'],'You can guess what each part is for. Tell us about any word or number that made you stop and think.'] ] },
+];
+const F = T.flatMap(g => g.x), K = 'cbsl-tester-lucy-v1', $ = id => document.getElementById(id);
+let st = {};
+try { st = JSON.parse(localStorage.getItem(K) || '{}') || {}; } catch (e) { st = {}; }
+const save = () => { try { localStorage.setItem(K, JSON.stringify(st)); } catch (e) {} };
+const prog = () => { const n = F.filter((_, i) => st[i]).length; $('pn').textContent = `${n} of ${F.length} done`; $('pb').style.width = 100 * n / F.length + '%'; };
+let n = 0;
+$('list').innerHTML = T.map(g => `<div class="grp"><h3>${g.g}</h3><p class="muted">${g.d}</p>${g.x.map(x => { const i = n++; return `<div class="sc${st[i] ? ' done' : ''}"><input type="checkbox" id="t${i}" data-t="${i}" ${st[i] ? 'checked' : ''}><label for="t${i}">${i + 1}. ${x[0]}</label><div class="meta"><span>${x[1]}</span><span>${x[2]}</span></div><ol>${x[3].map(s => `<li>${s}</li>`).join('')}</ol><div class="exp"><b>What should happen:</b> ${x[4]}</div><button class="rep" type="button" data-rep="${i}">Report something about this test</button></div>`; }).join('')}</div>`).join('');
+prog();
+const sel = $('r-test');
+sel.innerHTML = '<option>Not a particular test</option>' + F.map((x, i) => `<option>${i + 1}. ${x[0]}</option>`).join('');
+const v = id => $(id).value.trim();
+const build = () => `ClickBSL testing: Lucy\n\nWhere: ${v('r-where')}\nTest: ${v('r-test')}\nType: ${v('r-sev')}\n\nWhat I was doing:\n${v('r-did') || '–'}\n\nWhat I expected, and what happened:\n${v('r-what') || '–'}\n\nBooking reference: ${v('r-ref') || 'none'}\nWhen: ${new Date().toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`;
+const paint = () => { $('r-out').textContent = build(); };
+['r-where', 'r-test', 'r-sev', 'r-did', 'r-what', 'r-ref'].forEach(id => $(id).addEventListener('input', paint));
+paint();
+$('list').addEventListener('change', e => { const i = e.target.dataset.t; if (i === undefined) return; st[i] = e.target.checked; e.target.closest('.sc').classList.toggle('done', e.target.checked); save(); prog(); });
+$('list').addEventListener('click', e => { const b = e.target.closest('[data-rep]'); if (!b) return; const i = +b.dataset.rep; sel.selectedIndex = i + 1; const w = F[i][1].split(',')[0]; $('r-where').value = w; paint(); $('report').scrollIntoView({ behavior: 'smooth', block: 'start' }); $('r-did').focus({ preventScroll: true }); });
+const cp = $('r-copy');
+cp.addEventListener('click', async () => {
+ try { await navigator.clipboard.writeText(build()); cp.textContent = 'Copied'; }
+ catch (e) { const r = document.createRange(); r.selectNodeContents($('r-out')); const s = getSelection(); s.removeAllRanges(); s.addRange(r); cp.textContent = 'Selected: press Ctrl+C'; }
+ setTimeout(() => { cp.textContent = 'Copy'; }, 2500);
+});
+$('r-clear').addEventListener('click', () => { ['r-did', 'r-what', 'r-ref'].forEach(id => { $(id).value = ''; }); paint(); });
+document.querySelectorAll('#cbtr a[href^="#"]').forEach(a => a.addEventListener('click', e => { const t = document.getElementById(a.getAttribute('href').slice(1)); if (t) { e.preventDefault(); t.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }));
+}
+</script>
+</div>
