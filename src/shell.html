@@ -1,0 +1,798 @@
+<!-- ClickBSL __TITLE__ — paste into a CRM page as a Custom Code element. Full-screen, live from Supabase. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.46.1/dist/umd/supabase.min.js"></script>
+<style>
+/* the dashboard covers the CRM page and scrolls itself, so the page behind must never scroll or pan sideways (iPhone) */
+html,body{overflow:hidden!important;overscroll-behavior:none;max-width:100%}
+.ue-sidebar-container{display:none!important} /* CRM's hidden off-screen sidebar: on iPhone it lets the page slide sideways */
+#cbsl{touch-action:pan-y pinch-zoom;overscroll-behavior:contain}
+@media (max-width:700px){#cbsl input,#cbsl select,#cbsl textarea{font-size:16px!important}} /* stops iPhone zooming in when you tap a box */
+#cbsl{color-scheme:light;position:fixed!important;inset:0!important;z-index:2147483000;width:auto!important;max-width:100%!important;height:100vh;height:100dvh;margin:0!important;overflow-y:auto;overflow-x:hidden;box-sizing:border-box;background:#f3f6fb;font-family:Montserrat,system-ui,sans-serif;color:#04193f;font-size:14px;line-height:1.45}
+#cbsl *{box-sizing:border-box}
+#cbsl .top{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:16px;padding:12px 28px;background:#fff;color:#04193f;border-bottom:3px solid #E6007E;box-shadow:0 2px 10px rgba(4,25,63,.06)}
+#cbsl .top img{height:30px}
+#cbsl .top button,#cbsl .top a{white-space:nowrap}
+#cbsl .top .pt{font-weight:700;font-size:16px}
+#cbsl .top .sp{flex:1}
+#cbsl .top .who{font-size:13px;color:#5a6b86}
+#cbsl .wrap{max-width:1600px;margin:0 auto;padding:24px 28px 60px}
+#cbsl h1{font-size:24px;margin:0 0 4px;font-weight:800}
+#cbsl h2{font-size:16px;margin:0 0 12px;font-weight:700}
+#cbsl .muted{color:#5a6b86}
+#cbsl .small{font-size:12px}
+#cbsl .row{display:flex;gap:16px;flex-wrap:wrap;align-items:center}
+#cbsl .grid{display:grid;gap:16px}
+#cbsl .g2{grid-template-columns:repeat(auto-fit,minmax(420px,1fr))}
+#cbsl .g3{grid-template-columns:repeat(auto-fit,minmax(320px,1fr))}
+#cbsl .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin:18px 0}
+#cbsl .tile{background:#fff;border-radius:14px;padding:16px 18px;border:1px solid #e2e8f2;position:relative}
+#cbsl .tile .l{font-size:12px;color:#5a6b86;font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+#cbsl .tile .v{font-size:28px;font-weight:800;margin-top:4px}
+#cbsl .tile .s{font-size:12px;color:#5a6b86}
+#cbsl .tile.rag-g{border-left:5px solid #1a9e5c}#cbsl .tile.rag-a{border-left:5px solid #e8a317}#cbsl .tile.rag-r{border-left:5px solid #d43b3b}
+#cbsl .card{background:#fff;border-radius:14px;padding:18px 20px;border:1px solid #e2e8f2}
+#cbsl table{width:100%;border-collapse:collapse}
+#cbsl .grid label>input:not([type=checkbox]):not([type=radio]),#cbsl .grid label>select{max-width:100%;box-sizing:border-box}
+#cbsl .tscroll{overflow-x:auto;-webkit-overflow-scrolling:touch;max-width:100%;background:linear-gradient(to right,#fff 30%,rgba(255,255,255,0)),linear-gradient(to right,rgba(255,255,255,0),#fff 70%) 100% 0,radial-gradient(farthest-side at 0 50%,rgba(4,25,63,.18),transparent),radial-gradient(farthest-side at 100% 50%,rgba(4,25,63,.18),transparent) 100% 0;background-repeat:no-repeat;background-size:40px 100%,40px 100%,14px 100%,14px 100%;background-attachment:local,local,scroll,scroll}
+@media (max-width:900px){#cbsl .tscroll.wide>table{min-width:600px}#cbsl .tscroll.wider>table{min-width:880px}}
+#cbsl th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:#5a6b86;padding:8px 10px;border-bottom:1px solid #e2e8f2;white-space:nowrap}
+#cbsl td{padding:9px 10px;border-bottom:1px solid #eef2f8;vertical-align:top}
+#cbsl table+*,#cbsl .tscroll+*{margin-top:14px}
+#cbsl table+p,#cbsl .tscroll+p,#cbsl table+.note,#cbsl .tscroll+.note{margin-bottom:0;line-height:1.5}
+#cbsl tr.sel td{background:#eaf1fb}
+#cbsl tr.click{cursor:pointer}#cbsl tr.click:hover td{background:#f6f9fd}
+#cbsl .b{display:inline-block;padding:2px 9px;border-radius:99px;font-size:11px;font-weight:700;background:#e9eef6;color:#04193f;white-space:nowrap}
+#cbsl .b.g{background:#dcf3e6;color:#11673d}#cbsl .b.a{background:#fdf0d5;color:#8a5a00}#cbsl .b.r{background:#fbe0e0;color:#9b1f1f}#cbsl .b.m{background:#fde0ef;color:#a1005a}#cbsl .b.bl{background:#dfeaf8;color:#004899}
+#cbsl button,#cbsl .btn{font:inherit;font-weight:700;border:0;border-radius:10px;padding:9px 16px;cursor:pointer;background:#004899;color:#fff;text-decoration:none;display:inline-block}
+#cbsl button.sec{background:#e9eef6;color:#04193f}#cbsl button.mag{background:#E6007E}#cbsl button.ghost{background:#fff;color:#04193f;border:1px solid #cfd8e6}
+#cbsl button.sm{padding:5px 11px;font-size:12px;border-radius:8px}
+#cbsl button:disabled{opacity:.5;cursor:default}
+#cbsl input,#cbsl select,#cbsl textarea{font:inherit;padding:9px 12px;border:1px solid #cfd8e6;border-radius:10px;background:#fff;color:#04193f}
+#cbsl textarea{width:100%;min-height:70px}
+#cbsl .guides{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;padding:8px 22px;background:#eef3fb;border-bottom:1px solid #dce3ef;font-size:13px}
+#cbsl .guides span{font-weight:700;color:#5a6b86;text-transform:uppercase;letter-spacing:.06em;font-size:11.5px;margin-right:4px}
+#cbsl .guides a{color:#004899;font-weight:600;text-decoration:none;background:#fff;border:1px solid #d6e0f0;border-radius:99px;padding:4px 11px}
+#cbsl .guides a:hover{border-color:#004899}
+#cbsl .seg{display:inline-flex;background:#e9eef6;border-radius:10px;padding:3px}
+#cbsl .seg button{background:transparent;color:#04193f;padding:6px 14px}
+#cbsl .seg button.on{background:#fff;box-shadow:0 1px 3px rgba(4,25,63,.15)}
+#cbsl .bar{height:9px;background:#e9eef6;border-radius:99px;overflow:hidden}
+#cbsl .bar i{display:block;height:100%;background:#004899}
+#cbsl .hbar{display:grid;grid-template-columns:130px 1fr 60px;gap:10px;align-items:center;margin:7px 0}
+#cbsl .login{max-width:420px;margin:10vh auto;background:#fff;border-radius:18px;padding:32px;border:1px solid #e2e8f2}
+#cbsl .login input{width:100%;margin:8px 0 14px}
+#cbsl .flash-wrap{position:fixed;left:12px;right:12px;bottom:calc(16px + env(safe-area-inset-bottom));margin:0 auto;z-index:60;max-width:560px;pointer-events:none}#cbsl .flash-wrap .msg{margin:0;box-shadow:0 8px 24px rgba(0,30,70,.18);pointer-events:auto}
+#cbsl .msg{padding:10px 14px;border-radius:10px;background:#eaf1fb;margin:10px 0;font-size:13px}
+#cbsl .msg.err{background:#fbe0e0;color:#9b1f1f}
+#cbsl .empty{padding:18px;text-align:center;color:#5a6b86}
+#cbsl .toggle{display:inline-flex;align-items:center;gap:10px;font-weight:700}
+#cbsl .sw{width:46px;height:26px;border-radius:99px;background:#cfd8e6;position:relative;cursor:pointer;border:0;padding:0}
+#cbsl .sw::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:.15s}
+#cbsl .sw.on{background:#1a9e5c}#cbsl .sw.on::after{left:23px}
+#cbsl .stack>*+*{margin-top:16px}
+#cbsl .card{overflow-x:auto}
+@media (max-width:900px){#cbsl .grid[style*="grid-template-columns"]{grid-template-columns:1fr!important}}
+@media (max-width:700px){#cbsl .top .pt{font-size:14px}#cbsl .tiles{grid-template-columns:1fr 1fr}#cbsl .tile .v{font-size:22px}#cbsl td,#cbsl th{padding:7px 6px}#cbsl .wrap{padding:16px}#cbsl .g2,#cbsl .g3{grid-template-columns:1fr}#cbsl .top{padding:10px 16px}#cbsl .top .who{display:none}}
+#cbsl #sup-card{scroll-margin-top:70px}#cbsl .top>*{min-width:0}#cbsl .grid>*{min-width:0}#cbsl .card,#cbsl .msg{overflow-wrap:anywhere}
+@media (max-width:600px){#cbsl .top{gap:8px;padding:8px 12px}#cbsl .top img{height:22px}#cbsl .top .pt{display:none}#cbsl .top button.sm{padding:7px 10px}#cbsl .wrap{padding:12px}#cbsl .card{padding:14px}
+#cbsl #sup-card .grid{grid-template-columns:1fr!important}#cbsl #sup-card .grid>button{width:100%;min-height:64px}#cbsl #sup-card .sup-call{min-height:84px;font-size:17px}
+#cbsl #sup-card .row>button{flex:1 1 auto;min-height:48px}}
+</style>
+<div id="cbsl"><div class="wrap"><p class="muted">Loading…</p></div></div>
+<script>
+(function(){
+const SUPABASE_URL = 'https://wkfdcfxutaqmapbdqrpg.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_H24niZwUjLOKGCUUagjOng_GumCkEU9';
+const PORTAL = '__PORTAL__';
+const TITLE = '__TITLE__';
+const ROLES = __ROLES__;
+const BOOK_URL = ''; // set to the public booking page URL to show a "Book support" button
+const LOGO = 'https://assets.cdn.filesafe.space/jWVYkhK8m7JctGKdVpG4/media/de763ecc-6098-461a-9899-d89da1ae49da.png';
+
+const root = document.getElementById('cbsl');
+// phones: make sure the page lays out at the screen's width (some CRM page settings leave this out)
+(() => { let m = document.querySelector('meta[name=viewport]'); if (!m) { m = document.createElement('meta'); m.name = 'viewport'; document.head.appendChild(m); }
+  if (!/width=device-width/.test(m.content || '')) m.content = 'width=device-width, initial-scale=1, viewport-fit=cover'; })();
+const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, storageKey: 'cbsl-auth', detectSessionInUrl: true } });
+const S = { me: null, user: null, ui: {} };
+
+// ---------- helpers ----------
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const gbp = v => v == null || v === '' ? '–' : '£' + Number(v).toLocaleString('en-GB', { minimumFractionDigits: Number.isInteger(Number(v)) ? 0 : 2, maximumFractionDigits: 2 });
+const hmin = m => { m = Math.round(m || 0); return (m >= 60 ? Math.floor(m / 60) + 'h' : '') + (m % 60 ? (m >= 60 ? ' ' : '') + (m % 60) + 'm' : '') || '0m'; };
+const num = v => Number(v || 0).toLocaleString('en-GB');
+const hrs = m => (Math.round((m || 0) / 6) / 10).toLocaleString('en-GB') + 'h';
+const d0 = d => { const x = new Date(d); x.setHours(0,0,0,0); return x; };
+const today = () => d0(new Date());
+const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+const pd = s => s ? new Date(s + (String(s).length === 10 ? 'T00:00:00' : '')) : null;
+const fdate = s => { const d = pd(s); return d ? d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) : '–'; };
+const fdatey = s => { const d = pd(s); return d ? d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '–'; };
+const daysTo = s => { const d = pd(s); return d ? Math.round((d0(d) - today()) / 864e5) : null; };
+const startOf = b => b.starts_at ? new Date(b.starts_at) : (b.start_date ? pd(b.start_date) : null);
+const endOf = b => { const s = startOf(b); return s ? new Date(s.getTime() + (b.duration_minutes || 60) * 6e4) : null; };
+const label = s => String(s ?? '').replace(/_/g, ' ').replace(/^./, c => c.toUpperCase());
+const SVC = { onsite: 'In person', remote: 'Remote video', on_demand: 'On demand' };
+const svc = s => SVC[s] || label(s);
+const STATUS_TONE = { requested: 'a', offered: 'bl', confirmed: 'g', in_progress: 'g', completed: 'g', timesheet_in: 'bl', invoiced: 'bl', paid: 'g', cancelled: 'r', unfilled: 'r', active: 'g', low: 'a', exhausted: 'r', expired: 'r', pending: 'a', sent: 'bl', accepted: 'g', declined: 'r' };
+const badge = s => `<span class="b ${STATUS_TONE[s] || ''}">${esc(label(s))}</span>`;
+const INV_TONE = { draft: '', sent: 'bl', part_paid: 'a', paid: 'g', void: 'r' };
+const invBadge = i => {
+  const overdue = ['sent', 'part_paid'].includes(i.status) && i.due_date && daysTo(i.due_date) < 0;
+  return overdue ? `<span class="b r">Overdue ${-daysTo(i.due_date)}d</span>` : `<span class="b ${INV_TONE[i.status] || ''}">${esc({ part_paid: 'Part paid' }[i.status] || label(i.status))}</span>`;
+};
+const owing = i => Math.max(0, Number(i.total) - Number(i.amount_paid || 0));
+function csv(name, rows) {
+  const s = rows.map(r => r.map(v => { v = v == null ? '' : String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(',')).join('\n');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([s], { type: 'text/csv' })); a.download = name; document.body.appendChild(a); a.click(); a.remove();
+}
+function printDoc(title, body) {
+  const w = window.open('', '_blank');
+  if (!w) return flash('Your browser blocked the new window. Allow pop-ups for this page and try again.', true);
+  w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(title)}</title><style>
+    body{font-family:Montserrat,Arial,sans-serif;color:#04193f;margin:32px;font-size:13px}h1{font-size:22px;margin:0 0 4px}h2{font-size:15px;margin:18px 0 6px}
+    table{width:100%;border-collapse:collapse;margin-top:8px}th,td{text-align:left;padding:6px 8px;border-bottom:1px solid #e2e8f2}th{font-size:11px;text-transform:uppercase;color:#5b6b85}
+    td.r,th.r{text-align:right}.muted{color:#5b6b85}.box{display:flex;justify-content:space-between;gap:24px;margin:14px 0}.tot td{font-weight:700}
+    .note{margin-top:22px;padding:10px 12px;background:#f3f6fb;border-radius:8px}img{height:42px}@media print{button{display:none}}</style></head>
+    <body><button onclick="print()" style="float:right;padding:8px 14px">Print / save as PDF</button>${body}</body></html>`);
+  w.document.close();
+}
+
+
+// ---- invoices shown in the client and organisation portals ----
+function invoiceDoc(i, info) {
+  const L = i.lines || [], vat = Number(i.vat || 0);
+  return `<img src="${LOGO}" alt="ClickBSL"><div class="box"><div><h1>Invoice ${esc(i.invoice_number || '')}</h1><div class="muted">Issued ${fdatey(i.issue_date)} · due ${fdatey(i.due_date)}</div></div>
+    <div style="text-align:right"><b>${esc(i.payer_name || '')}</b>${i.po_number ? '<div>PO ' + esc(i.po_number) + '</div>' : ''}${i.atw_reference ? '<div>Access to Work ' + esc(i.atw_reference) + '</div>' : ''}</div></div>
+    <table><tr><th>Date</th><th>Session</th><th class="r">Amount</th></tr>${L.map(l => `<tr><td>${fdatey(l.date)}</td><td>${esc(svc(l.service))}${l.reference ? ' · ' + esc(l.reference) : ''}${l.deaf_person ? ' · for ' + esc(l.deaf_person) : ''}${l.minutes ? ' · ' + hmin(l.minutes) : ''}</td><td class="r">£${Number(l.amount).toFixed(2)}</td></tr>`).join('')}
+    <tr><td></td><td class="r">Net</td><td class="r">£${Number(i.subtotal).toFixed(2)}</td></tr><tr><td></td><td class="r">VAT</td><td class="r">£${vat.toFixed(2)}</td></tr>
+    <tr class="tot"><td></td><td class="r">Total</td><td class="r">£${Number(i.total).toFixed(2)}</td></tr>${Number(i.amount_paid) ? `<tr><td></td><td class="r">Paid</td><td class="r">£${Number(i.amount_paid).toFixed(2)}</td></tr><tr class="tot"><td></td><td class="r">Still to pay</td><td class="r">£${owing(i).toFixed(2)}</td></tr>` : ''}</table>
+    ${info && info.bank_details && i.status !== 'paid' ? `<div class="note"><b>Pay by bank transfer</b><br>${esc(info.bank_details).replace(/\n/g, '<br>')}<br>Reference: ${esc(i.invoice_number || '')}</div>` : ''}
+    <p class="muted" style="margin-top:18px">This is a copy for your records. The official invoice is the one we emailed you.</p>`;
+}
+const payLink = (i, info) => info && info.pay_link_template && i.crm_invoice_id && ['sent', 'part_paid'].includes(i.status) ? info.pay_link_template.replace('{id}', encodeURIComponent(i.crm_invoice_id)) : null;
+function invoicesCard(list, info, title = 'Invoices') {
+  const due = list.filter(i => ['sent', 'part_paid'].includes(i.status)), owed = due.reduce((s, i) => s + owing(i), 0);
+  return `<div class="card" style="margin-top:16px"><div class="row" style="justify-content:space-between"><h2 style="margin:0">${title}</h2>${due.length ? `<span><b>${gbp(owed.toFixed(2))}</b> <span class="muted small">to pay${due.some(i => i.due_date && daysTo(i.due_date) < 0) ? ' · <span style="color:#9b1f1f">some overdue</span>' : ''}</span></span>` : ''}</div>
+    ${list.length ? `<table style="margin-top:8px"><tr><th>Invoice</th><th>Period</th><th>Total</th><th>Status</th><th></th></tr>${list.map(i => { const u = payLink(i, info); return `<tr><td><b>${esc(i.invoice_number || '–')}</b><div class="muted small">issued ${fdatey(i.issue_date)}${i.po_number ? ' · PO ' + esc(i.po_number) : ''}</div></td><td class="small">${fdate(i.period_start)} – ${fdatey(i.period_end)}</td><td>${gbp(Number(i.total).toFixed(2))}${Number(i.amount_paid) && i.status !== 'paid' ? `<div class="muted small">${gbp(owing(i).toFixed(2))} left</div>` : ''}</td><td>${invBadge(i)}${['sent', 'part_paid'].includes(i.status) && i.due_date && daysTo(i.due_date) >= 0 ? `<div class="muted small">due ${fdate(i.due_date)}</div>` : ''}</td>
+      <td style="text-align:right;white-space:nowrap"><button class="sm sec" data-act="inv-view" data-id="${i.id}">View</button>${u ? ` <a class="btn sm" href="${esc(u)}" target="_blank" rel="noopener">Pay</a>` : ''}</td></tr>`; }).join('')}</table>
+      ${due.length && !due.some(i => payLink(i, info)) ? '<p class="muted small">To pay by card, use the link in the invoice email we sent you.' + (info && info.bank_details ? ' Bank transfer details are on each invoice.' : '') + '</p>' : ''}` : '<div class="empty">No invoices yet.</div>'}</div>`;
+}
+
+const tile = (l, v, s = '', rag = '') => `<div class="tile ${rag ? 'rag-' + rag : ''}"><div class="l">${esc(l)}</div><div class="v">${v}</div><div class="s">${s}</div></div>`;
+// Types of support (bookings.support_type, people.professions). Note-takers follow the CSW rules (DBS and insurance, no NRCPD).
+const SUPPORT = [['interpreter', 'BSL interpreter'], ['csw', 'CSW'], ['note_taker', 'Electronic note-taker']];
+const supShort = t => t === 'csw' ? 'CSW' : t === 'note_taker' ? 'Note-taker' : 'Interpreter';
+const supWord = t => t === 'csw' ? 'CSW' : t === 'note_taker' ? 'note-taker' : 'interpreter';
+const who = b => supShort(b.support_type);
+// Professional types (people.professions) and CSW skills (people.csw_skills)
+const PROFS = p => (p.professions && p.professions.length ? p.professions : ['interpreter']);
+const profLabel = p => PROFS(p).map(supShort).join(' + ') + (PROFS(p).includes('interpreter') && p.interpreter_level ? ' (' + p.interpreter_level + ')' : '');
+// Interpreter level (people.interpreter_level). A TSLI can't take the booking purposes in app_settings.tsli_restricted, or legal work.
+const LEVELS = [['RSLI', 'RSLI (registered)'], ['TSLI', 'TSLI (trainee)']];
+const TSLI_BLOCK = ['surgery', 'mental_health', 'legal', 'police'];
+// Appointment types we take bookings for. Legal and social care aren't covered; older bookings may still have them.
+const APPTS = ['medical', 'work', 'education', 'other'];
+// What kind of booking it is (bookings.booking_purpose), by appointment type. Keep in step with site/src/start.html.
+const PURPOSES = {
+  medical: [['gp', 'GP or nurse appointment'], ['hospital', 'Hospital appointment'], ['surgery', 'Operation or procedure'], ['dentist', 'Dentist, optician or pharmacy'], ['health_other', 'Something else health-related']],
+  work: [['meeting', 'Meeting'], ['interview', 'Interview'], ['training', 'Training or course'], ['appraisal', 'Appraisal or review'], ['conference', 'Conference or event'], ['work_other', 'Something else at work']],
+  education: [['lesson', 'Lesson, lecture or seminar'], ['school_meeting', "Parents' evening or school meeting"], ['exam', 'Exam or assessment'], ['education_other', 'Something else in education']],
+  other: [['funeral', 'Funeral'], ['event', 'Event or celebration'], ['housing', 'Housing, benefits or council'], ['other', 'Something else']],
+};
+const purposeLabel = k => k ? (Object.values(PURPOSES).flat().find(x => x[0] === k) || [k, label(k)])[1] : '';
+// One line for a booking: appointment type, what kind, and the summary
+const aboutLine = b => [label(b.appointment_type), purposeLabel(b.booking_purpose)].filter(Boolean).join(': ') + (b.summary ? ' · ' + b.summary : '');
+const CSW_LEVELS = ['BSL Level 2', 'BSL Level 3', 'BSL Level 4', 'BSL Level 6', 'Other'];
+const CSW_SKILLS = [['written_english', 'Written English support'], ['meetings', 'Meetings'], ['workplace_admin', 'Workplace admin & emails'], ['education', 'Education support'], ['notetaking', 'Notetaking'], ['deafblind', 'Deafblind support']];
+// How we contact someone (people.contact_preference + phone). Used in the client and professional portals.
+const PREF_LABEL = { email: 'Email', sms: 'Text message', whatsapp: 'WhatsApp', whatsapp_video: 'WhatsApp' };
+function contactPrefCard(p) {
+  if (!p) return '';
+  const cur = p.contact_preference === 'whatsapp_video' ? 'whatsapp' : (p.contact_preference || 'email');
+  return `<div class="card" style="margin-top:16px"><h2>How we contact you</h2>
+    <p class="muted small" style="margin-top:0">Booking confirmations, changes and reminders come this way. Confirmations, changes and cancellations also come by email so you have a record.</p>
+    <div class="row" style="flex-wrap:wrap;gap:10px">${[['email', 'Email'], ['sms', 'Text message'], ['whatsapp', 'WhatsApp']].map(([v, l]) => `<label class="small" style="display:flex;gap:6px;align-items:center"><input type="radio" name="cp-pref" value="${v}" ${cur === v ? 'checked' : ''}> ${l}</label>`).join('')}
+      <input id="cp-phone" type="tel" placeholder="Mobile number" value="${esc(p.phone || '')}" style="max-width:200px"><button class="sm" data-act="pref-save">Save</button></div></div>`;
+}
+async function savePref() {
+  const p = S.data.subj, pref = root.querySelector('input[name="cp-pref"]:checked')?.value || 'email', phone = root.querySelector('#cp-phone')?.value.trim() || null;
+  if (pref !== 'email' && !phone) return flash('Add your mobile number for texts or WhatsApp.', true);
+  if (phone && phone.replace(/\D/g, '').length < 10) return flash('Please check the mobile number.', true);
+  await q(sb.from('people').update({ contact_preference: pref, phone }).eq('id', p.id));
+  await load(); return flash('Saved. We\'ll contact you by ' + PREF_LABEL[pref].toLowerCase() + '.');
+}
+// ---- clients change their own booking (client and organisation portals; public.amend_booking) ----
+const AM_LEN = [30, 45, 60, 90, 120, 150, 180, 240, 300, 360, 420, 480];
+const AM_APPT = APPTS;
+const AM_PLAT = [['clickbsl_video', 'ClickBSL video'], ['zoom', 'Zoom'], ['teams', 'Microsoft Teams'], ['google_meet', 'Google Meet'], ['phone', 'Phone call']];
+const amendable = b => ['requested', 'offered', 'confirmed', 'unfilled'].includes(b.status) && b.service !== 'on_demand' && (!startOf(b) || startOf(b) > new Date());
+const amOpts = (list, cur) => list.map(([k, l]) => `<option value="${esc(k)}" ${String(k) === String(cur ?? '') ? 'selected' : ''}>${esc(l)}</option>`).join('');
+function amendForm(b, cols) {
+  const v = (S.ui.amend && S.ui.amend.v) || {}, val = k => v[k] !== undefined ? v[k] : (b[k] ?? '');
+  const service = val('service') || 'remote', pro = supWord(b.support_type);
+  const hasPro = !!(b.interpreter_id || b.coworker_id), late = hasPro && startOf(b) && startOf(b) - new Date() < 48 * 36e5;
+  const lens = (AM_LEN.includes(Number(b.duration_minutes)) ? AM_LEN : AM_LEN.concat(Number(b.duration_minutes)).sort((x, y) => x - y)).map(m => [m, hmin(m)]);
+  const off = late ? 'disabled' : '';
+  return `<tr><td colspan="${cols}"><div class="msg" style="background:#f3f6fb">
+    <b>Change this booking</b>${b.series_id ? ' <span class="muted small">(this session only: the other repeats stay as they are)</span>' : ''}
+    ${late ? `<p class="small" style="margin:4px 0"><b>This booking is less than 48 hours away and your ${pro} is booked.</b> You can still change the video link, who to ask for and the notes here. To change the date, time, length or place, please contact us.</p>`
+      : hasPro ? `<p class="small" style="margin:4px 0">${esc(b.interpreter_name || 'Your ' + pro)} stays booked for small changes (video link, who to ask for, notes, a shorter session). If you change the date, time or place, switch between in person and video, or make it longer, we'll ask them to confirm again, or find someone else, and let you know.</p>`
+      : `<p class="small" style="margin:4px 0">We haven't booked your ${pro} yet, so you can change anything.</p>`}
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-top:8px">
+      <label class="small">Date<br><input id="am-date" type="date" value="${esc(val('start_date'))}" ${off}></label>
+      <label class="small">Start time<br><input id="am-time" type="time" step="300" value="${esc(val('start_time'))}" ${off}></label>
+      <label class="small">Length<br><select id="am-len" ${off}>${amOpts(lens, val('duration_minutes'))}</select></label>
+      <label class="small">Where<br><select id="am-service" data-change="am-svc" ${off}>${amOpts([['remote', 'Remote (video)'], ['onsite', 'In person']], service)}</select></label>
+      <label class="small">Type<br><select id="am-appt">${amOpts((AM_APPT.includes(val('appointment_type')) ? AM_APPT : AM_APPT.concat(val('appointment_type'))).map(x => [x, label(x)]), val('appointment_type'))}</select></label>
+      ${service === 'onsite' ? `<label class="small">Address<br><input id="am-address" value="${esc(val('address'))}" ${off}></label>
+      <label class="small">Town<br><input id="am-town" value="${esc(val('town'))}" ${off}></label>
+      <label class="small">Postcode<br><input id="am-postcode" value="${esc(val('postcode'))}" ${off}></label>
+      <label class="small">Ask for (on arrival)<br><input id="am-askfor" value="${esc(val('ask_for'))}"></label>`
+      : `<label class="small">Platform<br><select id="am-platform">${amOpts(AM_PLAT, val('platform') || 'clickbsl_video')}</select></label>
+      <label class="small" style="grid-column:span 2">Meeting link (if you have your own)<br><input id="am-link" value="${esc(val('meeting_link'))}" placeholder="https://"></label>`}
+      <label class="small" style="grid-column:1/-1">Notes for us and your ${pro}<br><textarea id="am-notes">${esc(val('notes'))}</textarea></label>
+      <label class="small" style="grid-column:1/-1">Why are you changing it? (optional)<br><input id="am-reason"></label>
+    </div>
+    <div class="row" style="margin-top:8px"><button class="sm mag" data-act="am-save" data-id="${b.id}">Save changes</button><button class="sm sec" data-act="am-close">Keep it as it was</button></div></div></td></tr>`;
+}
+function amendValues() {
+  const g = id => root.querySelector('#' + id), out = {};
+  const put = (k, id) => { const e = g(id); if (e) out[k] = e.value.trim(); };
+  put('start_date', 'am-date'); put('start_time', 'am-time'); put('service', 'am-service'); put('appointment_type', 'am-appt');
+  put('address', 'am-address'); put('town', 'am-town'); put('postcode', 'am-postcode'); put('ask_for', 'am-askfor');
+  put('platform', 'am-platform'); put('meeting_link', 'am-link'); put('notes', 'am-notes'); put('reason', 'am-reason');
+  const len = g('am-len'); if (len) out.duration_minutes = Number(len.value);
+  return out;
+}
+// returns true when it handled the action
+async function amendAct(act, t) {
+  if (act === 'am-open') { S.ui.amend = { id: t.dataset.id, v: {} }; S.ui.cancel = null; draw(); return true; }
+  if (act === 'am-close') { S.ui.amend = null; draw(); return true; }
+  if (act === 'am-svc') { S.ui.amend.v = amendValues(); draw(); return true; }
+  if (act !== 'am-save') return false;
+  const p = amendValues();
+  if (p.service === 'onsite' && !(p.address || p.town || p.postcode)) { flash('Please add the address for an in-person booking.', true); return true; }
+  t.disabled = true;
+  const { data, error } = await sb.rpc('amend_booking', { p_booking: t.dataset.id, p });
+  t.disabled = false;
+  if (error) { flash(error.message, true); return true; }
+  S.ui.amend = null; await load();
+  const pro = supWord((S.data.bookings || []).find(x => x.id === t.dataset.id)?.support_type);
+  flash(data.outcome === 'reconfirm' ? `Booking changed. We've asked your ${pro} to confirm the new details and will let you know.`
+    : data.outcome === 'requeued' ? `Booking changed. Your ${pro} can't do the new details, so we're finding someone else and will confirm soon.`
+    : 'Booking changed. We\'ve let everyone involved know.');
+  return true;
+}
+const cswSkill = k =>(CSW_SKILLS.find(x => x[0] === k) || [k, label(k)])[1];
+const when = b => `${fdate(b.start_date)} · ${esc(b.start_time || '')}`;
+// repeating bookings: each session is its own booking, linked by series_id (s = its booking_series row, if loaded)
+const REPEAT_LABEL = { weekly: 'Weekly', fortnightly: 'Every two weeks', monthly: 'Monthly' };
+const seriesTag = (b, s) => b.series_id ? `<span class="b" title="Part of a repeating booking">${REPEAT_LABEL[b.repeats] || 'Repeats'}${b.series_index ? ' · session ' + b.series_index + (s && s.max_sessions ? ' of ' + s.max_sessions : '') : ''}</span>` : '';
+const seriesUntil = s => !s ? '' : s.max_sessions ? s.max_sessions + ' sessions' : s.ends_on ? 'until ' + fdatey(s.ends_on) : 'until cancelled';
+const where = b => b.service === 'onsite' ? esc([b.town, b.postcode].filter(Boolean).join(', ') || 'In person') : esc(label(b.platform || 'video'));
+const funded = f => f.award_amount ? Math.min(100, Math.round(100 * (f.amount_used || 0) / f.award_amount)) : (f.minutes_allowance ? Math.min(100, Math.round(100 * (f.minutes_used || 0) / f.minutes_allowance)) : 0);
+// money/minutes still free once booked-ahead sessions are held back
+const fundAvail = f => f.award_amount != null && f.amount_remaining != null ? Number(f.amount_remaining) - Number(f.amount_reserved || 0) : f.minutes_remaining != null ? Number(f.minutes_remaining) - Number(f.minutes_reserved || 0) : null;
+const fundHeld = f => f.award_amount != null ? (Number(f.amount_reserved || 0) ? `${gbp(f.amount_reserved)} held for booked sessions · <b>${gbp(fundAvail(f))} free to book</b>` : '') : f.minutes_allowance != null && Number(f.minutes_reserved || 0) ? `${num(f.minutes_reserved)} min held for booked sessions · <b>${num(fundAvail(f))} min free</b>` : '';
+const fundAlert = f => {
+  if (fundAvail(f) != null && fundAvail(f) < 0 && !['exhausted', 'expired'].includes(f.status)) return 'overbooked';
+  if (['exhausted', 'expired'].includes(f.status)) return f.status;
+  if (f.status === 'low' || funded(f) >= 90) return 'low';
+  const dt = daysTo(f.end_date); if (dt != null && dt <= 56) return 'ending';
+  return null;
+};
+const docRag = s => { const d = daysTo(s); return d == null ? ['r', 'Missing'] : d < 0 ? ['r', 'Expired'] : d <= 30 ? ['a', 'Due ' + fdatey(s)] : ['g', 'Valid to ' + fdatey(s)]; };
+const overlaps = (a1, a2, b1, b2) => a1 < b2 && b1 < a2;
+async function q(p) { const { data, error } = await p; if (error) throw error; return data; }
+// Messages update in place (no full redraw), so half-filled forms and chosen files are never lost.
+const flashInner = () => S.ui.flash ? `<div class="msg ${S.ui.flash.err ? 'err' : ''}" role="${S.ui.flash.err ? 'alert' : 'status'}">${esc(S.ui.flash.text)}</div>` : '';
+const flashHtml = () => `<div class="flash-wrap">${flashInner()}</div>`;
+function paintFlash() { const els = root.querySelectorAll('.flash-wrap'); if (!els.length) return draw(); els.forEach(e => { e.innerHTML = flashInner(); }); }
+function flash(text, err) { S.ui.flash = { text, err }; paintFlash(); setTimeout(() => { if (S.ui.flash && S.ui.flash.text === text) { S.ui.flash = null; paintFlash(); } }, err ? 6000 : 4000); }
+
+// ---------- staff "view as" (interpreter + client portals) ----------
+const isStaff = () => (S.me?.roles || []).some(r => ['admin', 'ops', 'finance'].includes(r));
+async function subjectFor(roles) {
+  if (S.me.roles.some(r => roles.includes(r))) return { subject: S.me, viewAs: false, people: [] };
+  const people = await q(sb.from('people').select('*').overlaps('roles', roles).order('first_name'));
+  const subject = people.find(p => p.id === S.ui.as) || people[0] || null;
+  return { subject, viewAs: true, people };
+}
+const fullName = p => [p.first_name, p.last_name].filter(Boolean).join(' ') || p.email || 'Unnamed';
+function viewAsBar(V, what) {
+  if (!V.viewAs) return '';
+  return `<div class="msg" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;background:#fde0ef"><b>Staff view</b> Viewing as
+    <select data-change="view-as">${V.people.map(p => `<option value="${p.id}" ${V.subject && p.id === V.subject.id ? 'selected' : ''}>${esc(fullName(p))}</option>`).join('')}</select>
+    <span class="small">Read-only: this is exactly what this ${what} sees.</span></div>`;
+}
+const READONLY = () => S.data?.V?.viewAs;
+
+// ---------- shell ----------
+const GUIDE_URL = {"timesheets": "https://link.clickmovements.com/preview/Za9l8wGb0Pd9ropsDmvu", "bookings": "https://link.clickmovements.com/preview/tyuXWevGAmfzjHZ92jxe", "applications": "https://link.clickmovements.com/preview/lC9AhIt8rBfvtw5ULFPM", "app": "https://link.clickmovements.com/preview/x6Uf082Zb1xqU8MBxgfS", "finance": "https://link.clickmovements.com/preview/WmwwP0fCO539z5JoIdBx", "support": "https://pages.clickbsl.com/preview/pAMjQ6F46JDHWr4gNKCL"};
+const GUIDE_LABEL = { bookings: 'How bookings work', timesheets: 'How timesheets work', applications: 'How applications work', app: 'How the app works', finance: 'How finance works', support: 'How Help & support works' };
+const GUIDES_FOR = { finance: ['finance', 'timesheets', 'bookings'], ops: ['bookings', 'support', 'timesheets', 'applications', 'app'], mgmt: ['finance', 'bookings', 'support', 'timesheets', 'applications', 'app'], lsp: ['timesheets', 'bookings', 'app'] };
+const guideBar = () => (S.user && S.me && GUIDES_FOR[PORTAL]) ? `<div class="guides"><span>Guides</span>${GUIDES_FOR[PORTAL].map(k => `<a href="${GUIDE_URL[k]}" target="_blank" rel="noopener">${GUIDE_LABEL[k]}</a>`).join('')}</div>` : '';
+function frame(body) {
+  return `<div class="top"><img src="${LOGO}" alt="ClickBSL"><div class="pt">${esc(TITLE)}</div><div class="sp"></div>`
+    + (S.user ? `<div class="who">${esc(S.me ? [S.me.first_name, S.me.last_name].filter(Boolean).join(' ') : S.user.email)}</div><button class="ghost sm" data-act="refresh">Refresh</button><button class="ghost sm" data-act="signout">Sign out</button>` : '')
+    + `</div>${guideBar()}<div class="wrap">${flashHtml()}${body}</div>`;
+}
+// Staff portals open on the password screen: password, then the authenticator code (two steps)
+const STAFF_PORTAL = ['ops', 'mgmt', 'finance'].includes(PORTAL);
+function loginView() {
+  const L = S.ui.login || (S.ui.login = { step: STAFF_PORTAL ? 'password' : 'email' });
+  const body = L.step === 'password'
+    ? `<h1>Staff sign in</h1><p class="muted">Enter your email and password. Next you'll enter the code from your authenticator app.</p>
+       <input id="cb-email" type="email" placeholder="you@example.com" value="${esc(L.email || '')}" autocomplete="username">
+       <input id="cb-pass" type="password" placeholder="Password" autocomplete="current-password">
+       <button data-act="pw-signin" ${L.busy ? 'disabled' : ''}>${L.busy ? 'Signing in…' : 'Sign in'}</button>
+       <p class="muted small">No password yet, or forgotten it? <a href="#" data-act="use-code">Email me a sign-in code instead</a>.</p>`
+    : L.step === 'email'
+    ? `<h1>Sign in</h1><p class="muted">Enter your email and we'll send you a sign-in code.</p>
+       <input id="cb-email" type="email" placeholder="you@example.com" value="${esc(L.email || '')}" autocomplete="email">
+       <button data-act="send-code" ${L.busy ? 'disabled' : ''}>${L.busy ? 'Sending…' : 'Email me a code'}</button>
+       <p class="muted small"><a href="#" data-act="use-password">ClickBSL staff: sign in with your password</a></p>`
+    : `<h1>Check your email</h1><p class="muted">We sent a code to <b>${esc(L.email)}</b> from ClickBSL Team. Enter it below. It can take a minute to arrive, so check your junk folder too.</p>
+       <input id="cb-code" inputmode="numeric" autocomplete="one-time-code" placeholder="Code">
+       <div class="row"><button data-act="verify" ${L.busy ? 'disabled' : ''}>${L.busy ? 'Checking…' : 'Sign in'}</button><button class="sec" data-act="restart">Use a different email</button></div>`;
+  return frame(`<div class="login"><img src="${LOGO}" alt="" style="height:34px;margin-bottom:18px;filter:none">${L.err ? `<div class="msg err">${esc(L.err)}</div>` : ''}${body}${['client', 'org'].includes(PORTAL) ? EMERGENCY_999 : ''}</div>`);
+}
+
+// ClickBSL isn't an emergency service: shown on the client and organisation portals (signed in and out)
+const EMERGENCY_999 = `<a href="https://999bsl.co.uk" target="_blank" rel="noopener" style="display:block;text-decoration:none;margin:14px 0;padding:12px 14px;border:1px solid #C62828;border-left-width:5px;border-radius:12px;background:#FDECEC;color:#5B1A1A"><b style="color:#9B1C1C">Emergency? Use 999 BSL</b><br><span class="small">ClickBSL is not an emergency service. Use 999 BSL for police, ambulance, fire or coastguard in BSL.</span></a>`;
+const hasAccess = () => !!S.me && !S.blocked && S.me.roles.some(r => ROLES.includes(r));
+async function boot() {
+  const { data: { session } } = await sb.auth.getSession();
+  S.user = session?.user || null;
+  if (!S.user) return draw();
+  try {
+    const rows = await q(sb.from('people').select('*').eq('auth_user_id', S.user.id).limit(1));
+    S.me = rows[0] || null;
+  } catch (e) { S.me = null; }
+  // app_settings.portal_blocks = { "<portal key>": [person ids] } turns a portal off for one person even if their roles allow it
+  S.blocked = false;
+  if (S.me) {
+    try { const b = await q(sb.from('app_settings').select('value').eq('key', 'portal_blocks')); S.blocked = ((b[0]?.value || {})[PORTAL] || []).includes(S.me.id); } catch (e) { S.blocked = false; }
+  }
+  if (!hasAccess()) { S.data = null; return draw(); }
+  // Staff (ops, finance, admin) need the authenticator-app step as well as the email code
+  S.mfa = null;
+  if (S.me.roles.some(r => ['ops', 'finance', 'admin'].includes(r))) {
+    const { data: lvl } = await sb.auth.mfa.getAuthenticatorAssuranceLevel();
+    if (!lvl || lvl.currentLevel !== 'aal2') {
+      const { data: f } = await sb.auth.mfa.listFactors();
+      const ok = ((f && f.totp) || []).filter(x => x.status === 'verified');
+      S.mfa = ok.length ? { step: 'check', factorId: ok[0].id } : { step: 'intro' };
+      return draw();
+    }
+    if (!S.user.user_metadata?.staff_password && !sessionStorage.getItem('cbsl-pw-later')) { S.pw = {}; return draw(); }
+  }
+  S.pw = null;
+  await load();
+}
+function pwView() {
+  const P = S.pw;
+  return frame(`<div class="login"><img src="${LOGO}" alt="" style="height:34px;margin-bottom:18px;filter:none">${P.err ? `<div class="msg err">${esc(P.err)}</div>` : ''}
+    <h1>Set a staff password</h1><p class="muted">Next time you'll sign in with your email and this password, then your authenticator code. No more waiting for an email.</p>
+    <input id="cb-newpass" type="password" placeholder="New password (at least 10 characters)" autocomplete="new-password">
+    <input id="cb-newpass2" type="password" placeholder="Type it again" autocomplete="new-password">
+    <div class="row"><button data-act="pw-save" ${P.busy ? 'disabled' : ''}>${P.busy ? 'Saving…' : 'Save password'}</button><button class="sec" data-act="pw-later">Not now</button></div></div>`);
+}
+function mfaView() {
+  const M = S.mfa, codeBox = `<input id="cb-mfa" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6-digit code" style="max-width:200px">`;
+  const err = M.err ? `<div class="msg err">${esc(M.err)}</div>` : '';
+  let body;
+  if (M.step === 'check') body = `<h1>One more step</h1><p class="muted">Open your authenticator app and enter the 6-digit code for ClickBSL.</p>${codeBox}
+    <div class="row"><button data-act="mfa-verify" ${M.busy ? 'disabled' : ''}>${M.busy ? 'Checking…' : 'Continue'}</button><button class="sec" data-act="signout">Sign out</button></div>
+    <p class="muted small">Lost your phone? Ask a ClickBSL admin to reset your authenticator.</p>`;
+  else if (M.step === 'intro') body = `<h1>Protect your staff account</h1><p class="muted">Staff accounts can see bookings, money and personal details, so they need a second step: a code from an authenticator app on your phone, as well as the email code.</p>
+    <ol class="small" style="line-height:1.7"><li>Install an authenticator app if you don't have one: Google Authenticator, Microsoft Authenticator or 1Password all work.</li><li>Press <b>Set up</b> and scan the QR code with the app.</li><li>Type the 6-digit code it shows.</li></ol>
+    <div class="row"><button data-act="mfa-start" ${M.busy ? 'disabled' : ''}>${M.busy ? 'Starting…' : 'Set up'}</button><button class="sec" data-act="signout">Sign out</button></div>`;
+  else body = `<h1>Scan this code</h1><p class="muted">In your authenticator app, add an account and scan the QR code. Then enter the 6-digit code it shows.</p>
+    <img src="${esc(M.qr)}" alt="QR code for your authenticator app" style="width:200px;height:200px;background:#fff;border-radius:12px;padding:8px">
+    <p class="small muted">Can't scan? Enter this key instead: <code style="user-select:all">${esc(M.secret)}</code></p>${codeBox}
+    <div class="row"><button data-act="mfa-verify" ${M.busy ? 'disabled' : ''}>${M.busy ? 'Checking…' : 'Turn on'}</button><button class="sec" data-act="signout">Sign out</button></div>`;
+  return frame(`<div class="login"><img src="${LOGO}" alt="" style="height:34px;margin-bottom:18px;filter:none">${err}${body}</div>`);
+}
+async function load() {
+  try { S.data = await LOAD(); S.err = null; } catch (e) { S.err = e.message || String(e); }
+  draw();
+}
+function draw() {
+  if (!S.user) { root.innerHTML = loginView(); return; }
+  if (!hasAccess()) {
+    root.innerHTML = frame(`<div class="login"><h1>No access</h1><p class="muted">You're signed in as ${esc(S.user.email)}, but ${S.blocked ? "this page isn't switched on for your account" : `this page is for ${esc(ROLES.join(' / '))} accounts`}. Contact the ClickBSL team if you think this is wrong.</p></div>`);
+    return;
+  }
+  if (S.mfa) { root.innerHTML = mfaView(); root.querySelector('#cb-mfa')?.focus(); return; }
+  if (S.pw) { root.innerHTML = pwView(); root.querySelector('#cb-newpass')?.focus(); return; }
+  if (S.err) { root.innerHTML = frame(`<div class="msg err">Couldn't load data: ${esc(S.err)}</div>`); return; }
+  if (!S.data) { root.innerHTML = frame('<p class="muted">Loading…</p>'); return; }
+  const y = root.scrollTop;
+  root.innerHTML = frame(VIEW(S.data));
+  // wide tables scroll sideways on phones instead of squashing the page
+  root.querySelectorAll('table').forEach(t => { if (!t.parentElement.classList.contains('tscroll')) { const w = document.createElement('div'); const n = t.rows[0]?.cells.length || 0; w.className = 'tscroll' + (n >= 6 ? ' wide wider' : n >= 4 ? ' wide' : ''); t.replaceWith(w); w.appendChild(t); } });
+  root.scrollTop = y;
+  // a BSL video being recorded keeps its live preview through a redraw
+  if (S.vid && S.vid.stream) { const live = root.querySelector('#vid-live'); if (live) live.srcObject = S.vid.stream; }
+}
+
+root.addEventListener('click', async e => {
+  const t = e.target.closest('[data-act]'); if (!t) return;
+  const act = t.dataset.act, L = S.ui.login || {};
+  try {
+    if (act === 'send-code') {
+      const email = root.querySelector('#cb-email').value.trim().toLowerCase();
+      if (!/^\S+@\S+\.\S+$/.test(email)) { L.err = 'Please enter a valid email.'; return draw(); }
+      Object.assign(L, { email, busy: true, err: null }); draw();
+      const { error } = await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: true, emailRedirectTo: location.href.split('#')[0] } });
+      L.busy = false;
+      if (error) L.err = /not registered|403|signup/i.test(error.message) ? "That email isn't registered with ClickBSL." : error.message; else L.step = 'code';
+      return draw();
+    }
+    if (act === 'verify') {
+      const token = root.querySelector('#cb-code').value.replace(/\s/g, '');
+      L.busy = true; L.err = null; draw();
+      const { error } = await sb.auth.verifyOtp({ email: L.email, token, type: 'email' });
+      L.busy = false;
+      if (error) { L.err = 'That code didn\'t work. Check it, or request a new one.'; return draw(); }
+      return boot();
+    }
+    if (act === 'restart') { S.ui.login = { step: 'email' }; return draw(); }
+    if (act === 'use-code' || act === 'use-password') { e.preventDefault(); S.ui.login = { step: act === 'use-code' ? 'email' : 'password', email: root.querySelector('#cb-email')?.value.trim() || L.email }; return draw(); }
+    if (act === 'pw-signin') {
+      const email = root.querySelector('#cb-email').value.trim().toLowerCase(), password = root.querySelector('#cb-pass').value;
+      if (!/^\S+@\S+\.\S+$/.test(email) || !password) { Object.assign(L, { email, err: 'Enter your email and password.' }); return draw(); }
+      Object.assign(L, { email, busy: true, err: null }); draw();
+      const { error } = await sb.auth.signInWithPassword({ email, password });
+      L.busy = false;
+      if (error) { L.err = /invalid/i.test(error.message) ? "That email and password don't match. If you haven't set a password yet, use an email code instead." : error.message; return draw(); }
+      return boot();
+    }
+    if (act === 'pw-later') { sessionStorage.setItem('cbsl-pw-later', '1'); S.pw = null; return boot(); }
+    if (act === 'pw-save') {
+      const a = root.querySelector('#cb-newpass').value, b = root.querySelector('#cb-newpass2').value;
+      if (a.length < 10) { S.pw.err = 'Use at least 10 characters.'; return draw(); }
+      if (a !== b) { S.pw.err = "The two passwords don't match."; return draw(); }
+      S.pw.busy = true; S.pw.err = null; draw();
+      const { data, error } = await sb.auth.updateUser({ password: a, data: { staff_password: true } });
+      if (error) { S.pw = { err: error.message }; return draw(); }
+      S.user = data.user; S.pw = null; flash('Password saved. Next time: email and password, then your authenticator code.'); return boot();
+    }
+    if (act === 'mfa-start') {
+      S.mfa.busy = true; S.mfa.err = null; draw();
+      const { data: f } = await sb.auth.mfa.listFactors();
+      for (const x of ((f && f.all) || []).filter(x => x.factor_type === 'totp' && x.status !== 'verified')) await sb.auth.mfa.unenroll({ factorId: x.id });
+      const { data, error } = await sb.auth.mfa.enroll({ factorType: 'totp', issuer: 'ClickBSL', friendlyName: 'ClickBSL ' + new Date().toISOString().slice(0, 16) });
+      if (error) { S.mfa = { step: 'intro', err: error.message }; return draw(); }
+      S.mfa = { step: 'scan', factorId: data.id, qr: data.totp.qr_code, secret: data.totp.secret }; return draw();
+    }
+    if (act === 'mfa-verify') {
+      const code = (root.querySelector('#cb-mfa')?.value || '').replace(/\s/g, '');
+      if (!/^\d{6}$/.test(code)) { S.mfa.err = 'Enter the 6-digit code from your app.'; return draw(); }
+      S.mfa.busy = true; S.mfa.err = null; draw();
+      const { error } = await sb.auth.mfa.challengeAndVerify({ factorId: S.mfa.factorId, code });
+      if (error) { S.mfa.busy = false; S.mfa.err = 'That code didn\'t work. Codes change every 30 seconds, so try the current one.'; return draw(); }
+      S.mfa = null; return boot();
+    }
+    if (act === 'signout') { await sb.auth.signOut(); S.user = S.me = S.data = S.mfa = S.pw = null; S.ui = {}; return draw(); }
+    if (act === 'refresh') { return load(); }
+    if (READONLY() && !['sel', 'pick', 'period', 'cancel', 'keep', 'tab', 'svc', 'book-for', 'sup-topic', 'sup-back'].includes(act)) return flash('Staff view is read-only. Sign in as the person to make changes.', true);
+    if (await supportAct(act, t, e)) return;
+    await ACT(act, t, e);
+  } catch (err) { flash(err.message || String(err), true); }
+});
+root.addEventListener('change', e => {
+  if (e.target.dataset.change === 'vid-file') { if (!READONLY()) vidFile(e.target); return; }
+  if (e.target.dataset.change === 'view-as') { S.ui.as = e.target.value; S.data = null; draw(); load(); }
+  else if (e.target.dataset.change && !READONLY()) Promise.resolve(ACT(e.target.dataset.change, e.target, e)).catch(err => flash(err.message || String(err), true));
+});
+root.addEventListener('keydown', e => {
+  if (e.key !== 'Enter') return;
+  if (e.target.id === 'cb-email') root.querySelector('[data-act="send-code"]')?.click();
+  if (e.target.id === 'cb-email' || e.target.id === 'cb-pass') root.querySelector('[data-act="pw-signin"]')?.click();
+  if (e.target.id === 'cb-newpass2') root.querySelector('[data-act="pw-save"]')?.click();
+  if (e.target.id === 'cb-code') root.querySelector('[data-act="verify"]')?.click();
+  if (e.target.id === 'cb-mfa') root.querySelector('[data-act="mfa-verify"]')?.click();
+});
+sb.auth.onAuthStateChange((ev) => { if (ev === 'SIGNED_IN' && !S.me) boot(); });
+
+// ---------- Help & support, feedback and BSL video (shared by the client, organisation and bookings portals) ----------
+// Clients pick a topic, then: a live BSL video call with whoever on the team is online for that topic (Daily video, in the page),
+// a BSL video message (recorded here or uploaded), or a written message. Feedback (stars, comment, optional BSL video) on past bookings.
+const SUP_DEFAULT_TOPICS = [
+  { key: 'booking', label: 'A booking', blurb: 'Change, check or ask about a booking' },
+  { key: 'funding', label: 'Access to Work and funding', blurb: 'Your award, budget or paperwork' },
+  { key: 'payments', label: 'Invoices and payments', blurb: 'Bills, plans and Pay As You Go' },
+  { key: 'tech', label: 'App or tech help', blurb: 'Signing in, video calls, the app' },
+  { key: 'other', label: 'Something else', blurb: 'Anything else, including complaints' },
+];
+const supTopics = cfg => (cfg && cfg.topics && cfg.topics.length ? cfg.topics : SUP_DEFAULT_TOPICS);
+const supTopicLabel = (cfg, k) => (supTopics(cfg).find(t => t.key === k) || {}).label || label(k || 'other');
+const REPLY_BY = { email: 'Email', sms: 'Text', whatsapp: 'WhatsApp', bsl_video: 'BSL video call' };
+const stars = n => `<span aria-label="${n} out of 5 stars" style="color:#E6007E;letter-spacing:1px">${'★'.repeat(n || 0)}<span style="color:#cfd8e6">${'★'.repeat(5 - (n || 0))}</span></span>`;
+
+async function supportData(personId) {
+  const [cfgRow, online, mine] = await Promise.all([
+    sb.from('app_settings').select('value').eq('key', 'support').maybeSingle().then(r => (r.data && r.data.value) || {}, () => ({})),
+    sb.rpc('support_online').then(r => r.data || [], () => []),
+    personId ? sb.from('support_requests').select('*').eq('person_id', personId).order('created_at', { ascending: false }).limit(50).then(r => r.data || [], () => []) : [],
+  ]);
+  return { cfg: cfgRow, online, mine };
+}
+const supOnlineFor = (SD, topic) => (SD.online || []).filter(a => !topic || (a.topics || []).includes(topic));
+
+// ----- the Help & support card (client and organisation portals) -----
+function supportCard(SD) {
+  const U = S.ui.sup || (S.ui.sup = { step: 'topics' });
+  const cfg = SD.cfg || {};
+  const anyOnline = supOnlineFor(SD).length > 0;
+  const head = `<div class="row" style="justify-content:space-between"><h2 style="margin:0">Help &amp; support</h2>
+    <span class="b ${anyOnline ? 'g' : ''}">${anyOnline ? '● Team online now' : 'Team offline'}</span></div>`;
+  let body = '';
+  if (U.step === 'topics') {
+    body = `<p class="muted small" style="margin:8px 0 12px">What do you need help with? You can sign to us on a live video call, send a BSL video, or write.</p>
+      <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px">${supTopics(cfg).map(t => `<button class="ghost" style="text-align:left;padding:12px 14px" data-act="sup-topic" data-id="${esc(t.key)}">
+        <b>${esc(t.label)}</b><div class="small muted" style="font-weight:500;margin-top:2px">${esc(t.blurb || '')}</div>
+        ${supOnlineFor(SD, t.key).length ? '<div class="small" style="color:#11673d;margin-top:4px">● Someone can sign with you now</div>' : ''}</button>`).join('')}</div>
+      <p class="muted small" style="margin-top:12px">${esc(cfg.hours_note || '')}${cfg.email ? ` You can also email <a href="mailto:${esc(cfg.email)}">${esc(cfg.email)}</a>.` : ''}${cfg.whatsapp ? ` WhatsApp: <a href="https://wa.me/${esc(String(cfg.whatsapp).replace(/\D/g, ''))}" target="_blank" rel="noopener">${esc(cfg.whatsapp)}</a>.` : ''}</p>
+      ${supMine(SD)}`;
+  } else if (U.step === 'how') {
+    const who = supOnlineFor(SD, U.topic);
+    body = `<p style="margin:10px 0 4px"><a href="#" data-act="sup-back">← Back</a> · <b>${esc(supTopicLabel(cfg, U.topic))}</b></p>
+      <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-top:10px">
+        <button class="sup-call ${who.length ? 'mag' : 'ghost'}" style="text-align:left;padding:14px" data-act="sup-call" ${who.length ? '' : 'disabled'}>
+          <b>🤟 BSL video call now</b><div class="small" style="font-weight:500;margin-top:4px">${who.length ? `${esc(who.map(a => a.first_name).filter(Boolean).slice(0, 3).join(', ') || 'The team')} ${who.length === 1 ? 'is' : 'are'} online` : 'Nobody is online for this right now'}</div></button>
+        <button class="ghost" style="text-align:left;padding:14px" data-act="sup-write" data-id="video"><b>🎥 Send a BSL video</b><div class="small muted" style="font-weight:500;margin-top:4px">Record or upload a signed message. We reply the way you choose.</div></button>
+        <button class="ghost" style="text-align:left;padding:14px" data-act="sup-write" data-id="text"><b>✉️ Write to us</b><div class="small muted" style="font-weight:500;margin-top:4px">Type your question instead.</div></button>
+      </div>`;
+  } else if (U.step === 'write') {
+    const pref = (S.data && S.data.subj && S.data.subj.contact_preference) || (S.me && S.me.contact_preference) || 'email';
+    body = `<p style="margin:10px 0 4px"><a href="#" data-act="sup-back">← Back</a> · <b>${esc(supTopicLabel(cfg, U.topic))}</b></p>
+      ${U.mode === 'video' ? `<div style="margin:10px 0">${videoBox('sup')}</div>` : ''}
+      <textarea id="sup-msg" placeholder="${U.mode === 'video' ? 'Anything to add in writing? (optional)' : 'How can we help?'}" style="margin-top:8px"></textarea>
+      ${U.mode !== 'video' ? `<div style="margin:10px 0">${videoBox('sup')}</div>` : ''}
+      <div class="row" style="margin-top:10px"><label class="small">Reply to me by <select id="sup-reply">${Object.entries(REPLY_BY).map(([k, v]) => `<option value="${k}" ${(pref === k || (pref === 'whatsapp_video' && k === 'whatsapp')) ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
+      <button class="mag" data-act="sup-send" ${U.busy ? 'disabled' : ''}>${U.busy ? 'Sending…' : 'Send'}</button></div>`;
+  } else if (U.step === 'waiting') {
+    const secs = Math.round((Date.now() - U.t0) / 1000), limit = Number(cfg.wait_seconds || 180);
+    body = secs < limit
+      ? `<div style="text-align:center;padding:18px 0"><div style="font-size:44px">🤟</div><h2 style="margin:8px 0 4px">Connecting you to the team</h2>
+         <p class="muted">${esc(supTopicLabel(cfg, U.topic))} · waiting ${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}</p>
+         <p class="small muted">Keep this page open. The video opens here as soon as someone answers.</p>
+         <button class="sec" data-act="sup-stop">Stop waiting</button></div>`
+      : `<div style="text-align:center;padding:18px 0"><h2 style="margin:0 0 6px">Sorry, everyone's busy</h2>
+         <p class="muted">Nobody has answered yet. Send us a BSL video instead and we'll get back to you, or keep waiting.</p>
+         <div class="row" style="justify-content:center"><button class="mag" data-act="sup-to-video">Send a BSL video</button><button class="sec" data-act="sup-keep-waiting">Keep waiting</button><button class="ghost" data-act="sup-stop">Stop</button></div></div>`;
+  } else if (U.step === 'sent') {
+    body = `<div class="msg" style="margin-top:10px"><b>Thanks, we've got your message.</b> We'll reply by ${esc(REPLY_BY[U.reply] || 'email')}.</div>
+      <button class="sec sm" data-act="sup-back">Done</button>${supMine(SD)}`;
+  }
+  const ro = READONLY() ? `<div class="msg" style="margin-top:10px">You're looking at this as staff, so you can browse the steps but not start a call or send anything. To try it for real, sign in as a client (for example a demo client).</div>` : '';
+  return `<div class="card" id="sup-card" style="margin-top:16px;border-color:#E6007E">${head}${ro}${body}</div>`;
+}
+function supMine(SD) {
+  const open = (SD.mine || []).filter(r => r.kind !== 'feedback').slice(0, 5);
+  if (!open.length) return '';
+  const st = r => r.status === 'closed' ? '<span class="b g">Answered</span>' : r.status === 'missed' ? '<span class="b">Missed call</span>' : r.status === 'answered' ? '<span class="b g">Call answered</span>' : '<span class="b a">With the team</span>';
+  return `<details style="margin-top:12px"><summary class="small"><b>Your recent requests</b></summary><table style="margin-top:6px">${open.map(r => `<tr><td class="small">${new Date(r.created_at).toLocaleDateString('en-GB')}</td>
+    <td class="small">${r.kind === 'live_call' ? 'Video call' : r.video_path ? 'BSL video' : 'Message'} · ${esc(supTopicLabel((S.data.support || {}).cfg, r.topic))}${r.message ? `<div class="muted">${esc(r.message.slice(0, 90))}</div>` : ''}</td><td>${st(r)}</td></tr>`).join('')}</table></details>`;
+}
+let supLastStep = 'topics';
+const paintSup = () => {
+  const el = root.querySelector('#sup-card'); if (!(el && S.data && S.data.support)) return;
+  el.outerHTML = supportCard(S.data.support);
+  // on a new step, bring the card's top into view so the choices aren't left below the fold on a phone
+  const step = (S.ui.sup || {}).step || 'topics';
+  if (step !== supLastStep) { supLastStep = step; const c = root.querySelector('#sup-card'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+};
+
+// ----- feedback on a past booking (client portal) -----
+function feedbackRow(b, SD) {
+  const fb = (SD.mine || []).find(r => r.kind === 'feedback' && r.booking_id === b.id);
+  if (S.ui.fb !== b.id) return fb ? `<div class="small" title="Your feedback">${stars(fb.rating)}</div><button class="sm ghost" data-act="fb-open" data-id="${b.id}">Edit</button>` : `<button class="sm sec" data-act="fb-open" data-id="${b.id}">Give feedback</button>`;
+  return '';
+}
+function feedbackForm(b, SD) {
+  const fb = (SD.mine || []).find(r => r.kind === 'feedback' && r.booking_id === b.id) || {};
+  const r = S.ui.fbRating || fb.rating || 0;
+  return `<tr><td colspan="5"><div class="msg" style="background:#fff7fb;border:1px solid #f6c8e1">
+    <b>How was this session${b.interpreter_name ? ' with ' + esc(b.interpreter_name) : ''}?</b>
+    <div style="font-size:30px;margin:6px 0" role="radiogroup" aria-label="Star rating">${[1, 2, 3, 4, 5].map(n => `<button class="fb-star" data-act="fb-star" data-id="${n}" role="radio" aria-checked="${n === r}" aria-label="${n} star${n > 1 ? 's' : ''}" style="background:none;padding:0 3px;font-size:30px;color:${n <= r ? '#E6007E' : '#cfd8e6'}">★</button>`).join('')}</div>
+    <textarea id="fb-msg" placeholder="Tell us more (optional): what went well, what could be better">${esc(fb.message || '')}</textarea>
+    <div style="margin:8px 0">${videoBox('fb')}</div>
+    <div class="row"><button class="mag sm" data-act="fb-send" data-id="${b.id}">Send feedback</button><button class="sec sm" data-act="fb-close">Cancel</button></div>
+    <p class="small muted" style="margin:6px 0 0">Only the ClickBSL team sees your feedback. If something went wrong, choose "Something else" in Help &amp; support to talk to us.</p></div></td></tr>`;
+}
+
+// ----- BSL video: record in the browser, or upload a file -----
+// The live preview lives outside draw(): only the video box repaints while recording, so nothing else on the page is lost.
+const VID_TYPES = ['video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
+const canRecord = () => !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder);
+function videoBox(slot) {
+  const V = S.vid && S.vid.slot === slot ? S.vid : null;
+  const max = Number(((S.data && S.data.support && S.data.support.cfg) || {}).video_max_seconds || 180);
+  let inner;
+  if (V && V.recording) {
+    const secs = Math.round((Date.now() - V.t0) / 1000);
+    inner = `<video id="vid-live" autoplay muted playsinline style="width:100%;max-width:420px;border-radius:12px;background:#000;transform:scaleX(-1)"></video>
+      <div class="row" style="margin-top:6px"><span class="b r">● Recording ${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')} / ${Math.floor(max / 60)}:00</span><button class="sm mag" data-act="vid-stop">Stop</button></div>`;
+  } else if (V && V.preparing) {
+    inner = `<video id="vid-live" autoplay muted playsinline style="width:100%;max-width:420px;border-radius:12px;background:#000;transform:scaleX(-1)"></video>
+      <div class="row" style="margin-top:6px"><button class="sm mag" data-act="vid-go">● Start recording</button><button class="sm sec" data-act="vid-cancel">Cancel</button><span class="small muted">Check you're in the frame, then start.</span></div>`;
+  } else if (V && V.blob) {
+    inner = `<video src="${esc(V.url)}" controls playsinline style="width:100%;max-width:420px;border-radius:12px;background:#000"></video>
+      <div class="row" style="margin-top:6px"><span class="small muted">${V.name ? esc(V.name) + ' · ' : ''}${(V.blob.size / 1048576).toFixed(1)} MB</span><button class="sm sec" data-act="vid-clear">Remove</button>${canRecord() ? '<button class="sm ghost" data-act="vid-rec">Record again</button>' : ''}</div>`;
+  } else {
+    inner = `<div class="row" style="gap:8px">${canRecord() ? `<button class="sm" data-act="vid-rec" data-slot="${slot}">🎥 Record a BSL video</button>` : ''}
+      <label class="btn sm" style="background:#e9eef6;color:#04193f;padding:5px 11px;font-size:12px;border-radius:8px;cursor:pointer">Upload a video<input type="file" accept="video/*" data-change="vid-file" data-slot="${slot}" style="display:none"></label>
+      <span class="small muted">Up to ${Math.floor(max / 60)} minutes.</span></div>`;
+  }
+  return `<div id="vidbox-${slot}" data-slot="${slot}">${inner}</div>`;
+}
+function paintVid() {
+  if (!S.vid) return;
+  const box = root.querySelector('#vidbox-' + S.vid.slot); if (!box) return;
+  box.outerHTML = videoBox(S.vid.slot);
+  const live = root.querySelector('#vid-live');
+  if (live && S.vid.stream) live.srcObject = S.vid.stream;
+}
+function vidStopStream() { if (S.vid && S.vid.stream) S.vid.stream.getTracks().forEach(t => t.stop()); if (S.vid) { S.vid.stream = null; clearInterval(S.vid.tick); } }
+function vidReset() { vidStopStream(); if (S.vid && S.vid.url) URL.revokeObjectURL(S.vid.url); S.vid = null; }
+async function vidAct(act, t) {
+  const slot = (t.closest('[data-slot]') || {}).dataset ? t.closest('[data-slot]').dataset.slot : null;
+  if (act === 'vid-rec') {
+    const s = slot || (S.vid && S.vid.slot);
+    vidReset(); S.vid = { slot: s, preparing: true };
+    try {
+      let stream;
+      try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } }, audio: true }); }
+      catch (e) { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false }); }
+      S.vid.stream = stream;
+    } catch (e) { S.vid = null; paintAllVid(s); return flash("We couldn't use your camera. Allow camera access in your browser, or upload a video instead.", true); }
+    return paintVid();
+  }
+  if (act === 'vid-go') {
+    const V = S.vid; if (!V || !V.stream) return;
+    const type = VID_TYPES.find(x => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(x)) || '';
+    const chunks = [];
+    const rec = new MediaRecorder(V.stream, type ? { mimeType: type, videoBitsPerSecond: 1200000 } : undefined);
+    rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+    rec.onstop = () => {
+      const mime = (rec.mimeType || type || 'video/webm').split(';')[0];
+      vidStopStream();
+      const blob = new Blob(chunks, { type: mime });
+      Object.assign(V, { recording: false, preparing: false, blob, url: URL.createObjectURL(blob), type: mime, name: '' });
+      paintVid();
+    };
+    Object.assign(V, { rec, recording: true, preparing: false, t0: Date.now() });
+    rec.start(1000);
+    const max = Number(((S.data && S.data.support && S.data.support.cfg) || {}).video_max_seconds || 180);
+    V.tick = setInterval(() => { if (!V.recording) return clearInterval(V.tick); if ((Date.now() - V.t0) / 1000 >= max) rec.stop(); else { const b = root.querySelector('#vidbox-' + V.slot + ' .b.r'); if (b) { const s = Math.round((Date.now() - V.t0) / 1000); b.textContent = `● Recording ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} / ${Math.floor(max / 60)}:00`; } } }, 1000);
+    return paintVid();
+  }
+  if (act === 'vid-stop') { if (S.vid && S.vid.rec && S.vid.rec.state !== 'inactive') S.vid.rec.stop(); return; }
+  if (act === 'vid-cancel' || act === 'vid-clear') { const s = S.vid && S.vid.slot; vidReset(); return paintAllVid(s); }
+}
+function paintAllVid(slot) { const box = root.querySelector('#vidbox-' + slot); if (box) box.outerHTML = videoBox(slot); }
+function vidFile(input) {
+  const f = input.files && input.files[0]; if (!f) return;
+  if (f.size > 50 * 1048576) return flash('That video is over 50 MB. Please record a shorter one.', true);
+  vidReset(); S.vid = { slot: input.dataset.slot, blob: f, url: URL.createObjectURL(f), type: f.type || 'video/mp4', name: f.name };
+  paintAllVid(input.dataset.slot);
+}
+async function vidUpload(slot) {
+  if (!S.vid || S.vid.slot !== slot || !S.vid.blob) return null;
+  if (S.vid.recording) throw new Error('Stop recording first.');
+  const ext = /mp4/.test(S.vid.type) ? 'mp4' : /quicktime/.test(S.vid.type) ? 'mov' : 'webm';
+  const path = `${S.user.id}/${Date.now()}-${slot}.${ext}`;
+  const { error } = await sb.storage.from('bsl-videos').upload(path, S.vid.blob, { contentType: S.vid.type || 'video/webm' });
+  if (error) throw new Error('The video could not upload: ' + error.message);
+  return path;
+}
+
+// ----- live call: wait for an answer, then the video opens in the page -----
+function supStopWatch() { if (S.supWatch) { clearInterval(S.supWatch.t); if (S.supWatch.ch) sb.removeChannel(S.supWatch.ch); S.supWatch = null; } }
+function supWatch(id) {
+  supStopWatch();
+  const check = async () => {
+    const U = S.ui.sup; if (!U || U.id !== id) return supStopWatch();
+    const { data } = await sb.from('support_requests').select('status').eq('id', id).maybeSingle();
+    if (data && data.status === 'answered') { supStopWatch(); U.step = 'topics'; paintSup(); return openCall(id, 'client'); }
+    if (data && ['missed', 'closed'].includes(data.status)) { supStopWatch(); U.step = 'topics'; return paintSup(); }
+    paintSup();
+  };
+  const ch = sb.channel('sup-' + id).on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'support_requests', filter: `id=eq.${id}` }, check).subscribe();
+  S.supWatch = { t: setInterval(check, 3000), ch };
+}
+async function openCall(id, side) {
+  const { data, error } = await sb.functions.invoke('support-room', { body: { request_id: id } });
+  if (error || (data && data.error)) return flash("The video couldn't start: " + ((data && data.error) || error.message), true);
+  S.call = { id, side, room: data };
+  paintCall();
+}
+// The call sits outside the portal (on document.body), so page refreshes underneath never cut the video.
+function paintCall() {
+  let el = document.getElementById('cbsl-call');
+  if (!S.call) { if (el) el.remove(); return; }
+  const R = S.call.room;
+  const body = R && R.url ? `<iframe src="${esc(R.url)}?t=${esc(R.token)}" allow="camera; microphone; fullscreen; display-capture; autoplay" style="flex:1;border:0;width:100%;background:#000"></iframe>`
+    : `<div style="flex:1;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px"><div><h2 style="color:#fff;margin:0 0 8px">You're connected</h2><p style="color:#c9d6ea;max-width:360px;margin:0 auto">Test mode: the video switches on once the Daily account is added. Everything else (the queue, who answered) is live.</p></div></div>`;
+  if (!el) { el = document.createElement('div'); el.id = 'cbsl-call'; document.body.appendChild(el); }
+  el.setAttribute('style', 'position:fixed;inset:0;z-index:2147483600;background:#04193f;display:flex;flex-direction:column;font-family:Montserrat,system-ui,sans-serif');
+  const alt = R && R.url ? `<a href="${esc(R.url)}?t=${esc(R.token)}" target="_blank" rel="noopener" style="color:#c9d6ea;font-size:12px;white-space:nowrap">Video not showing?</a>` : '';
+  el.innerHTML = `<div style="display:flex;align-items:center;gap:12px;padding:calc(10px + env(safe-area-inset-top)) 16px 10px;color:#fff"><b style="flex:1;font-size:16px">${esc(S.call.title || 'BSL video support')}</b>${alt}
+    <button type="button" id="cbsl-call-leave" style="font:inherit;font-weight:700;border:0;border-radius:10px;padding:9px 16px;background:#d43b3b;color:#fff;cursor:pointer">${S.call.side === 'interp' ? 'End call' : 'Leave call'}</button></div>${body}`;
+  el.querySelector('#cbsl-call-leave').onclick = () => supportAct('call-leave', el).catch(err => flash(err.message || String(err), true));
+}
+
+// Actions shared by every portal. Returns true when handled.
+async function supportAct(act, t, e) {
+  if (e && t.tagName === 'A' && act.startsWith('sup-')) e.preventDefault();
+  if (act.startsWith('vid-')) { await vidAct(act, t); return true; }
+  if (act === 'call-leave') {
+    const C = S.call; S.call = null; paintCall();
+    if (C && C.side === 'interp') { const { error } = await sb.rpc('end_call', { p_call: C.id }); if (error) flash(error.message, true); else flash('Call ended. It\'s in your calls for today.'); await load(); return true; }
+    if (C && C.side === 'staff') { await sb.rpc('support_update', { p_id: C.id, p_status: 'closed', p_note: null }); await load(); }
+    else flash('Call ended. Thanks for getting in touch.');
+    return true;
+  }
+  const U = S.ui.sup || (S.ui.sup = { step: 'topics' });
+  const SD = (S.data && S.data.support) || {};
+  if (act === 'sup-topic') { Object.assign(U, { step: 'how', topic: t.dataset.id }); paintSup(); return true; }
+  if (act === 'sup-back') { vidReset(); S.ui.sup = { step: 'topics' }; paintSup(); return true; }
+  if (act === 'sup-write' || act === 'sup-to-video') {
+    if (act === 'sup-to-video' && U.id) { await sb.rpc('support_stop_waiting', { p_id: U.id }); supStopWatch(); }
+    Object.assign(U, { step: 'write', mode: act === 'sup-to-video' ? 'video' : t.dataset.id, id: null }); paintSup(); return true;
+  }
+  if (act === 'sup-call') {
+    const { data, error } = await sb.rpc('submit_support_request', { p: { kind: 'live_call', topic: U.topic, source: 'portal' } });
+    if (error) { flash(error.message, true); return true; }
+    Object.assign(U, { step: 'waiting', id: data, t0: Date.now() }); paintSup(); supWatch(data); return true;
+  }
+  if (act === 'sup-keep-waiting') { U.t0 = Date.now(); paintSup(); return true; }
+  if (act === 'sup-stop') { if (U.id) await sb.rpc('support_stop_waiting', { p_id: U.id }); supStopWatch(); S.ui.sup = { step: 'topics' }; paintSup(); return true; }
+  if (act === 'sup-send') {
+    const msg = (root.querySelector('#sup-msg') || {}).value || '', reply = (root.querySelector('#sup-reply') || {}).value || 'email';
+    if (!msg.trim() && !(S.vid && S.vid.slot === 'sup' && S.vid.blob)) { flash(U.mode === 'video' ? 'Record or upload your BSL video first.' : 'Write a message, or add a BSL video.', true); return true; }
+    U.busy = true; const btn = root.querySelector('[data-act="sup-send"]'); if (btn) { btn.disabled = true; btn.textContent = 'Sending…'; }
+    try {
+      const video_path = await vidUpload('sup');
+      const { error } = await sb.rpc('submit_support_request', { p: { kind: 'message', topic: U.topic, message: msg, video_path, reply_by: reply, source: 'portal' } });
+      if (error) throw error;
+      vidReset(); S.ui.sup = { step: 'sent', reply };
+      S.data.support = await supportData(S.data.subj ? S.data.subj.id : S.me.id); paintSup();
+    } catch (e) { U.busy = false; if (btn) { btn.disabled = false; btn.textContent = 'Send'; } flash(e.message || String(e), true); }
+    return true;
+  }
+  if (act === 'fb-open') { vidReset(); S.ui.fb = t.dataset.id; S.ui.fbRating = 0; draw(); return true; }
+  if (act === 'fb-close') { vidReset(); S.ui.fb = null; draw(); return true; }
+  if (act === 'fb-star') {
+    S.ui.fbRating = Number(t.dataset.id);
+    root.querySelectorAll('.fb-star').forEach(s => { const n = Number(s.dataset.id); s.style.color = n <= S.ui.fbRating ? '#E6007E' : '#cfd8e6'; s.setAttribute('aria-checked', String(n === S.ui.fbRating)); });
+    return true;
+  }
+  if (act === 'fb-send') {
+    const fb = (SD.mine || []).find(r => r.kind === 'feedback' && r.booking_id === t.dataset.id) || {};
+    const rating = S.ui.fbRating || fb.rating;
+    if (!rating) { flash('Choose a star rating first.', true); return true; }
+    t.disabled = true; t.textContent = 'Sending…';
+    try {
+      const video_path = await vidUpload('fb');
+      const { error } = await sb.rpc('submit_support_request', { p: { kind: 'feedback', booking_id: t.dataset.id, rating, message: (root.querySelector('#fb-msg') || {}).value || '', video_path, source: 'portal' } });
+      if (error) throw error;
+      vidReset(); S.ui.fb = null; await load(); flash('Thank you for your feedback.');
+    } catch (e) { t.disabled = false; t.textContent = 'Send feedback'; flash(e.message || String(e), true); }
+    return true;
+  }
+  return false;
+}
+
+// ---------- portal ----------
+__PORTAL_JS__
+
+boot();
+})();
+</script>

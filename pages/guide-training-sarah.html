@@ -1,0 +1,413 @@
+<!-- ClickBSL training pack for Sarah E (Demos and Helps > Guide - Training (Sarah)). Loaded live by ghl-snippets/guide-training-sarah.html. Edit here, commit, live in ~5 min. -->
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+#cbtr{color-scheme:light;position:fixed!important;inset:0!important;z-index:2147483000;overflow-y:auto;overflow-x:hidden;scroll-padding-top:72px;
+--ink:#04193F;--bg:#fff;--mist:#F2F5FB;--blue:#004899;--pink:#E6007E;--pinkt:#C2006A;--muted:#4A5878;--line:#d9e1ef;--ok:#0f7a4a;
+margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Montserrat,"Segoe UI",Arial,sans-serif}
+#cbtr *{box-sizing:border-box;min-width:0}
+#cbtr a{color:var(--blue);font-weight:600}
+#cbtr h1,#cbtr h2,#cbtr h3{line-height:1.1;margin:0 0 .4em}
+#cbtr h2{font-size:clamp(26px,3.4vw,38px);font-weight:800}
+#cbtr h3{font-size:19px;font-weight:700}
+#cbtr p{margin:0 0 1em;max-width:70ch}
+#cbtr .band{padding:clamp(32px,5vw,68px) max(5vw,16px)}
+#cbtr .in{max-width:1180px;margin:0 auto}
+#cbtr .muted{color:var(--muted)}
+#cbtr .small{font-size:14px}
+#cbtr .mist{background:var(--mist)}
+/* hero */
+#cbtr .hero{background:#04193F;color:#fff;padding-top:22px}
+#cbtr .hero .top{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:clamp(24px,4vw,44px)}
+#cbtr .hero .top img{height:30px;width:auto}
+#cbtr .hero .tag{font-size:14px;color:#c9d6f2}
+#cbtr .hero h1{font-size:clamp(34px,5vw,54px);font-weight:800;color:#fff;max-width:18ch}
+#cbtr .hero p{color:#dbe4f7;font-size:17px}
+#cbtr .btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}
+#cbtr .btn{display:inline-flex;align-items:center;min-height:44px;padding:10px 18px;border-radius:999px;background:var(--pink);color:#fff;text-decoration:none;font-weight:700;font-size:15px;border:0;cursor:pointer;font-family:inherit}
+#cbtr .btn.alt{background:transparent;border:2px solid #fff}
+#cbtr .btn.blue{background:var(--blue)}
+#cbtr .btn.ghost{background:#fff;color:var(--blue);border:2px solid var(--blue)}
+#cbtr :focus-visible{outline:3px solid #7fb2ff;outline-offset:2px}
+#cbtr .promise{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-top:28px}
+#cbtr .promise div{background:#0b2552;border-radius:14px;padding:14px 16px;font-size:15px;color:#e8eefb}
+#cbtr .promise b{display:block;color:#fff;font-size:22px;font-weight:800}
+/* nav */
+#cbtr .nav{position:sticky;top:0;z-index:5;background:#fff;border-bottom:1px solid var(--line)}
+#cbtr .nav .scroll{display:flex;gap:4px;max-width:1180px;margin:0 auto;padding:8px max(5vw,16px);overflow-x:auto}
+#cbtr .nav a{flex:none;padding:8px 12px;border-radius:999px;text-decoration:none;font-size:14px;color:var(--ink)}
+#cbtr .nav a:hover{background:var(--mist)}
+/* loop */
+#cbtr .loop{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:22px;counter-reset:l}
+#cbtr .stop{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px;position:relative}
+#cbtr .stop .n{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--pink);color:#fff;font-weight:800;margin-bottom:8px}
+#cbtr .stop b{display:block;font-size:15.5px;line-height:1.25;margin-bottom:4px}
+#cbtr .stop span{display:block;font-size:13.5px;color:var(--muted);line-height:1.45}
+#cbtr .stop em{display:inline-block;margin-top:8px;font-style:normal;font-size:12px;font-weight:700;background:var(--mist);color:var(--blue);border-radius:999px;padding:2px 9px}
+#cbtr .edges{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-top:16px}
+#cbtr .edge{border-left:4px solid var(--blue);background:#fff;border-radius:0 14px 14px 0;padding:12px 14px;font-size:14.5px}
+#cbtr .edge b{display:block}
+/* dashboards table */
+#cbtr .dash{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px;margin-top:18px}
+#cbtr .dcard{border:1px solid var(--line);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:6px}
+#cbtr .dcard .who{font-size:12.5px;font-weight:700;color:var(--pinkt);text-transform:uppercase;letter-spacing:.04em}
+#cbtr .dcard p{font-size:14.5px;margin:0}
+#cbtr .dcard a{margin-top:auto;font-size:14.5px}
+/* week */
+#cbtr .week{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-top:20px}
+#cbtr .day{background:#fff;border-radius:16px;padding:16px;border:2px solid transparent;cursor:pointer;text-align:left;font:inherit;color:inherit}
+#cbtr .day:hover{border-color:var(--line)}
+#cbtr .day .d{font-size:12.5px;font-weight:800;color:var(--pinkt);text-transform:uppercase;letter-spacing:.04em}
+#cbtr .day b{display:block;font-size:17px;margin:4px 0}
+#cbtr .day span{font-size:14px;color:var(--muted);display:block}
+#cbtr .day .bar{height:6px;border-radius:6px;background:var(--mist);margin-top:10px;overflow:hidden}
+#cbtr .day .bar i{display:block;height:100%;background:var(--ok);width:0}
+#cbtr .day.on{border-color:var(--pink)}
+/* sign in */
+#cbtr .steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-top:16px}
+#cbtr .step{background:var(--mist);border-radius:16px;padding:16px}
+#cbtr .step .n{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--blue);color:#fff;font-weight:800;margin-bottom:8px}
+#cbtr .step p{font-size:14.5px;margin:0}
+/* module */
+#cbtr .tabs{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+#cbtr .tab{border:2px solid var(--line);background:#fff;border-radius:999px;padding:8px 14px;font:600 14.5px Montserrat,sans-serif;color:var(--ink);cursor:pointer}
+#cbtr .tab[aria-selected=true]{border-color:var(--pink);background:#fdeaf3}
+#cbtr .tab .tk{color:var(--ok);font-weight:800}
+#cbtr .mod{margin-top:22px;display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.3fr);gap:clamp(18px,3vw,36px)}
+#cbtr .mhead{grid-column:1/-1}
+#cbtr .mhead .meta{display:flex;gap:8px;flex-wrap:wrap;font-size:13px;font-weight:700;margin-bottom:8px}
+#cbtr .mhead .meta span{background:var(--mist);border-radius:999px;padding:2px 10px}
+#cbtr .why{font-size:18px;max-width:62ch}
+#cbtr .know{background:var(--mist);border-radius:18px;padding:18px 20px}
+#cbtr .know h3{font-size:16px;text-transform:uppercase;letter-spacing:.04em;color:var(--pinkt)}
+#cbtr .know ol{margin:0;padding-left:20px}
+#cbtr .know li{margin-bottom:10px;font-size:15px}
+#cbtr .know li b{display:block}
+#cbtr .deeper{margin-top:14px;font-size:14.5px}
+#cbtr .deeper a{display:inline-block;margin:4px 10px 0 0}
+#cbtr .tries h3{font-size:16px;text-transform:uppercase;letter-spacing:.04em;color:var(--pinkt)}
+#cbtr .sc{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin-bottom:10px}
+#cbtr .sc.done{border-color:var(--ok);background:#f1fbf5}
+#cbtr .sc input{width:24px;height:24px;margin:2px 0 0;accent-color:#E6007E;cursor:pointer}
+#cbtr .sc label{font-weight:700;font-size:16.5px;cursor:pointer}
+#cbtr .sc .meta{grid-column:2;font-size:13px;color:var(--muted);display:flex;gap:8px;flex-wrap:wrap}
+#cbtr .sc .meta span{background:var(--mist);border-radius:999px;padding:1px 9px;font-weight:600}
+#cbtr .sc ol{grid-column:2;margin:6px 0 0;padding-left:20px;font-size:14.5px}
+#cbtr .sc ol li{margin-bottom:3px}
+#cbtr .sc .exp{grid-column:2;font-size:14px;margin-top:6px;padding:8px 12px;border-radius:10px;background:var(--mist)}
+#cbtr .sc .exp b{color:var(--ok)}
+#cbtr .look{grid-column:1/-1;background:#fdeaf3;border-radius:12px;padding:10px 14px;font-size:14.5px}
+#cbtr .check{grid-column:1/-1;border:2px dashed var(--blue);border-radius:16px;padding:14px 18px;font-size:15px}
+#cbtr .check b{color:var(--blue)}
+#cbtr .next{grid-column:1/-1;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+/* rules */
+#cbtr .rgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px;margin-top:18px}
+#cbtr .rule{background:#fff;border-radius:16px;padding:18px;font-size:15px}
+#cbtr .rule.no{box-shadow:inset 0 0 0 2px var(--pink)}
+#cbtr .rule .k{font-weight:800;font-size:13px;color:var(--pinkt);margin-bottom:4px}
+#cbtr .rule.yes .k{color:var(--ok)}
+#cbtr .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+#cbtr .chip{background:var(--mist);border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-size:13.5px;font-weight:600}
+/* glossary */
+#cbtr .gl{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px 24px;margin-top:16px}
+#cbtr .gl div{border-top:1px solid var(--line);padding-top:8px;font-size:14.5px}
+#cbtr .gl b{display:block;font-size:15.5px}
+#cbtr #gq{width:100%;max-width:360px;min-height:44px;border:1px solid var(--line);border-radius:999px;padding:8px 16px;font:inherit}
+/* report */
+#cbtr .report{background:#04193F;color:#fff}
+#cbtr .report h2{color:#fff}
+#cbtr .report p{color:#dbe4f7}
+#cbtr .rg{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;margin-top:16px}
+#cbtr .f{display:flex;flex-direction:column;gap:12px}
+#cbtr .f label{font-size:14px;font-weight:700;color:#fff;display:flex;flex-direction:column;gap:5px}
+#cbtr .f select,#cbtr .f textarea,#cbtr .f input{font:inherit;font-size:15px;border-radius:10px;border:0;padding:10px 12px;min-height:44px}
+#cbtr .f textarea{min-height:84px;resize:vertical}
+#cbtr pre{white-space:pre-wrap;background:#0b2552;color:#e8eefb;border-radius:14px;padding:14px;font:13.5px/1.5 ui-monospace,Menlo,monospace;margin:0}
+#cbtr footer{padding:24px max(5vw,16px);font-size:13px;color:var(--muted)}
+@media(max-width:820px){#cbtr .mod,#cbtr .rg{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){#cbtr *{transition:none!important;scroll-behavior:auto!important}}
+</style>
+
+<div id="cbtr">
+<header class="band hero"><div class="in">
+ <div class="top"><img src="https://raw.githubusercontent.com/steveyjones/ClickBSL/main/assets/brand/clickbsl-logo-white-800.png" alt="ClickBSL"><span class="tag">Training pack · for Sarah</span></div>
+ <h1>Welcome Sarah. Here's ClickBSL, a little at a time.</h1>
+ <p>You don't need to learn everything today. This pack is five short sessions, one a day. Each one covers one part of the system: a few things worth knowing, then a few things to try yourself with pretend clients. By the end you'll be able to follow a booking from the moment a client asks to the moment the interpreter is paid.</p>
+ <div class="btns"><a class="btn" href="#picture">Start with the big picture</a><a class="btn alt" href="#week">See the plan</a></div>
+ <div class="promise">
+  <div><b>1 page</b>The whole system on one screen, below. Read it first.</div>
+  <div><b>5 sessions</b>About 45 minutes each, one a day or at your own pace. Stop whenever you like; ticks are saved.</div>
+  <div><b>Pretend clients</b>Practise freely. Messages are in test mode, so nothing reaches a real person.</div>
+ </div>
+</div></header>
+
+<nav class="nav" aria-label="Sections"><div class="scroll">
+ <a href="#picture">The big picture</a><a href="#week">Your plan</a><a href="#signin">Signing in</a><a href="#modules">Sessions</a><a href="#rules">Ground rules</a><a href="#words">Words you'll hear</a><a href="#report">Questions</a>
+</div></nav>
+
+<section class="band mist" id="picture"><div class="in">
+ <h2>The big picture: one booking, seven stops</h2>
+ <p>Almost everything in ClickBSL is one journey. A Deaf client needs an interpreter, CSW or note-taker; we find one; they do the session; we bill whoever pays and pay the interpreter. Every screen you'll see is one stop on this loop. If you get lost, come back here and ask "which stop am I at?"</p>
+ <div class="loop">
+  <div class="stop"><div class="n">1</div><b>The client asks</b><span>Booking form on the website, the ClickBSL app, or by phone or email to us.</span><em>Session 1</em></div>
+  <div class="stop"><div class="n">2</div><b>It lands in Bookings</b><span>Every request gets a CBSL- reference and waits in the Unfilled queue.</span><em>Session 2</em></div>
+  <div class="stop"><div class="n">3</div><b>We find someone</b><span>The system ranks the best matches. We send offers, or assign someone directly.</span><em>Session 2</em></div>
+  <div class="stop"><div class="n">4</div><b>They accept</b><span>Interpreters accept in their portal or the app. The booking is confirmed.</span><em>Session 3</em></div>
+  <div class="stop"><div class="n">5</div><b>Session and timesheet</b><span>Afterwards the interpreter sends times and expenses. Bookings approves them.</span><em>Session 3</em></div>
+  <div class="stop"><div class="n">6</div><b>Money in, money out</b><span>Finance invoices whoever pays (often Access to Work) and pays the interpreter.</span><em>Session 4</em></div>
+  <div class="stop"><div class="n">7</div><b>We watch the week</b><span>Management shows fill rate, revenue, what needs attention, and meeting actions.</span><em>Session 5</em></div>
+ </div>
+ <h3 style="margin-top:28px">Around the edges</h3>
+ <div class="edges">
+  <div class="edge"><b>Funding</b>Most clients are paid for by Access to Work (AtW). Their award sets the hours and rate, and the system warns when it runs low.</div>
+  <div class="edge"><b>New interpreters</b>Interpreters, CSWs and note-takers apply on the website. Bookings checks and approves them.</div>
+  <div class="edge"><b>Help & support</b>Clients can reach us in BSL by live video, a signed video message or in writing.</div>
+  <div class="edge"><b>Messages</b>Confirmations and reminders go out by themselves. Until go-live on 4 January they're held in test mode.</div>
+  <div class="edge"><b>The CRM</b>Sits behind everything: contacts, emails, invoices. You'll rarely need to open it.</div>
+ </div>
+
+ <h3 style="margin-top:32px">The dashboards, and who uses each</h3>
+ <div class="dash">
+  <div class="dcard"><span class="who">Clients</span><h3>Booking form</h3><p>How clients ask for support. No sign-in.</p><a href="https://link.clickmovements.com/preview/yLmjyzG2ycc0YbNzBGEa" target="_blank" rel="noopener">Open the booking form</a></div>
+  <div class="dcard"><span class="who">Clients</span><h3>My Bookings</h3><p>A client's own page: upcoming sessions, funding, changes and cancellations.</p><a href="https://link.clickmovements.com/preview/rBuS0uHEdkuNoycFWSIb" target="_blank" rel="noopener">Open My Bookings</a></div>
+  <div class="dcard"><span class="who">Us, every day</span><h3>Bookings</h3><p>Where the work gets filled, timesheets approved, applicants checked and support answered.</p><a href="https://link.clickmovements.com/preview/RbgpmRzXmhmXUh2GkwZO" target="_blank" rel="noopener">Open Bookings</a></div>
+  <div class="dcard"><span class="who">Interpreters</span><h3>Interpreter portal</h3><p>Job offers, schedule, timesheets, time off, pay and documents.</p><a href="https://link.clickmovements.com/preview/Uc1D7coytoPoHMfVHOMF" target="_blank" rel="noopener">Open the Interpreter portal</a></div>
+  <div class="dcard"><span class="who">Finance</span><h3>Finance</h3><p>Invoices, Access to Work, interpreter pay and rate cards.</p><a href="https://link.clickmovements.com/preview/S1pWZvPsrtTmht75jL5J" target="_blank" rel="noopener">Open Finance</a></div>
+  <div class="dcard"><span class="who">Managers</span><h3>Management</h3><p>The week at a glance, KPIs and the weekly meeting's actions.</p><a href="https://link.clickmovements.com/preview/O6flmwqmMMtZW3t2y638" target="_blank" rel="noopener">Open Management</a></div>
+ </div>
+ <p class="small muted" style="margin-top:14px">Organisations (employers, colleges) have their own Organisation portal, and Deaf clients and interpreters also use the ClickBSL app. You'll see both in session 5.</p>
+</div></section>
+
+<section class="band" id="week"><div class="in">
+ <h2>Your five sessions at a glance</h2>
+ <p>One session a day is plenty, but go at your own pace. Press one to open it. The bar fills as you tick things off.</p>
+ <div class="week" id="weekbox"></div>
+</div></section>
+
+<section class="band mist" id="signin"><div class="in">
+ <h2>Signing in: four steps, once</h2>
+ <p>Staff accounts protect clients' details, so they use a password plus a code from an authenticator app on your phone. The first time, you set both up. Have your phone and your work inbox ready; it takes about five minutes. Do this at the start of session 1.</p>
+ <div class="steps">
+  <div class="step"><div class="n">1</div><h3>Open Bookings</h3><p>Open the <a href="https://link.clickmovements.com/preview/RbgpmRzXmhmXUh2GkwZO" target="_blank" rel="noopener">Bookings dashboard</a> on a laptop. You have no password yet, so press <b>Email me a sign-in code instead</b>.</p></div>
+  <div class="step"><div class="n">2</div><h3>Type the emailed code</h3><p>An email from <b>ClickBSL Team</b> brings an 8-digit code. Check Junk if it's slow.</p></div>
+  <div class="step"><div class="n">3</div><h3>Add the authenticator</h3><p>Install Google Authenticator, Microsoft Authenticator or 1Password on your phone. Press <b>Set up</b>, scan the QR code and type the 6-digit code.</p></div>
+  <div class="step"><div class="n">4</div><h3>Choose a password</h3><p>At least 10 characters. From then on it's email and password, then the 6-digit code.</p></div>
+ </div>
+ <p class="small" style="margin-top:16px"><b>One account, every view.</b> The same sign-in works on every dashboard. The Interpreter portal and My Bookings open on "Enter your email": press <i>ClickBSL staff: sign in with your password</i> underneath. Forgotten your password? Use the emailed code again and set a new one. The pages run on link.clickmovements.com for now; that's expected.</p>
+</div></section>
+
+<section class="band" id="modules"><div class="in">
+ <h2>The five sessions</h2>
+ <p class="muted">Each has the same shape: why it matters, three things to know, then things to try. Finish with the "can you explain it?" check before moving on.</p>
+ <div class="tabs" role="tablist" id="tabs"></div>
+ <div id="mod"></div>
+</div></section>
+
+<section class="band mist" id="rules"><div class="in">
+ <h2>Ground rules: practise on pretend clients</h2>
+ <p>This is the real system, so you'll also see real clients and past bookings. Look as much as you like, but only create or change things for these pretend records.</p>
+ <div class="rgrid">
+  <div class="rule yes"><div class="k">Pretend clients</div>Type "demo" or "test" in the client box to find them.
+   <div class="chips"><span class="chip">Alex Tester (demo)</span><span class="chip">Jo Hart (demo)</span><span class="chip">Aisha Demo</span><span class="chip">Tom Demo</span><span class="chip">Priya Demo</span></div></div>
+  <div class="rule yes"><div class="k">Pretend interpreters</div>You're set up as an interpreter too, so you can book yourself and see the other side.
+   <div class="chips"><span class="chip">Sarah (you)</span><span class="chip">Steve Test</span><span class="chip">Sam Reid (demo)</span></div>
+   <p class="small muted" style="margin:8px 0 0">Sam's pretend documents have run out, so the system will (rightly) refuse to book Sam. That's a good thing to see.</p></div>
+  <div class="rule yes"><div class="k">You as a client</div>You're also set up as a client. On the booking form use your own name and work email, so the booking lands in your My Bookings. Choose pay as you go or self-funded; never enter real Access to Work details.</div>
+  <div class="rule no"><div class="k">Please don't</div>
+   <ul style="margin:0;padding-left:18px">
+    <li>Change <b>Sending</b> under Booking messages away from Test, or press <b>Send anyway</b> on a held message.</li>
+    <li>Approve real timesheets, or edit real clients, interpreters or funding.</li>
+    <li>Use "new caller" with a real person's email or phone.</li>
+    <li>Switch on <b>Go online for BSL video calls</b>: real clients could call you.</li>
+    <li>In <b>Finance</b>, press anything that creates, sends, records, approves or saves. Finance is real money: look only.</li>
+   </ul></div>
+ </div>
+ <p class="small" style="margin-top:16px"><b>Why no emails arrive:</b> messages are in test mode until 4 January, so confirmations are held, not sent. You'll see them as "held" under Booking messages. That's correct, not a bug.</p>
+</div></section>
+
+<section class="band" id="words"><div class="in">
+ <h2>Words you'll hear</h2>
+ <p>Don't learn these up front. Come back when a word trips you up.</p>
+ <input id="gq" type="search" placeholder="Find a word, e.g. TSLI" aria-label="Find a word">
+ <div class="gl" id="gl"></div>
+</div></section>
+
+<section class="band report" id="report"><div class="in">
+ <h2>Questions, and anything that feels wrong</h2>
+ <p>Sally is your first port of call for how we work; Steve for how the system works. If something confuses you, that's useful to us: fill this in, press Copy, and paste it into an email or message. A screenshot helps.</p>
+ <div class="rg">
+  <div class="f">
+   <label>Where were you?<select id="r-where"><option>Booking form</option><option>My Bookings</option><option>Bookings</option><option>Interpreter portal</option><option>Finance</option><option>Management</option><option>Signing in</option><option>This training pack</option><option>Something else</option></select></label>
+   <label>Which session or task<select id="r-test"></select></label>
+   <label>Is it a question or a problem?<select id="r-sev"><option>A question</option><option>Something didn't work</option><option>Something was confusing</option><option>An idea</option></select></label>
+   <label>What I was doing<textarea id="r-did"></textarea></label>
+   <label>What I expected, and what happened<textarea id="r-what"></textarea></label>
+   <label>Booking reference, if any<input id="r-ref" placeholder="CBSL-…"></label>
+   <div class="btns" style="margin-top:0"><button class="btn" id="r-copy" type="button">Copy</button><button class="btn alt" id="r-clear" type="button">Start a new one</button></div>
+  </div>
+  <div><div class="small" style="color:#c9d6f2;margin-bottom:6px">Preview</div><pre id="r-out"></pre></div>
+ </div>
+</div></section>
+<footer>ClickBSL training pack, December 2026. Practice bookings stay in the system and don't reach clients while messages are in test mode. Tidy up by cancelling your test bookings in My Bookings or Bookings.</footer>
+
+<script>
+{
+const L = {
+ bookings:['How bookings work','https://link.clickmovements.com/preview/tyuXWevGAmfzjHZ92jxe'],
+ timesheets:['How timesheets work','https://link.clickmovements.com/preview/Za9l8wGb0Pd9ropsDmvu'],
+ finance:['How finance works','https://link.clickmovements.com/preview/WmwwP0fCO539z5JoIdBx'],
+ apps:['How applications work','https://link.clickmovements.com/preview/lC9AhIt8rBfvtw5ULFPM'],
+ app:['How the app works','https://link.clickmovements.com/preview/x6Uf082Zb1xqU8MBxgfS'],
+ support:['How Help & support works','https://pages.clickbsl.com/preview/pAMjQ6F46JDHWr4gNKCL'],
+ org:['Organisation portal','https://link.clickmovements.com/preview/ZwPoFQzPBDEMQypIdbqh'],
+};
+const M = [
+ { day:'Monday', short:'The client\'s side', time:'45 min', stops:'Stops 1 and 2',
+   why:'Everything starts with a Deaf person asking for support. Seeing it as they do makes the rest of the system make sense.',
+   know:[
+    ['Three ways in, one queue','Clients ask on the website booking form, in the app, or by phone or email (we enter those ourselves). All of them land in the same Unfilled queue in Bookings.'],
+    ['Every request gets a reference','CBSL- followed by six characters. Use it whenever you talk about a booking.'],
+    ['Clients can manage their own bookings','In My Bookings they see what\'s coming, change a booking or cancel it. Small changes keep the interpreter; bigger ones (time, place, longer) go back to the interpreter to accept again.'],
+   ],
+   tries:[
+    { t:'Sign in for the first time', w:'Bookings', m:'5 min', s:['Follow the four sign-in steps above.','Sign out (top right) and back in with email, password and phone code.'], e:'Bookings opens with your name at the top right.' },
+    { t:'Book as a client', w:'Booking form → Bookings', m:'10 min', s:['Open the booking form (no sign-in).','Ask for a remote BSL interpreter next week, 1 hour, with your own name and work email.','Pick a booking type (e.g. Work, then Meeting) and add a one-line summary. Choose pay as you go.','In Bookings press Refresh and find it in the Unfilled queue.'], e:'A "Request sent" page with a CBSL reference, and the request waiting in the Unfilled queue. Note anything a Deaf client might find hard.' },
+    { t:'See it, and change it, as the client', w:'My Bookings', m:'10 min', s:['Open My Bookings and sign in (use the staff password link).','Find your booking under Upcoming.','Change the start time by 30 minutes and save.'], e:'The change shows straight away, and Bookings shows the new time after Refresh. Keep this booking: you\'ll use it again.' },
+   ],
+   check:'Without looking: name the three ways a booking can arrive, and where they all end up.',
+   deeper:['bookings','org'] },
+ { day:'Tuesday', short:'Bookings: filling the work', time:'50 min', stops:'Stops 2 and 3',
+   why:'This is where most of the day-to-day work happens: matching every request with the right interpreter, CSW or note-taker.',
+   know:[
+    ['The system suggests, you decide','Select a booking in the Unfilled queue and the right-hand card ranks who fits best, with reasons, clashes and anyone on time off or with expired documents greyed out.'],
+    ['Send offers, or Assign now','Send offers to a few people and the first to accept gets it. If someone has already said yes on the phone, use Assign now and note how they agreed.'],
+    ['A few rules are built in','Interpreter bookings over 1 hour need two interpreters (co-working). CSWs and note-takers work alone. Trainee interpreters (TSLI) can\'t be offered medical operations, mental health, legal or police work.'],
+   ],
+   tries:[
+    { t:'Take a phone booking', w:'Bookings', m:'5 min', s:['Press + New booking.','In "Client on file" type "demo" and choose Alex Tester (demo).','Remote, BSL interpreter, Work: Meeting, a one-line summary, next week, 1 hour.','Leave Assign now as "Not yet" and press Create booking.'], e:'A green message with a CBSL reference, and the booking at the top of the Unfilled queue.' },
+    { t:'Send yourself an offer and accept it', w:'Bookings → Interpreter portal', m:'10 min', s:['Select that booking in the Unfilled queue.','Tick yourself in the matches and press Send offers.','Open the Interpreter portal, press Refresh and accept it under Job offers.','Back in Bookings press Refresh.'], e:'It leaves the Unfilled queue and shows under Confirmed, next 14 days. It\'s in your schedule in the Interpreter portal.' },
+    { t:'Assign someone straight away', w:'Bookings', m:'5 min', s:['+ New booking for Priya Demo, in person, made-up address, next week.','Under Interpreter choose Steve Test and write how they agreed, e.g. "rang Steve, he said yes".','Create, confirm, OK.'], e:'Confirmed at once; it never appears in the Unfilled queue.' },
+    { t:'A two-interpreter booking', w:'Bookings', m:'10 min', s:['+ New booking for Jo Hart (demo), 2 hours, BSL interpreter.','Assign Steve Test now.','Find it in the Unfilled queue (it still needs a co-worker) and Assign now on yourself.'], e:'It only becomes confirmed once both are on it. Then try the same as a 2-hour CSW booking and notice it only needs one person.' },
+   ],
+   check:'Explain to Sally when you\'d use Send offers and when you\'d use Assign now, and why a 90-minute interpreting job needs two people.',
+   deeper:['bookings'] },
+ { day:'Wednesday', short:'Interpreters and timesheets', time:'45 min', stops:'Stops 4 and 5',
+   why:'Interpreters are freelance. Keeping them happy, compliant and paid on time is what keeps bookings filled.',
+   know:[
+    ['Their own portal (and the app)','Interpreters see job offers, their schedule, timesheets due, time off, pay statements and documents.'],
+    ['Documents must stay in date','NRCPD badge, DBS and insurance. The system reminds them at 60, 30, 7 and 0 days, and won\'t book anyone whose documents have run out.'],
+    ['The timesheet is what everything is paid from','After a session they send actual times and expenses. Bookings approves it (or sends it back with a reason). Approving prices the session for both the client and the interpreter.'],
+   ],
+   tries:[
+    { t:'See the clash and time-off warnings', w:'Interpreter portal → Bookings', m:'10 min', s:['In the Interpreter portal, under Time off, block a day next week.','In Bookings, make a booking for Tom Demo on that day.','Look for yourself in the matches. Then look for Sam Reid (demo).'], e:'You\'re greyed out with "Marked unavailable"; Sam is refused because his documents have run out.' },
+    { t:'Do a session and send the timesheet', w:'Bookings → Interpreter portal', m:'20 min, with a wait', s:['+ New booking for Aisha Demo, remote, starting about 15 minutes from now, 15 minutes long. Assign yourself.','When it has finished, refresh the Interpreter portal.','Under Timesheets due, enter the times, add a pretend expense, and send.'], e:'It moves to Timesheets sent, and shows in Bookings under Timesheets in.' },
+    { t:'Send it back, then approve it', w:'Bookings', m:'5 min', s:['In Bookings find it under Timesheets in and send it back with a reason.','Correct and resend from the Interpreter portal.','Approve it in Bookings.'], e:'The reason shows in the Interpreter portal, and the session ends up approved. Only ever approve your own test sessions.' },
+   ],
+   check:'What three documents does every interpreter need, and what happens when one runs out?',
+   deeper:['timesheets','apps'] },
+ { day:'Thursday', short:'Finance (look only)', time:'40 min', stops:'Stop 6',
+   why:'Every approved session becomes money in from whoever pays and money out to the interpreter. Knowing how lets you answer clients\' and interpreters\' questions.',
+   look:true,
+   know:[
+    ['Who pays decides the invoice','Organisations, Access to Work, contracts or the client. Draft invoices are made on the 1st of the month (Access to Work on the 1st and 15th) and checked before they\'re sent.'],
+    ['Access to Work is most of our work','Each client\'s award letter sets the hourly rate and hours. The invoice carries their AtW reference, and the system warns when funding runs low.'],
+    ['Interpreters are paid by self-billing','We make their pay statement from approved timesheets, so they don\'t send us invoices. Payments are recorded in Finance, never only in Xero.'],
+   ],
+   tries:[
+    { t:'Find your way round', w:'Finance', m:'15 min', s:['Open Finance and sign in.','Click through each tab from Overview to Settings. Don\'t press anything that creates, sends, records or saves.','Open How finance works alongside it.'], e:'Every tab opens. Note any word or figure that doesn\'t make sense to you.' },
+    { t:'Follow your test session through', w:'Finance', m:'10 min', s:['After session 3\'s Aisha Demo timesheet is approved, press Refresh.','Open Ready to invoice and find it under Aisha Demo.','Open Interpreter pay and find yourself.'], e:'The session is ready to invoice and on your own pay statement. Don\'t create the invoice.' },
+    { t:'Try the pricing calculator', w:'Finance', m:'5 min', s:['Open Rate cards & pay and find the Pricing calculator.','Pick a service, type hours, a pay rate and mileage.'], e:'It shows the suggested price and margin as you type, and saves nothing.' },
+   ],
+   check:'Trace your Aisha Demo session from timesheet to invoice to pay statement, out loud.',
+   deeper:['finance'] },
+ { day:'Friday', short:'The week at a glance, and the rest', time:'45 min', stops:'Stop 7 and the edges',
+   why:'Management ties it together, and a few other parts (the app, Help & support, applications) complete the picture.',
+   know:[
+    ['Management is for the weekly view','Fill rate, revenue by service, bookings by status, funding running low, what needs attention, and the actions from the weekly team meeting.'],
+    ['Clients get help in BSL','Help & support lets them video-call whoever is online in Bookings, or send a signed or written message. It all lands in Bookings → Help & support.'],
+    ['The app does instant video too','Deaf clients can tap for an interpreter right now (instant video, paid from their minutes) or book ahead, which lands in the same queue as the website.'],
+   ],
+   tries:[
+    { t:'Find your week in Management', w:'Management', m:'10 min', s:['Open Management and sign in.','Look at Overview and Needs attention. Find this week\'s scorecard and the meeting actions.','Check your test bookings are counted.'], e:'You can say roughly what was booked this week and what needs attention. Don\'t worry about the totals: they include old imported bookings.' },
+    { t:'Look at Help & support and applications', w:'Bookings', m:'10 min', s:['In Bookings, open Help & support. Look, but don\'t switch Go online on.','Open Interpreters, CSWs & note-takers → Applications and open one.'], e:'You can say how a client reaches us in BSL, and what the four application statuses mean.' },
+    { t:'Follow one booking end to end', w:'Everything', m:'20 min', s:['Using the big picture at the top, take one of your test bookings and find it at every stop it has reached.','Then cancel your remaining test bookings to tidy up.'], e:'You can explain the whole loop to Sally in five minutes. That\'s the goal of the week.' },
+   ],
+   check:'Explain the seven stops to Sally, and where a client would go if they needed help in BSL.',
+   deeper:['support','app','org'] },
+];
+const G = [
+ ['Access to Work (AtW)','A government grant that pays for a Deaf person\'s support at work. Most of our bookings are paid this way.'],
+ ['Award letter','AtW\'s letter setting a client\'s hours, hourly rate and dates. Funding in the system follows it.'],
+ ['CBSL- reference','The reference every booking gets, e.g. CBSL-7F2A1C.'],
+ ['CSW','Communication Support Worker. Supports Deaf people, often in education; works alone, no co-working.'],
+ ['Electronic note-taker','Types notes live for a Deaf person. Same rules as CSWs.'],
+ ['RSLI / TSLI','Registered (qualified) or Trainee Sign Language Interpreter. TSLIs can\'t do medical operations, mental health, legal or police work.'],
+ ['NRCPD','The register for interpreters and other communication professionals. Their badge has an expiry date.'],
+ ['DBS','Criminal record check. Must stay in date.'],
+ ['Co-working','Two interpreters sharing a booking over 1 hour, taking turns.'],
+ ['Unfilled queue','Bookings still waiting for someone, on the Bookings dashboard.'],
+ ['Offer','A job sent to an interpreter to accept or decline.'],
+ ['Assign now','Putting someone on a booking directly, when they\'ve already agreed.'],
+ ['Timesheet','What an interpreter sends after a session: actual times, mileage and expenses.'],
+ ['Self-billing','We make the interpreter\'s invoice for them from approved timesheets.'],
+ ['Rate card','Our charge-out and pay rates for each service.'],
+ ['Held message','An email or text the system would send, held back because of test mode.'],
+ ['Test mode','Until go-live on 4 January, messages are held instead of sent.'],
+ ['Instant video (VRI)','A live video interpreter on demand through the app, paid from the client\'s minutes.'],
+ ['CRM','The customer system behind ClickBSL: contacts, emails, invoices and forms.'],
+ ['Xero','The accounts software. Invoices flow into it from the CRM.'],
+ ['ClickBSL','Who we are. From 4 January all our interpreting, CSW and note-taking work runs as ClickBSL.'],
+ ['Positive Signs (PS)','The name the work ran under before ClickBSL. You\'ll still see it on older records, invoices and emails.'],
+ ['Late cancellation','Cancelling close to the session. It can still be charged.'],
+];
+const K = 'cbsl-training-sarah-v1';
+let st = {};
+try { st = JSON.parse(localStorage.getItem(K) || '{}') || {}; } catch (e) { st = {}; }
+const save = () => { try { localStorage.setItem(K, JSON.stringify(st)); } catch (e) {} };
+const doneIn = i => M[i].tries.filter((_, j) => st[i + '-' + j]).length;
+let cur = typeof st.cur === 'number' ? st.cur : 0;
+const $ = id => document.getElementById(id);
+const week = () => {
+ $('weekbox').innerHTML = M.map((m, i) => `<button class="day${i === cur ? ' on' : ''}" data-i="${i}" type="button"><span class="d">Session ${i + 1}</span><b>${m.short}</b><span>${m.time} · ${m.stops}</span><div class="bar"><i style="width:${100 * doneIn(i) / m.tries.length}%"></i></div></button>`).join('');
+ $('tabs').innerHTML = M.map((m, i) => `<button class="tab" role="tab" type="button" aria-selected="${i === cur}" data-i="${i}">${i + 1}. ${m.short} ${doneIn(i) === m.tries.length ? '<span class="tk">✓</span>' : ''}</button>`).join('');
+};
+const show = () => {
+ const m = M[cur];
+ $('mod').innerHTML = `<div class="mod" role="tabpanel">
+  <div class="mhead"><div class="meta"><span>Session ${cur + 1}</span><span>${m.time}</span><span>${m.stops}</span></div><h2>${m.short}</h2><p class="why">${m.why}</p></div>
+  ${m.look ? '<div class="look"><b>Look only.</b> Finance shows real money. Read and click through tabs, but don\'t press anything that creates, sends, records, approves or saves.</div>' : ''}
+  <div><div class="know"><h3>Three things to know</h3><ol>${m.know.map(k => `<li><b>${k[0]}</b>${k[1]}</li>`).join('')}</ol></div>
+   <div class="deeper"><b>Want more detail?</b><br>${m.deeper.map(d => `<a href="${L[d][1]}" target="_blank" rel="noopener">${L[d][0]}</a>`).join('')}</div></div>
+  <div class="tries"><h3>Try it yourself</h3>${m.tries.map((x, j) => { const id = cur + '-' + j; return `<div class="sc${st[id] ? ' done' : ''}"><input type="checkbox" id="t${id}" data-id="${id}" ${st[id] ? 'checked' : ''}><label for="t${id}">${x.t}</label><div class="meta"><span>${x.w}</span><span>${x.m}</span></div><ol>${x.s.map(s => `<li>${s}</li>`).join('')}</ol><div class="exp"><b>What should happen:</b> ${x.e}</div></div>`; }).join('')}</div>
+  <div class="check"><b>Can you explain it?</b> ${m.check}</div>
+  <div class="next">${cur > 0 ? `<button class="btn ghost" type="button" data-go="${cur - 1}">← Session ${cur}</button>` : '<span></span>'}${cur < M.length - 1 ? `<button class="btn blue" type="button" data-go="${cur + 1}">Session ${cur + 2}: ${M[cur + 1].short} →</button>` : '<a class="btn" href="#report">Tell us how it went</a>'}</div>
+ </div>`;
+};
+const go = (i, scroll) => { cur = i; st.cur = i; save(); week(); show(); if (scroll) $('modules').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+document.addEventListener('click', e => {
+ const b = e.target.closest('#cbtr [data-i], #cbtr [data-go]'); if (!b) return;
+ go(+(b.dataset.i ?? b.dataset.go), b.classList.contains('day') || b.hasAttribute('data-go'));
+});
+$('mod').addEventListener('change', e => { const id = e.target.dataset.id; if (!id) return; st[id] = e.target.checked; e.target.closest('.sc').classList.toggle('done', e.target.checked); save(); week(); });
+week(); show();
+
+const gl = q => { q = (q || '').toLowerCase(); $('gl').innerHTML = G.filter(g => !q || (g[0] + g[1]).toLowerCase().includes(q)).map(g => `<div><b>${g[0]}</b>${g[1]}</div>`).join('') || '<div>No match. Ask Sally or Steve.</div>'; };
+$('gq').addEventListener('input', e => gl(e.target.value)); gl();
+
+const sel = $('r-test');
+sel.innerHTML = '<option>Not a particular task</option>' + M.map((m, i) => `<optgroup label="Session ${i + 1}: ${m.short}">${m.tries.map(x => `<option>${i + 1}. ${x.t}</option>`).join('')}</optgroup>`).join('');
+const v = id => $(id).value.trim();
+const build = () => `ClickBSL training: Sarah\n\nWhere: ${v('r-where')}\nTask: ${v('r-test')}\nType: ${v('r-sev')}\n\nWhat I was doing:\n${v('r-did') || '–'}\n\nWhat I expected, and what happened:\n${v('r-what') || '–'}\n\nBooking reference: ${v('r-ref') || 'none'}\nWhen: ${new Date().toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`;
+const paint = () => { $('r-out').textContent = build(); };
+['r-where', 'r-test', 'r-sev', 'r-did', 'r-what', 'r-ref'].forEach(id => $(id).addEventListener('input', paint));
+paint();
+const cp = $('r-copy');
+cp.addEventListener('click', async () => {
+ try { await navigator.clipboard.writeText(build()); cp.textContent = 'Copied'; }
+ catch (e) { const r = document.createRange(); r.selectNodeContents($('r-out')); const s = getSelection(); s.removeAllRanges(); s.addRange(r); cp.textContent = 'Selected: press Ctrl+C'; }
+ setTimeout(() => { cp.textContent = 'Copy'; }, 2500);
+});
+$('r-clear').addEventListener('click', () => { ['r-did', 'r-what', 'r-ref'].forEach(id => { $(id).value = ''; }); paint(); });
+document.querySelectorAll('#cbtr a[href^="#"]').forEach(a => a.addEventListener('click', e => { const t = document.getElementById(a.getAttribute('href').slice(1)); if (t) { e.preventDefault(); t.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }));
+}
+</script>
+</div>

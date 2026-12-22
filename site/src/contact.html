@@ -1,0 +1,52 @@
+{{HEADER}}
+<main id="main">
+<section class="page-hero">
+  <div class="wrap">
+    <h1>Contact us</h1>
+    <p class="lead">We're here Monday to Friday, 9am to 5pm, and reply by the next working day.</p>
+  </div>
+</section>
+<section class="sec">
+  <div class="wrap atw">
+    <div>
+      <h2 style="font-size:28px;margin-bottom:20px">Other ways to reach us</h2>
+      <ul class="help-list" style="margin-top:0">
+        <li><b>Already a ClickBSL user?</b> Get help from our Deaf Technology Expert in the <a href="https://portal.clickbsl.com">ClickBSL portal</a>.</li>
+        <li><b>Need an interpreter for a meeting?</b> <a href="{{BOOKING_FORM}}">Use the booking form</a>.</li>
+        <li><b>Ready to sign up?</b> <a href="{{START}}">Get started</a> with Home, Work or Pay as you go.</li>
+        <li><b>Businesses and organisations:</b> ask us about a call and a demonstration using the form.</li>
+      </ul>
+    </div>
+    <form class="form" id="cb-contact" novalidate>
+      <h2 style="font-size:28px">Send a message</h2>
+      <div class="hp" aria-hidden="true"><label>Leave this empty<input name="website" tabindex="-1" autocomplete="off"></label></div>
+      <div class="row2">
+        <div><label for="c-fn">First name <span class="req" aria-hidden="true">*</span></label><input id="c-fn" name="first_name" type="text" autocomplete="given-name" required></div>
+        <div><label for="c-ln">Last name <span class="req" aria-hidden="true">*</span></label><input id="c-ln" name="last_name" type="text" autocomplete="family-name" required></div>
+      </div>
+      <div><label for="c-em">Email <span class="req" aria-hidden="true">*</span></label><input id="c-em" name="email" type="email" autocomplete="email" required></div>
+      <div><label for="c-ph">Mobile number <span class="muted">(optional)</span></label><input id="c-ph" name="phone" type="tel" autocomplete="tel"></div>
+      <fieldset><legend>How should we reply?</legend><div class="checks">
+        <label class="check"><input type="radio" name="contact_pref" value="email" checked> Email</label>
+        <label class="check"><input type="radio" name="contact_pref" value="sms"> Text message</label>
+        <label class="check"><input type="radio" name="contact_pref" value="whatsapp_video"> WhatsApp video call in BSL</label>
+      </div></fieldset>
+      <div><label for="c-msg">Your message <span class="req" aria-hidden="true">*</span></label><textarea id="c-msg" name="message" required></textarea></div>
+      <label class="check"><input type="checkbox" name="consent" value="yes" required><span>I agree that ClickBSL can contact me about my enquiry, and I have read the <a href="/privacy">privacy policy</a>. <span class="req" aria-hidden="true">*</span></span></label>
+      <div class="err" id="c-err" role="alert"></div>
+      <div><button class="btn btn-primary" type="submit">Send message</button></div>
+    </form>
+  </div>
+</section>
+</main>
+{{FOOTER}}
+<script>
+(function(){var f=document.getElementById('cb-contact');f.addEventListener('submit',function(e){e.preventDefault();var err=document.getElementById('c-err'),bad=[];
+[].forEach.call(f.querySelectorAll('[required]'),function(x){x.removeAttribute('aria-invalid');var ok=x.type==='checkbox'?x.checked:!!x.value.trim();if(ok&&x.type==='email')ok=/^\S+@\S+\.\S+$/.test(x.value.trim());if(!ok){x.setAttribute('aria-invalid','true');bad.push(x)}});
+if(bad.length){err.textContent='Please fill in the highlighted fields.';bad[0].focus();return}
+if(f.website.value)return;var fd=new FormData(f);fd.delete('website');fd.append('route','talk');fd.append('page',location.href.split('?')[0]);
+var b=f.querySelector('[type=submit]');b.textContent='Sending…';b.disabled=true;
+fetch('{{SIGNUP_ENDPOINT}}',{method:'POST',body:fd}).then(function(r){return r.json()}).then(function(j){if(!j.ok)throw new Error((j.errors||[]).join('; '));
+f.innerHTML='<div class="form-ok" tabindex="-1">Thank you. Your message has been sent (reference '+j.reference+'). We’ll reply by the next working day.</div>';f.firstChild.focus()})
+.catch(function(x){b.disabled=false;b.textContent='Try again';err.textContent='Your message didn’t send ('+x.message+'). Please try again.'})})})();
+</script>

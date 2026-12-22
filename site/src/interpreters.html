@@ -1,0 +1,70 @@
+{{HEADER}}
+<main id="main">
+<section class="page-hero">
+  <div class="wrap">
+    <h1>Work with ClickBSL</h1>
+    <p class="lead">We work with registered BSL/English interpreters and communication support workers across in-person, remote and instant video work, all from one app.</p>
+    <div class="btn-row">
+      <a class="btn btn-primary" href="#apply">Apply to join</a>
+      <a class="btn btn-outline" href="{{LSP_PORTAL}}">Interpreter portal</a>
+    </div>
+  </div>
+</section>
+
+<section class="sec" aria-labelledby="lsp-what-h">
+  <div class="wrap">
+    <div class="sec-head"><h2 id="lsp-what-h">How you work with us</h2></div>
+    <ul class="feat">
+      <li><h3>Job offers on your phone</h3><p>Bookings that fit your area, skills and availability arrive in the app. Accept or decline in one tap.</p></li>
+      <li><h3>Live video calls when you choose</h3><p>Go online in the app to take instant calls from Deaf people. Go offline whenever you like.</p></li>
+      <li><h3>Timesheets in the app</h3><p>Send your minutes worked straight after a booking, so invoicing starts sooner.</p></li>
+      <li><h3>Your schedule and documents</h3><p>See what's coming up, and keep your registration, DBS and insurance details up to date in the interpreter portal.</p></li>
+      <li><h3>Your work, your way</h3><p>Set the area you'll travel to and the kinds of work you take on.</p></li>
+      <li><h3>A team that knows Deaf inclusion</h3><p>Backed by Positive Signs and its years of experience in Deaf inclusion and interpreting.</p></li>
+    </ul>
+  </div>
+</section>
+
+{{DEMO:interp::See the app from an interpreter's side}}
+
+<section class="sec" aria-labelledby="lsp-steps-h">
+  <div class="wrap atw">
+    <div>
+      <h2 id="lsp-steps-h">How to join</h2>
+      <p class="lead" style="margin-top:18px">It takes about 10 minutes to apply. We'll be in touch by the next working day.</p>
+    </div>
+    <ol class="steps" aria-label="How to join">
+      <li><h3>Apply</h3><p>Tell us about your registration and the work you do, and upload your documents.</p></li>
+      <li><h3>Checks</h3><p>We confirm your NRCPD registration, DBS check and insurance.</p></li>
+      <li><h3>Set up</h3><p>You sign in to the app with your email. No password needed.</p></li>
+      <li><h3>Start</h3><p>Accept job offers, go online for live calls and send timesheets.</p></li>
+    </ol>
+  </div>
+</section>
+
+<section class="sec mist" id="apply" aria-labelledby="apply-h">
+  <div class="wrap form-wrap">
+    <div>
+      <h2 id="apply-h">Apply to join</h2>
+      <p class="lead" style="margin-top:18px">One application for interpreters, and one for communication support workers and notetakers. Choose yours in the first step.</p>
+      <p style="margin-top:14px">Already working with us? <a href="{{LSP_PORTAL}}">Log in to the interpreter portal</a>.</p>
+    </div>
+    <div id="cb-apply-mount"><p class="muted">Loading the application form…</p></div>
+    <script>
+    (async function(){
+      var m=document.getElementById('cb-apply-mount');
+      try{
+        var r=await fetch('https://raw.githubusercontent.com/{{REPO}}/main/pages/lsp-apply.html?v='+Date.now(),{cache:'no-store'});
+        if(!r.ok)throw new Error('HTTP '+r.status);
+        var tpl=document.createElement('template');tpl.innerHTML=await r.text();
+        var sc=[].slice.call(tpl.content.querySelectorAll('script'));sc.forEach(function(s){s.remove()});
+        m.innerHTML='';m.appendChild(tpl.content);
+        sc.forEach(function(s){var n=document.createElement('script');n.textContent=s.textContent;document.body.appendChild(n)});
+      }catch(e){m.innerHTML='<p class="err">Sorry, the form could not load. Please refresh the page or email us. ('+e.message+')</p>'}
+    })();
+    </script>
+  </div>
+</section>
+</main>
+{{FOOTER}}
+{{FORM_JS}}

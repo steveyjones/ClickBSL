@@ -1,0 +1,6 @@
+-- Payments (applied via migration payments_record): app_settings.products, payment_events table,
+-- public.record_payment(p jsonb) — staff or service role. Idempotent on payment_id (ledger reference PAY-<id>).
+-- Packs: activates the matching pending prepaid account from sign-up, else tops up the live one, else creates one.
+-- Plans: one subscription account per person; each payment starts a month (end_date +1 month +3 days grace),
+--        resets usage via opening offsets, minutes_allowance = products.<plan>.minutes (+ remaining if rollover).
+-- Edge function payment-webhook calls it (header x-clickbsl-key = PAYMENT_WEBHOOK_SECRET).

@@ -1,0 +1,989 @@
+// ===== Finance (invoices, self-billing pay runs, Access to Work) =====
+async function LOAD() {
+  const since = new Date(); since.setMonth(since.getMonth() - 13); const sinceS = since.toISOString().slice(0, 10);
+  const [ledger, invoices, runs, statements, funding, people, settings, ready, events, history] = await Promise.all([
+    q(sb.from('ledger_entries').select('*').gte('entry_date', sinceS).limit(10000)),
+    q(sb.from('invoices').select('*').order('created_at', { ascending: false }).limit(1000)),
+    q(sb.from('pay_runs').select('*').order('created_at', { ascending: false }).limit(200)),
+    q(sb.from('pay_statements').select('*').limit(3000)),
+    q(sb.from('funding_accounts').select('*').order('end_date')),
+    q(sb.from('people').select('id,first_name,last_name,email,roles,self_bill_agreed_at,vat_number,rate_card_id,pay_card_id,employment,hourly_rate,organisation_id,contracted_hours_week')),
+    q(sb.from('app_settings').select('key, value')),
+    sb.rpc('finance_uninvoiced', { p_to: null }).then(r => { if (r.error) throw r.error; return r.data || []; }),
+    q(sb.from('payment_events').select('*').gte('received_at', sinceS).order('received_at', { ascending: false }).limit(5000)),
+    q(sb.from('settings_history').select('*').order('changed_at', { ascending: false }).limit(40)),
+  ]);
+  const cfg = Object.fromEntries((settings || []).map(r => [r.key, r.value]));
+  const [cards, versions, orgs] = await Promise.all([
+    q(sb.from('rate_cards').select('*').order('kind').order('name')),
+    q(sb.from('rate_card_versions').select('*').order('effective_from', { ascending: false }).order('created_at', { ascending: false })),
+    q(sb.from('organisations').select('id,name,rate_card_id').order('name')),
+  ]);
+  // bank details for pay (interpreters, CSWs, note-takers), masked; full numbers are only fetched for the Revolut file
+  const bank = await sb.rpc('finance_bank_details_list').then(r => r.error ? null : (r.data || []));
+  return { ledger, invoices, runs, statements, funding, people, cfg, ready, events, history, cards, versions, orgs, bank };
+}
+
+const FIN = () => S.data.cfg.finance || {};
+const money = v => '£' + Number(v || 0).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const pname = (D, id) => { const p = D.people.find(x => x.id === id); return p ? [p.first_name, p.last_name].filter(Boolean).join(' ') : '—'; };
+const ymd = d => { const x = new Date(d); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
+const monthStart = m => m + '-01';
+const monthEnd = m => { const [y, mo] = m.split('-').map(Number); return ymd(new Date(y, mo, 0)); };
+const thisMonth = () => ymd(new Date()).slice(0, 7);
+const lastMonth = () => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - 1); return ymd(d).slice(0, 7); };
+const monthName = m => new Date(m + '-15').toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+const KIND = { organisation: 'Organisation', atw: 'Access to Work', contract: 'Contract', client: 'Client', prepaid: 'Prepaid' };
+function VIEW(D) {
+  const tab = S.ui.ftab || 'overview';
+  const tabs = [['overview', 'Overview'], ['ready', `Ready to invoice${D.ready.filter(r => r.payer.kind !== 'prepaid').length ? ' (' + new Set(D.ready.filter(r => r.payer.kind !== 'prepaid').map(r => r.payer.key)).size + ')' : ''}`],
+    ['invoices', 'Invoices'], ['pay', 'Interpreter pay'], ['atw', 'Access to Work'], ['plans', 'Minutes & plans'], ['adjust', 'Adjustments'], ['prices', 'Timesheet rules'], ['cards', 'Rate cards & pay'], ['exports', 'Exports'], ['settings', 'Settings']];
+  const bar = `<div class="seg" style="margin-bottom:14px;flex-wrap:wrap">${tabs.map(([k, l]) => `<button data-act="ftab" data-t="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+  const body = { overview: overviewView, ready: readyView, invoices: invoicesView, pay: payView, atw: atwView, plans: plansView, adjust: adjustView, prices: pricesView, cards: cardsView, exports: exportsView, settings: settingsView }[tab](D);
+  if (tab === 'cards') setTimeout(() => pcCalc(), 0);
+  return bar + body;
+}
+
+// ---------- 1. Overview ----------
+function monthFigures(D, m) {
+  const a = monthStart(m), z = monthEnd(m), inM = l => l.entry_date >= a && l.entry_date <= z && l.status !== 'void';
+  const revenue = D.ledger.filter(l => ['charge', 'adjustment'].includes(l.entry_type) && inM(l)).reduce((s, l) => s + (l.direction === 'credit' ? -1 : 1) * Number(l.amount), 0);
+  const cost = D.ledger.filter(l => l.entry_type === 'interpreter_payout' && inM(l)).reduce((s, l) => s + (l.direction === 'debit' ? -1 : 1) * Number(l.amount), 0);
+  const invCash = D.invoices.filter(i => i.paid_at && i.paid_at.slice(0, 10) >= a && i.paid_at.slice(0, 10) <= z).reduce((s, i) => s + Number(i.amount_paid || 0), 0);
+  const packCash = D.events.filter(e => e.outcome === 'ok' && e.received_at.slice(0, 10) >= a && e.received_at.slice(0, 10) <= z).reduce((s, e) => s + Number(e.amount || 0), 0);
+  return { revenue, cost, margin: revenue - cost, pct: revenue ? Math.round(100 * (revenue - cost) / revenue) : null, cash: invCash + packCash };
+}
+function overviewView(D) {
+  const m = S.ui.fmonth || thisMonth(), f = monthFigures(D, m);
+  const readyAmt = D.ready.filter(r => r.payer.kind !== 'prepaid').reduce((s, r) => s + Number(r.amount), 0);
+  const owedPay = D.ledger.filter(l => l.entry_type === 'interpreter_payout' && ['pending', 'invoiced'].includes(l.status)).reduce((s, l) => s + (l.direction === 'debit' ? -1 : 1) * Number(l.amount), 0);
+  const open = D.invoices.filter(i => ['sent', 'part_paid'].includes(i.status));
+  const overdue = open.filter(i => i.due_date && daysTo(i.due_date) < 0);
+  const drafts = D.invoices.filter(i => i.status === 'draft');
+  const months = Array.from({ length: 6 }, (_, k) => { const d = new Date(m + '-15'); d.setMonth(d.getMonth() - k); return ymd(d).slice(0, 7); });
+  const age = [['Not due yet', i => !i.due_date || daysTo(i.due_date) >= 0], ['1–30 days late', i => daysTo(i.due_date) < 0 && daysTo(i.due_date) >= -30], ['31–60 days late', i => daysTo(i.due_date) < -30 && daysTo(i.due_date) >= -60], ['Over 60 days late', i => daysTo(i.due_date) < -60]];
+  return `<div class="row" style="justify-content:space-between;align-items:flex-end"><h1 style="margin:0">Finance</h1>
+    <label class="small">Month <input type="month" value="${m}" data-change="fmonth"></label></div>
+  <div class="tiles" style="margin-top:12px">
+    ${tile('Revenue', money(f.revenue), monthName(m))}
+    ${tile('Interpreter costs', money(f.cost), 'approved pay')}
+    ${tile('Gross margin', money(f.margin), f.pct == null ? '' : f.pct + '%', f.pct == null ? '' : f.pct >= 25 ? 'g' : f.pct >= 15 ? 'a' : 'r')}
+    ${tile('Cash in', money(f.cash), 'invoices paid + minutes bought')}
+  </div>
+  <div class="tiles">
+    ${tile('Ready to invoice', money(readyAmt), 'approved, not invoiced', readyAmt ? 'a' : 'g')}
+    ${tile('Draft invoices', drafts.length, drafts.length ? money(drafts.reduce((s, i) => s + Number(i.total), 0)) + ' not sent' : 'none', drafts.length ? 'a' : '')}
+    ${tile('Unpaid invoices', money(open.reduce((s, i) => s + owing(i), 0)), overdue.length ? overdue.length + ' overdue' : 'none overdue', overdue.length ? 'r' : 'g')}
+    ${tile('Owed to interpreters', money(owedPay), 'approved, not yet paid', owedPay ? 'a' : 'g')}
+  </div>
+  <div class="grid g2" style="margin-top:16px">
+    <div class="card"><h2>Last 6 months</h2><table><tr><th>Month</th><th>Revenue</th><th>Costs</th><th>Margin</th></tr>
+      ${months.map(k => { const x = monthFigures(D, k); return `<tr><td><b>${monthName(k)}</b></td><td>${money(x.revenue)}</td><td>${money(x.cost)}</td><td>${money(x.margin)}${x.pct == null ? '' : ` <span class="muted small">${x.pct}%</span>`}</td></tr>`; }).join('')}</table>
+      <p class="muted small">Revenue and costs are counted on the session date, once the timesheet is approved.</p></div>
+    <div class="card"><h2>Who owes us</h2><table>${age.map(([l, fn]) => { const xs = open.filter(fn); return `<tr><td>${l}</td><td>${xs.length} invoice${xs.length === 1 ? '' : 's'}</td><td><b>${money(xs.reduce((s, i) => s + owing(i), 0))}</b></td></tr>`; }).join('')}</table>
+      ${overdue.length ? `<h3 style="margin:14px 0 6px">Chase list</h3><table>${overdue.sort((a, b) => a.due_date < b.due_date ? -1 : 1).slice(0, 10).map(i => `<tr><td><b>${esc(i.payer_name)}</b><div class="muted small">${esc(i.invoice_number ? 'INV ' + i.invoice_number : '')} · ${esc(i.payer_email || '')}</div></td><td>${money(owing(i))}</td><td>${invBadge(i)}</td></tr>`).join('')}</table>` : ''}
+      <p class="muted small">The CRM sends automatic reminders before and after the due date. Card payments update here by themselves; bank transfers need <b>Mark paid</b> on the Invoices tab.</p></div>
+  </div>`;
+}
+
+// ---------- 2. Ready to invoice ----------
+function readyGroups(D) {
+  const to = S.ui.rto || monthEnd(lastMonth());
+  const g = {};
+  for (const r of D.ready) {
+    if (r.date > to) continue;
+    const k = r.payer.key; (g[k] = g[k] || { payer: r.payer, rows: [], total: 0 }).rows.push(r); g[k].total += Number(r.amount);
+  }
+  return { to, groups: Object.values(g).sort((a, b) => a.payer.kind === 'prepaid' ? 1 : b.payer.kind === 'prepaid' ? -1 : String(a.payer.name).localeCompare(b.payer.name)) };
+}
+function readyView(D) {
+  const { to, groups } = readyGroups(D), bill = groups.filter(x => x.payer.kind !== 'prepaid'), pre = groups.find(x => x.payer.kind === 'prepaid');
+  S.ui.rsel = S.ui.rsel || {};
+  const vat = Number(FIN().vat_rate || 0);
+  return `<h1>Ready to invoice</h1>
+  <div class="card"><div class="row" style="justify-content:space-between;align-items:flex-end">
+    <div class="muted small">Approved sessions not yet invoiced, grouped by who pays. One invoice per payer, normally monthly.</div>
+    <label class="small">Sessions up to <input type="date" value="${to}" data-change="rto"></label></div>
+  ${bill.length ? `<table style="margin-top:10px"><tr><th></th><th>Who pays</th><th>Sessions</th><th>Net</th><th>With VAT</th><th>Send to</th></tr>
+    ${bill.map(x => { const k = x.payer.key, on = S.ui.rsel[k] !== false; return `<tr><td><input type="checkbox" data-change="rsel" data-k="${esc(k)}" ${on ? 'checked' : ''}></td>
+      <td><b>${esc(x.payer.name)}</b><div class="muted small">${KIND[x.payer.kind]}${x.payer.ref ? ' · ATW ' + esc(x.payer.ref) : ''}${x.payer.po ? ' · PO ' + esc(x.payer.po) : ''}</div></td>
+      <td>${x.rows.length}<div class="muted small">${fdatey(x.rows[0].date)} – ${fdatey(x.rows[x.rows.length - 1].date)}</div></td>
+      <td>${money(x.total)}</td><td>${money(x.total * (1 + vat / 100))}</td>
+      <td class="small">${x.payer.email ? esc(x.payer.email) : '<span class="b r">No email</span>'}</td></tr>`; }).join('')}</table>
+    <div class="row" style="margin-top:12px"><button data-act="inv-create">Create invoices</button>
+      <span class="muted small">Creates draft invoices in the CRM (they flow into Xero). You can check them before sending.</span></div>`
+    : '<div class="empty">Nothing waiting to be invoiced up to this date.</div>'}
+  ${pre ? `<p class="muted small" style="margin-top:12px">${pre.rows.length} session${pre.rows.length === 1 ? '' : 's'} (${money(pre.total)}) used prepaid minutes or a Home plan, so they don't need an invoice.</p>` : ''}
+  </div>
+  ${bill.length ? `<div class="card" style="margin-top:16px"><h2>Sessions</h2><table><tr><th>Date</th><th>Who pays</th><th>Session</th><th>Amount</th></tr>
+    ${bill.flatMap(x => x.rows.map(r => `<tr><td>${fdatey(r.date)}</td><td class="small">${esc(x.payer.name)}</td><td class="small">${esc(r.reference || '')} · ${esc(svc(r.service))}${r.start_time ? ' · ' + esc(r.start_time) : ''} · ${hmin(r.minutes)}${r.deaf_person ? ' · ' + esc(r.deaf_person) : ''}</td><td>${money(r.amount)}</td></tr>`)).join('')}</table></div>` : ''}`;
+}
+
+// ---------- Invoices ----------
+function invoicesView(D) {
+  const f = S.ui.ifilter || 'open';
+  const list = D.invoices.filter(i => f === 'all' ? true : f === 'open' ? ['draft', 'sent', 'part_paid'].includes(i.status) : i.status === f);
+  return `<div class="row" style="justify-content:space-between"><h1 style="margin:0">Invoices</h1>
+    <div class="row"><select data-change="ifilter">${[['open', 'Open'], ['draft', 'Draft'], ['sent', 'Sent'], ['paid', 'Paid'], ['void', 'Void'], ['all', 'All']].map(([k, l]) => `<option value="${k}" ${f === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
+    <button class="sm sec" data-act="inv-refresh">Check CRM for payments</button><button class="sm sec" data-act="inv-csv">Export CSV</button></div></div>
+  <div class="card" style="margin-top:12px">${list.length ? `<table><tr><th>Invoice</th><th>Who pays</th><th>Period</th><th>Total</th><th>Paid</th><th>Status</th><th></th></tr>
+    ${list.map(i => `<tr><td><b>${esc(i.invoice_number ? 'INV ' + i.invoice_number : 'Draft')}</b><div class="muted small">${fdatey(i.issue_date)}${i.due_date ? ' · due ' + fdatey(i.due_date) : ''}</div></td>
+      <td>${esc(i.payer_name)}<div class="muted small">${KIND[i.payer_kind] || ''} · ${esc(i.payer_email || 'no email')}</div></td>
+      <td class="small">${fdatey(i.period_start)} – ${fdatey(i.period_end)}<div class="muted">${(i.lines || []).length} session${(i.lines || []).length === 1 ? '' : 's'}</div></td>
+      <td>${money(i.total)}${Number(i.vat) ? `<div class="muted small">incl. VAT ${money(i.vat)}</div>` : ''}</td><td>${money(i.amount_paid)}</td>
+      <td>${invBadge(i)}${i.crm_error ? `<div class="small" style="color:#9b1f1f;max-width:220px">CRM: ${esc(i.crm_error.slice(0, 140))}</div>` : !i.crm_invoice_id && i.status !== 'void' ? '<div class="muted small">Not in CRM yet</div>' : ''}</td>
+      <td style="white-space:nowrap;text-align:right">
+        ${i.status === 'void' ? '' : !i.crm_invoice_id ? `<button class="sm" data-act="inv-push" data-id="${i.id}">Put in CRM</button>` : ''}
+        ${atwHeld(i) ? `<button class="sm sec" data-act="ftab" data-t="atw">Needs fixing</button>` : i.crm_invoice_id && i.status === 'draft' ? `<button class="sm" data-act="inv-send" data-id="${i.id}">Send</button>` : ''}
+        ${i.crm_invoice_id && ['draft', 'sent', 'part_paid'].includes(i.status) ? `<button class="sm sec" data-act="inv-paid" data-id="${i.id}">Mark paid</button>` : ''}
+        ${['draft', 'sent'].includes(i.status) ? `<button class="sm sec" data-act="inv-void" data-id="${i.id}">Void</button>` : ''}
+        <button class="sm ghost" data-act="inv-view" data-id="${i.id}">Lines</button></td></tr>
+      ${S.ui.ivopen === i.id ? `<tr><td colspan="7" style="background:#f6f8fc"><table>${(i.lines || []).map(l => `<tr><td class="small">${fdatey(l.date)}</td><td class="small">${l.worker ? esc(l.worker) + ' · ' : ''}${esc(l.reference || '')} · ${esc(svc(l.service))}${l.start_time ? ' · ' + esc(l.start_time) : ''} · ${hmin(l.minutes)}${l.deaf_person ? ' · ' + esc(l.deaf_person) : ''}</td><td class="small">${money(l.amount)}</td></tr>`).join('')}</table></td></tr>` : ''}`).join('')}</table>`
+    : '<div class="empty">No invoices here.</div>'}
+  <p class="muted small">Invoices are created in the CRM and flow into Xero. Card payments through the invoice link update automatically (checked hourly). For bank transfers, use <b>Mark paid</b> here so the CRM, Xero and this page all agree. Never mark it paid only in Xero: that doesn't flow back.</p></div>`;
+}
+
+// ---------- 3. Interpreter pay (self-billing) ----------
+function payView(D) {
+  const unrun = D.ledger.filter(l => l.entry_type === 'interpreter_payout' && l.status === 'pending' && !l.pay_statement_id);
+  const lm = lastMonth(), from = S.ui.pfrom || monthStart(lm), to = S.ui.pto || monthEnd(lm);
+  const noAgree = [...new Set(unrun.map(l => l.person_id).filter(Boolean))].filter(id => !(D.people.find(p => p.id === id) || {}).self_bill_agreed_at);
+  return `<h1>Interpreter pay</h1>
+  <div class="card"><div class="row" style="justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap">
+    <div><b>${money(unrun.reduce((s, l) => s + (l.direction === 'debit' ? -1 : 1) * Number(l.amount), 0))}</b> approved pay not in a pay run yet <span class="muted small">(${unrun.length} session${unrun.length === 1 ? '' : 's'})</span></div>
+    <div class="row"><label class="small">From <input type="date" id="pr-from" value="${from}"></label><label class="small">To <input type="date" id="pr-to" value="${to}"></label><button data-act="pr-create">Create pay run</button></div></div>
+    ${noAgree.length ? `<div class="msg err small" style="margin-top:10px">${noAgree.map(id => esc(pname(D, id))).join(', ')} ${noAgree.length === 1 ? 'hasn\'t' : 'haven\'t'} accepted the self-billing agreement yet. They can accept it in their interpreter portal; you can't approve a pay run until they have.</div>` : ''}
+    <p class="muted small">ClickBSL self-bills: we issue the invoice on the interpreter's behalf (numbered SB-…). They see it in their portal and don't send us their own invoice.</p></div>
+  ${D.runs.map(r => { const st = D.statements.filter(s => s.pay_run_id === r.id); const open = S.ui.propen === r.id || D.runs[0].id === r.id;
+    return `<div class="card" style="margin-top:16px"><div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:8px">
+      <div><h2 style="margin:0">Pay run ${fdatey(r.period_start)} – ${fdatey(r.period_end)}</h2><div class="muted small">${st.length} interpreter${st.length === 1 ? '' : 's'} · ${money(r.total)} · ${badge(r.status === 'approved' ? 'sent' : r.status === 'draft' ? 'pending' : 'paid').replace('Sent', 'Approved').replace('Pending', 'Draft')}</div></div>
+      <div class="row">${r.status === 'draft' ? `<button class="sm" data-act="pr-approve" data-id="${r.id}">Approve &amp; issue statements</button><button class="sm sec" data-act="pr-delete" data-id="${r.id}">Delete draft</button>` : ''}
+        ${r.status === 'approved' ? `<button class="sm" data-act="pr-paid" data-id="${r.id}">Mark all paid</button>` : ''}
+        <button class="sm sec" data-act="pr-xero" data-id="${r.id}">Xero bills CSV</button><button class="sm sec" data-act="pr-bank" data-id="${r.id}">Payments list CSV</button><button class="sm sec" data-act="pr-revolut" data-id="${r.id}">Revolut bulk payment CSV</button>
+        <button class="sm ghost" data-act="pr-toggle" data-id="${r.id}">${open ? 'Hide' : 'Show'}</button></div></div>
+      ${open ? `<table style="margin-top:10px"><tr><th>Interpreter</th><th>Statement</th><th>Sessions</th><th>Net</th><th>VAT</th><th>Total</th><th></th></tr>
+        ${st.map(s => { const p = D.people.find(x => x.id === s.interpreter_id) || {}; return `<tr><td><b>${esc(pname(D, s.interpreter_id))}</b><div class="muted small">${p.self_bill_agreed_at ? 'Self-billing agreed ' + fdatey(p.self_bill_agreed_at.slice(0, 10)) : '<span style="color:#9b1f1f">No self-billing agreement</span>'}${s.vat_number ? ' · VAT ' + esc(s.vat_number) : ''}</div>${bankCell(D, s.interpreter_id)}</td>
+          <td>${esc(s.statement_no || 'Not issued')}${s.paid_at ? `<div class="muted small">paid ${fdatey(s.paid_at.slice(0, 10))}</div>` : ''}</td><td>${(s.lines || []).length}</td><td>${money(s.subtotal)}</td><td>${Number(s.vat) ? money(s.vat) : '–'}</td><td><b>${money(s.total)}</b></td>
+          <td style="text-align:right"><button class="sm ghost" data-act="st-view" data-id="${s.id}">View</button></td></tr>`; }).join('')}</table>` : ''}</div>`; }).join('') || ''}${bankCard(D)}`;
+}
+// ---------- bank details for pay ----------
+const bankOf = (D, id) => (D.bank || []).find(b => b.person_id === id);
+const bankRecent = b => b && (Date.now() - new Date(b.updated_at)) < 14 * 864e5;
+function bankCell(D, id) {
+  if (!D.bank) return '';
+  const b = bankOf(D, id);
+  if (!b) return '<div class="small" style="color:#9b1f1f">No bank details yet</div>';
+  return `<div class="muted small">${esc(b.sort)} · ${esc(b.account)}${bankRecent(b) ? ` <span class="b a">changed ${fdatey(b.updated_at.slice(0, 10))}</span>` : ''}</div>`;
+}
+function bankCard(D) {
+  if (!D.bank) return `<div class="card" style="margin-top:16px"><h2>Bank details</h2><div class="empty small">Bank details aren't set up yet, or this sign-in can't see them (finance only, with the authenticator step).</div></div>`;
+  const workers = D.people.filter(p => (p.roles || []).includes('interpreter')).sort((a, b) => pname(D, a.id).localeCompare(pname(D, b.id)));
+  const missing = workers.filter(p => !bankOf(D, p.id)).length;
+  return `<div class="card" style="margin-top:16px"><h2>Bank details</h2>
+    <p class="muted small" style="margin-top:0">Interpreters, CSWs and note-takers add and change these in their portal. Every change emails finance and the person. Only the last few numbers show here; the full numbers go into the Revolut file. ${missing ? `<b>${missing} without bank details.</b>` : ''}</p>
+    <table><tr><th>Name</th><th>Account</th><th>Last changed</th><th></th></tr>${workers.map(p => { const b = bankOf(D, p.id); return `<tr><td><b>${esc(pname(D, p.id))}</b><div class="muted small">${esc(p.email || '')}</div></td>
+      <td>${b ? `${esc(b.account_name)}<div class="muted small">${esc(b.sort)} · ${esc(b.account)}</div>` : '<span class="muted small">Not added</span>'}</td>
+      <td class="small">${b ? fdatey(b.updated_at.slice(0, 10)) + (b.updated_by_name ? ' by ' + esc(b.updated_by_name) : '') + (bankRecent(b) ? ' <span class="b a">recent</span>' : '') + (b.changes_90d > 1 ? `<div class="muted">${b.changes_90d} changes in 90 days</div>` : '') : ''}</td>
+      <td style="text-align:right"><button class="sm ghost" data-act="bk-edit" data-id="${p.id}">${b ? 'Change' : 'Add'}</button></td></tr>
+      ${S.ui.bkedit === p.id ? `<tr><td colspan="4" style="background:#f6f8fc"><div class="row" style="flex-wrap:wrap;gap:8px">
+        <input id="fbk-name" placeholder="Name on account" autocomplete="off"><input id="fbk-sort" placeholder="Sort code" inputmode="numeric" maxlength="8" style="width:110px" autocomplete="off"><input id="fbk-acc" placeholder="Account number" inputmode="numeric" maxlength="8" style="width:140px" autocomplete="off">
+        <button class="sm" data-act="bk-save" data-id="${p.id}">Save</button><button class="sm sec" data-act="bk-edit" data-id="">Cancel</button></div>
+        <div class="muted small" style="margin-top:6px">Only enter details the person gave you directly. They'll get an email saying finance changed them.</div></td></tr>` : ''}`; }).join('')}</table></div>`;
+}
+function statementHtml(D, s) {
+  const p = D.people.find(x => x.id === s.interpreter_id) || {}, run = D.runs.find(r => r.id === s.pay_run_id) || {};
+  return `<img src="${LOGO}" alt="ClickBSL"><h1>Self-billed invoice ${esc(s.statement_no || '(draft)')}</h1>
+    <div class="muted">Issued ${s.issued_at ? fdatey(s.issued_at.slice(0, 10)) : 'not yet'} · Sessions ${fdatey(run.period_start)} – ${fdatey(run.period_end)}</div>
+    <div class="box"><div><b>Supplier</b><br>${esc(pname(D, s.interpreter_id))}<br>${esc(p.email || '')}${s.vat_number ? '<br>VAT no. ' + esc(s.vat_number) : ''}</div>
+      <div><b>Customer</b><br>ClickBSL<br>clickbsl.com</div></div>
+    <table><tr><th>Date</th><th>Reference</th><th>Service</th><th>Time</th><th>Billed</th><th>Miles</th><th class="r">Amount</th></tr>
+    ${(s.lines || []).map(l => `<tr><td>${fdatey(l.date)}</td><td>${esc(l.reference || '')}</td><td>${l.minutes ? esc(svc(l.service)) : esc(l.description || 'Adjustment')}</td><td>${l.start_time ? esc(l.start_time) + '–' + esc(l.end_time || '') : ''}</td><td>${hmin(l.minutes)}</td><td>${l.miles ? esc(l.miles) : ''}</td><td class="r">${money(l.amount)}</td></tr>`).join('')}
+    <tr class="tot"><td colspan="6">Net</td><td class="r">${money(s.subtotal)}</td></tr>
+    ${Number(s.vat) ? `<tr class="tot"><td colspan="6">VAT</td><td class="r">${money(s.vat)}</td></tr>` : ''}
+    <tr class="tot"><td colspan="6">Total payable</td><td class="r">${money(s.total)}</td></tr></table>
+    <div class="note">This invoice was issued by ClickBSL on behalf of the supplier under a self-billing agreement. Please don't issue your own invoice for these sessions.${s.vat_number ? ' The VAT shown is your output tax due to HMRC.' : ''} Amounts include mileage and recharged expenses where they apply.</div>`;
+}
+
+// ---------- 4. Access to Work ----------
+// AtW invoices cover half a month (1st–14th, 15th–end); the cron makes them on the 1st and the 15th. Each is checked before it can be sent
+// (private.atw_invoice_issues); finance can override with a reason. Sending emails the award's manager a heads-up.
+const atwHeld = i => i.payer_kind === 'atw' && i.status === 'draft' && (i.check_issues || []).length && !i.check_override;
+function atwNextRun() {
+  const d = new Date(); d.setHours(12, 0, 0, 0);
+  if (d.getDate() < 15) { d.setDate(15); return ymd(d); }
+  return ymd(new Date(d.getFullYear(), d.getMonth() + 1, 1, 12));
+}
+function atwInvoicesCard(D) {
+  const drafts = D.invoices.filter(i => i.payer_kind === 'atw' && i.status === 'draft');
+  const held = drafts.filter(atwHeld), ready = drafts.filter(i => !atwHeld(i));
+  const sent = D.invoices.filter(i => i.payer_kind === 'atw' && ['sent', 'part_paid', 'paid'].includes(i.status)).slice(0, 8);
+  const row = i => `<tr><td><b>${esc(i.payer_name)}</b><div class="muted small">${esc(i.atw_reference ? 'ATW ' + i.atw_reference : 'no ATW reference')} · ${esc(i.payer_email || 'no email')}</div></td>
+    <td class="small">${fdatey(i.period_start)} – ${fdatey(i.period_end)}<div class="muted">${(i.lines || []).length} session${(i.lines || []).length === 1 ? '' : 's'}</div></td><td>${money(i.total)}</td>
+    <td style="max-width:340px">${atwHeld(i) ? `<span class="b r">Needs fixing</span><ul class="small" style="margin:6px 0 0 16px;padding:0">${i.check_issues.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`
+      : i.check_override ? `<span class="b a">Sent anyway</span><div class="muted small">${esc(i.check_override)}</div>` : '<span class="b g">Ready</span>'}</td>
+    <td style="white-space:nowrap;text-align:right">${atwHeld(i) ? `<button class="sm sec" data-act="atw-recheck" data-id="${i.id}">Re-check</button><button class="sm ghost" data-act="atw-override" data-id="${i.id}">Send anyway…</button>`
+      : `<button class="sm" data-act="inv-send" data-id="${i.id}">Send</button>`}<button class="sm ghost" data-act="atw-form" data-id="${i.id}">Claim form</button></td></tr>`;
+  return `<div class="card" style="margin-top:12px"><div class="row" style="justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:8px">
+    <div><h2 style="margin:0">Invoices to send</h2><div class="muted small">${FIN().atw_cycle === 'monthly' ? 'Access to Work invoices go out with the monthly run.' : `Created on the 15th (for the 1st–14th) and the 1st (for the 15th–end of last month). Next run: <b>${fdatey(atwNextRun())}</b>.`}</div></div>
+    <button class="sm sec" data-act="atw-run">Create AtW invoices now</button></div>
+  ${drafts.length ? `<table style="margin-top:10px"><tr><th>Client</th><th>Sessions</th><th>Total</th><th>Check</th><th></th></tr>${[...held, ...ready].map(row).join('')}</table>`
+    : '<div class="empty">No Access to Work invoices waiting to go.</div>'}
+  ${sent.length ? `<h3 style="margin:16px 0 6px">Recently sent</h3><table>${sent.map(i => `<tr><td>${esc(i.payer_name)}<div class="muted small">${esc(i.invoice_number ? 'INV ' + i.invoice_number : '')}</div></td><td class="small">${i.sent_at ? 'Sent ' + fdatey(i.sent_at.slice(0, 10)) : ''}${i.crm_send_alert_at ? '<div style="color:#9b1f1f">Sent from the CRM</div>' : ''}</td>
+    <td class="small">${i.manager_notified_at ? 'Manager told ' + fdatey(i.manager_notified_at.slice(0, 10)) : `<span class="muted">Manager not emailed</span> <button class="sm ghost" data-act="atw-mgr" data-id="${i.id}">Email manager</button>`}</td><td>${invBadge(i)}</td>
+    <td style="text-align:right"><button class="sm ghost" data-act="atw-form" data-id="${i.id}">Claim form</button></td></tr>`).join('')}</table>` : ''}
+  <p class="muted small">Before an invoice can go, it's checked for: an award reference, sessions inside the award dates, the award not overspent, every booking priced on the award's rate card, an approved timesheet for each session, nothing already invoiced, and a client and manager email. When you send, the manager gets a short email saying Access to Work will ask them to confirm the claim. <b>Always send Access to Work invoices from here, not from the CRM</b>: a CRM send skips the check and the manager email, and finance gets an alert.</p></div>`;
+}
+// Working days from a to b (a excluded), less bank holidays: matches private.working_days
+function workDays(a, b) {
+  const hol = new Set(D_bh()), d = new Date(a + 'T12:00:00'), z = new Date(b + 'T12:00:00'); let n = 0;
+  while (d < z) { d.setDate(d.getDate() + 1); const w = d.getDay(); if (w && w < 6 && !hol.has(ymd(d))) n++; }
+  return n;
+}
+const D_bh = () => (S.data && S.data.cfg && S.data.cfg.bank_holidays) || [];
+function atwMoneyCard(D) {
+  const chaseDays = Number(FIN().atw_chase_days || 25), today = todayS();
+  const unpaid = D.invoices.filter(i => i.payer_kind === 'atw' && ['sent', 'part_paid'].includes(i.status)).map(i => ({ i, wd: i.sent_at ? workDays(i.sent_at.slice(0, 10), today) : 0 })).sort((a, b) => b.wd - a.wd);
+  const chase = unpaid.filter(x => x.wd >= chaseDays);
+  S.ui.rem = S.ui.rem || {};
+  const ticked = unpaid.filter(x => S.ui.rem[x.i.id]), tickedTot = ticked.reduce((s, x) => s + owing(x.i), 0);
+  return `<div class="grid g2" style="margin-top:16px">
+    <div class="card"><h2>To chase</h2><div class="muted small">Sent and unpaid for ${chaseDays}+ working days. Access to Work doesn't say when it rejects a claim, so call them about these.</div>
+      ${chase.length ? `<table style="margin-top:8px">${chase.map(({ i, wd }) => `<tr><td><b>${esc(i.payer_name)}</b><div class="muted small">${esc(i.invoice_number ? 'INV ' + i.invoice_number : '')} · ATW ${esc(i.atw_reference || '—')}</div></td><td class="small">${wd} working days<div class="muted">sent ${fdatey(i.sent_at.slice(0, 10))}</div></td><td>${money(owing(i))}</td></tr>`).join('')}</table>`
+        : '<div class="empty">Nothing overdue with Access to Work.</div>'}
+      ${unpaid.length > chase.length ? `<p class="muted small">${unpaid.length - chase.length} more waiting, sent under ${chaseDays} working days ago.</p>` : ''}</div>
+    <div class="card"><h2>Record an Access to Work payment</h2><div class="muted small">Access to Work pays several invoices in one go. Tick the ones on the remittance, then record it: each is marked paid in the CRM and Xero.</div>
+      ${unpaid.length ? `<table style="margin-top:8px">${unpaid.map(({ i }) => `<tr><td><input type="checkbox" data-change="rem-tick" data-id="${i.id}" ${S.ui.rem[i.id] ? 'checked' : ''}></td><td>${esc(i.payer_name)}<div class="muted small">${esc(i.invoice_number ? 'INV ' + i.invoice_number : '')}</div></td><td>${money(owing(i))}</td></tr>`).join('')}</table>
+        <div class="row" style="margin-top:10px;flex-wrap:wrap;gap:8px"><label class="small">Amount received <input id="rem-amt" type="number" step="0.01" style="width:110px" placeholder="${tickedTot.toFixed(2)}"></label>
+          <label class="small">Remittance ref <input id="rem-ref" style="width:140px"></label>
+          <button class="sm" data-act="rem-go" ${ticked.length ? '' : 'disabled'}>Record ${ticked.length || ''} paid${ticked.length ? ' · ' + money(tickedTot) : ''}</button></div>`
+        : '<div class="empty">No unpaid Access to Work invoices.</div>'}</div>
+  </div>`;
+}
+function claimFormHtml(i) {
+  const lines = (i.lines || []).filter(l => !l.adjustment), mins = lines.reduce((s, l) => s + Number(l.minutes || 0), 0);
+  const sig = who => `<div style="flex:1;border:1px solid #cfd8e6;border-radius:8px;padding:12px"><b>${who}</b>
+    <div style="margin-top:18px;border-bottom:1px solid #9aa8bf">Name</div><div style="margin-top:18px;border-bottom:1px solid #9aa8bf">${who.startsWith('Manager') ? 'Job title' : 'Signature'}</div>
+    ${who.startsWith('Manager') ? '<div style="margin-top:18px;border-bottom:1px solid #9aa8bf">Signature</div>' : ''}<div style="margin-top:18px;border-bottom:1px solid #9aa8bf">Date</div></div>`;
+  return `<img src="${LOGO}" alt="ClickBSL"><h1>Access to Work: record of support</h1>
+    <div class="muted">${esc(i.invoice_number ? 'Invoice ' + i.invoice_number : 'Draft invoice')} · ${fdatey(i.period_start)} to ${fdatey(i.period_end)} · supplier ClickBSL</div>
+    <div class="box"><div><b>Client</b><br>${esc(i.payer_name)}<br>Access to Work reference <b>${esc(i.atw_reference || '—')}</b></div><div><b>Total claimed</b><br>${money(i.total)}${Number(i.vat) ? ` incl. VAT ${money(i.vat)}` : ''}<br>${hmin(mins)} of support</div></div>
+    <table><tr><th>Date</th><th>Support worker</th><th>Service</th><th>Start</th><th>Finish</th><th>Hours</th><th class="r">Cost (net)</th></tr>
+    ${lines.map(l => `<tr><td>${fdatey(l.date)}</td><td>${esc(l.worker || '')}${l.late_cancel ? ' <span class="muted">(late cancellation)</span>' : ''}</td><td>${l.support_type === 'csw' ? 'Communication support' : l.support_type === 'note_taker' ? 'Electronic note-taking' : 'BSL interpreting'} · ${esc(svc(l.service))}</td>
+      <td>${esc(l.ts_start || l.start_time || '')}</td><td>${esc(l.ts_end || '')}</td><td>${(Number(l.minutes || 0) / 60).toFixed(2)}</td><td class="r">${money(l.amount)}</td></tr>`).join('')}
+    <tr class="tot"><td colspan="6">Net</td><td class="r">${money(i.subtotal)}</td></tr>${Number(i.vat) ? `<tr class="tot"><td colspan="6">VAT</td><td class="r">${money(i.vat)}</td></tr>` : ''}<tr class="tot"><td colspan="6">Total</td><td class="r">${money(i.total)}</td></tr></table>
+    <h2>Confirmation</h2><p>We confirm the support above was provided on the dates and times shown.</p>
+    <div style="display:flex;gap:16px;margin-top:8px">${sig('Client')}${sig('Manager or workplace contact')}</div>
+    <div class="note">Claim online: upload the ClickBSL invoice to your Access to Work claim; Access to Work then emails your manager to approve it. Claim on paper: sign this sheet with your manager and send it with your claim form and the invoice.</div>`;
+}
+function atwView(D) {
+  const m = S.ui.amonth || lastMonth(), a = monthStart(m), z = monthEnd(m);
+  const accts = D.funding.filter(f => f.funding_type === 'atw');
+  const rowsFor = f => D.ledger.filter(l => l.entry_type === 'charge' && l.funding_id === f.id && l.status !== 'void' && l.entry_date >= a && l.entry_date <= z).sort((x, y) => x.entry_date < y.entry_date ? -1 : 1);
+  return `<div class="row" style="justify-content:space-between;align-items:flex-end"><h1 style="margin:0">Access to Work</h1>
+    <div class="row"><label class="small">Claim month <input type="month" value="${m}" data-change="amonth"></label><button class="sm sec" data-act="atw-csv">Export month CSV</button></div></div>
+  ${atwInvoicesCard(D)}
+  ${atwMoneyCard(D)}
+  <div class="card" style="margin-top:16px"><h2>Awards</h2>${accts.length ? `<table><tr><th>Client</th><th>Award</th><th>Used</th><th>End date</th><th>Manager <span class="muted small">(confirms the claim)</span></th><th>${monthName(m)}</th><th></th></tr>
+    ${accts.map(f => { const rs = rowsFor(f), al = fundAlert(f); return `<tr><td><b>${esc(f.holder_name || '')}</b><div class="muted small">${esc(f.atw_reference ? 'ATW ' + f.atw_reference : f.reference)}</div></td>
+      <td>${money(f.award_amount)}</td><td style="min-width:140px"><div class="bar"><i style="width:${funded(f)}%;background:${funded(f) >= 90 ? '#d43b3b' : '#004899'}"></i></div><div class="small muted">${money(f.amount_remaining)} left</div></td>
+      <td>${fdatey(f.end_date)}${al ? `<div>${badge(al === 'ending' ? 'pending' : al).replace('Pending', 'Ending soon')}</div>` : ''}</td>
+      <td style="min-width:220px"><input class="mg-name" data-id="${f.id}" placeholder="Name" value="${esc(f.manager_name || '')}" style="width:100%;margin-bottom:4px"><input class="mg-email" data-id="${f.id}" type="email" placeholder="Email" value="${esc(f.manager_email || '')}" style="width:100%">${f.manager_email ? '' : '<div class="small" style="color:#9b1f1f">Needed before invoices can go</div>'}</td>
+      <td>${rs.length} session${rs.length === 1 ? '' : 's'}<div class="muted small">${money(rs.reduce((s, l) => s + Number(l.amount), 0))}</div></td>
+      <td style="text-align:right">${rs.length ? `<button class="sm" data-act="atw-sheet" data-id="${f.id}">Claim sheet</button>` : ''}</td></tr>`; }).join('')}</table>
+    <div class="row" style="margin-top:10px"><button class="sm" data-act="mg-save">Save managers</button><span class="muted small">Unsent invoices on that award are checked again when you save.</span></div>`
+    : '<div class="empty">No Access to Work accounts yet.</div>'}
+  <p class="muted small">The claim sheet lists each session's date, times, hours and cost for the client's Access to Work claim form. Amounts are before VAT; the invoice shows the VAT.</p></div>`;
+}
+
+
+// ---------- 5. Minutes & plans ----------
+function plansView(D) {
+  const P = D.cfg.products || {}, m = thisMonth();
+  const accts = D.funding.filter(f => ['prepaid_credit', 'subscription'].includes(f.funding_type));
+  const live = accts.filter(f => ['active', 'low'].includes(f.status));
+  const ev = D.events.slice(0, 40), odd = D.events.filter(e => !['ok', 'duplicate'].includes(e.outcome));
+  const cashM = D.events.filter(e => e.outcome === 'ok' && e.received_at.slice(0, 7) === m).reduce((s, e) => s + Number(e.amount || 0), 0);
+  const holders = [...new Map(D.funding.filter(f => f.holder_id).map(f => [f.holder_id, f.holder_name || pname(D, f.holder_id)])).entries()];
+  return `<h1>Minutes &amp; plans</h1>
+  <div class="tiles">${tile('Prepaid accounts', live.filter(f => f.funding_type === 'prepaid_credit').length, 'active')}${tile('Home plans', live.filter(f => f.funding_type === 'subscription').length, 'active')}
+    ${tile('Minutes left', num(live.reduce((s, f) => s + Number(f.minutes_remaining || 0), 0)), 'across all accounts')}${tile('Paid this month', money(cashM), 'packs and plans', '')}</div>
+  ${odd.length ? `<div class="msg err" style="margin:12px 0">${odd.length} payment${odd.length === 1 ? '' : 's'} came in but couldn't be matched to a person or product. Check them below and record them by hand.</div>` : ''}
+  <div class="grid g2" style="margin-top:12px">
+    <div class="card"><h2>Accounts</h2>${accts.length ? `<table><tr><th>Who</th><th>Type</th><th>Minutes</th><th>Status</th></tr>${accts.map(f => `<tr><td><b>${esc(f.holder_name || '')}</b><div class="muted small">${esc(f.reference)}${f.end_date ? ' · to ' + fdatey(f.end_date) : ''}</div></td><td class="small">${f.funding_type === 'subscription' ? 'Home plan' : 'Prepaid'}</td><td class="small">${num(f.minutes_remaining)} left of ${num(f.minutes_allowance)}</td><td>${badge(f.status)}</td></tr>`).join('')}</table>` : '<div class="empty">No prepaid or plan accounts yet.</div>'}</div>
+    <div class="card"><h2>Record a payment</h2><p class="muted small">For bank transfers or anything the payment link didn't catch. It tops up or starts their minutes straight away.</p>
+      <div class="grid g2"><label class="small">Who paid<br><select id="mp-holder"><option value="">Choose…</option>${holders.map(([id, n]) => `<option value="${id}">${esc(n)}</option>`).join('')}</select></label>
+      <label class="small">What for<br><select id="mp-item" data-change="mp-item"><option value="">Choose…</option>${Object.entries(P).map(([k, p]) => `<option value="${k}">${esc(p.label)} (${money(p.price)})</option>`).join('')}</select></label>
+      <label class="small">Amount (£)<br><input id="mp-amount" type="number" step="0.01" min="0"></label><label class="small">Bank reference<br><input id="mp-ref" placeholder="e.g. BACS ref"></label></div>
+      <div style="margin-top:10px"><button data-act="mp-go">Record payment</button></div></div>
+  </div>
+  <div class="card" style="margin-top:16px"><h2>Recent payments</h2>${ev.length ? `<table><tr><th>When</th><th>Who</th><th>What</th><th>Amount</th><th>Result</th></tr>${ev.map(e => `<tr><td class="small">${new Date(e.received_at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</td><td class="small">${esc(e.email || (e.detail && e.detail.funding_reference) || '')}</td><td class="small">${esc((P[e.item] || {}).label || e.item || '')}<div class="muted">${esc(e.source === 'ghl' ? 'CRM' : e.source || '')}</div></td><td>${money(e.amount)}</td><td>${e.outcome === 'ok' ? '<span class="b g">Matched</span>' : e.outcome === 'duplicate' ? '<span class="b">Duplicate</span>' : `<span class="b r">${esc(label(e.outcome || 'error'))}</span>`}</td></tr>`).join('')}</table>` : '<div class="empty">No payments yet.</div>'}
+  <p class="muted small">Refunds are made in the CRM (Payments → Transactions). Record the matching credit on the Adjustments tab so minutes and reports stay right.</p></div>
+  ${productsCard(D)}`;
+}
+
+// ---------- 7. Adjustments ----------
+function adjustView(D) {
+  const adj = D.ledger.filter(l => l.entry_type === 'adjustment' || /^(Pay adjustment|Pay deduction):/.test(l.description || '')).sort((a, b) => a.created_at < b.created_at ? 1 : -1);
+  const interps = D.people.filter(p => (p.roles || []).includes('interpreter'));
+  return `<h1>Adjustments</h1>
+  <div class="card"><p class="muted small" style="margin-top:0">Corrections never edit or delete anything: each one is a new line with a reason and your name, so there's always a clear trail. Client adjustments go on that client's next invoice; pay adjustments go in the next pay run. To correct an invoice that's already been sent, add a credit here and void or credit-note the invoice in the CRM.</p>
+    <div class="grid g3">
+      <label class="small">Type<br><select id="ad-kind" data-change="ad-kind">${[['client_credit', 'Client: credit / discount'], ['client_charge', 'Client: extra charge'], ['pay_add', 'Interpreter: extra pay'], ['pay_deduct', 'Interpreter: deduction']].map(([k, l]) => `<option value="${k}" ${S.ui.adkind === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+      <label class="small">Booking reference ${String(S.ui.adkind || 'client_credit').startsWith('client') ? '' : '<span class="muted">(optional)</span>'}<br><input id="ad-ref" placeholder="e.g. CBSL-B-1A2B3C"></label>
+      ${String(S.ui.adkind || '').startsWith('pay') ? `<label class="small">Interpreter<br><select id="ad-person"><option value="">From the booking</option>${interps.map(p => `<option value="${p.id}">${esc(pname(D, p.id))}</option>`).join('')}</select></label>` : '<div></div>'}
+      <label class="small">Amount (£, before VAT)<br><input id="ad-amount" type="number" step="0.01" min="0"></label>
+      <label class="small">Date<br><input id="ad-date" type="date" value="${ymd(new Date())}"></label>
+      <label class="small" style="grid-column:1/-1">Reason <span class="muted">(shown on the invoice or pay statement)</span><br><input id="ad-reason" style="width:100%" placeholder="e.g. Goodwill credit: interpreter arrived 20 minutes late"></label></div>
+    <div style="margin-top:10px"><button data-act="ad-go">Add adjustment</button></div></div>
+  <div class="card" style="margin-top:16px"><h2>History</h2>${adj.length ? `<table><tr><th>Date</th><th>What</th><th>Booking</th><th>Amount</th><th>Status</th><th>By</th></tr>${adj.map(l => `<tr><td class="small">${fdatey(l.entry_date)}</td><td class="small">${esc(l.description || '')}${l.person_id ? '<div class="muted">' + esc(pname(D, l.person_id)) + '</div>' : ''}</td><td class="small">${esc(l.booking_reference || '–')}</td><td>${(l.entry_type === 'adjustment' ? l.direction === 'credit' : l.direction === 'debit') ? '−' : '+'}${money(l.amount)}</td><td>${badge(l.status === 'posted' || l.status === 'pending' ? 'pending' : l.status)}</td><td class="small">${esc(l.created_by ? pname(D, l.created_by) : '')}</td></tr>`).join('')}</table>` : '<div class="empty">No adjustments yet.</div>'}</div>`;
+}
+
+// ---------- 8. Prices ----------
+// live calculator (no redraw, so typing isn't interrupted)
+function pcCalc(svcChanged) {
+  const g = id => root.querySelector('#' + id), v = id => Number(g(id)?.value || 0);
+  if (!g('pc-out')) return;
+  const rc = stdRates(S.data), k = g('pc-svc').value;
+  if (svcChanged) g('pc-pay').value = (rc.interpreter_hourly || {})[k] ?? '';
+  const n = Math.max(1, v('pc-n')), mins = Math.max(v('pc-h') * 60, Number((rc.minimum_minutes || {})[k] || 0));
+  const rnd = Math.max(1, Number(rc.rounding_minutes || 1)), billH = Math.ceil(mins / rnd) * rnd / 60;
+  const cost = n * (v('pc-pay') * billH + v('pc-mi') * Number(rc.mileage_rate_pay || 0)) + v('pc-oth');
+  const m = Math.min(95, Math.max(0, v('pc-m'))) / 100, price = cost / (1 - m), vat = Number(S.data.cfg.finance?.vat_rate || 0);
+  const card = n * (Number((rc.client_hourly || {})[k] || 0) * billH + v('pc-mi') * Number(rc.mileage_rate_client || 0)) + (rc.expenses_recharged !== false ? v('pc-oth') : 0);
+  const cm = card ? Math.round(100 * (card - cost) / card) : null;
+  if (!billH) { g('pc-out').innerHTML = ''; return; }
+  g('pc-out').innerHTML = `<div class="tiles" style="margin:0">
+    ${tile('Cost', gbp(cost.toFixed(2)), n + ' × ' + hmin(billH * 60) + ' billed')}
+    ${tile('Price at ' + Math.round(m * 100) + '% margin', gbp(price.toFixed(2)), gbp((price / billH / n).toFixed(2)) + '/hr per interpreter · ' + gbp((price * (1 + vat / 100)).toFixed(2)) + ' inc VAT', 'g')}
+    ${tile('Standard card price', gbp(card.toFixed(2)), cm == null ? '' : cm + '% margin', cm == null ? '' : cm < 15 ? 'r' : cm < 25 ? 'a' : '')}</div>`;
+}
+// today's Standard customer card and Standard pay card, in the shape the calculator uses
+function stdRates(D) {
+  const cur = kind => { const c = (D.cards || []).find(x => x.kind === kind && x.is_standard); return c ? curVersion(D, c.id)?.prices || {} : {}; };
+  const cp = cur('customer'), pp = cur('professional'), S3 = ['onsite', 'remote', 'on_demand'], L = (pr, k) => (pr.lines || {})['interpreter.' + k] || {};
+  return { ...(D.cfg.rate_card || {}), client_hourly: Object.fromEntries(S3.map(k => [k, L(cp, k).hourly])), interpreter_hourly: Object.fromEntries(S3.map(k => [k, L(pp, k).hourly])),
+    minimum_minutes: Object.fromEntries(S3.map(k => [k, L(cp, k).min_minutes])), rounding_minutes: cp.rounding_minutes, mileage_rate_client: cp.mileage_rate, mileage_rate_pay: pp.mileage_rate, expenses_recharged: cp.expenses_recharged };
+}
+function productsCard(D) {
+  const P = D.cfg.products || {};
+  const n = (id, v, step = 'any') => `<input id="${id}" type="number" step="${step}" min="0" value="${esc(v ?? '')}" style="width:100px">`;
+  return `<div class="card" style="margin-top:16px"><h2>Minutes packs and Home plans</h2>
+    <table><tr><th>Product</th><th>Type</th><th>Price (£)</th><th>Minutes</th><th>Unused minutes roll over</th></tr>
+    ${Object.entries(P).map(([k, p]) => `<tr><td><b>${esc(p.label)}</b><div class="muted small">${esc(k)}</div></td><td class="small">${p.kind === 'plan' ? 'Monthly plan' : 'One-off pack'}</td><td>${n('pr-price-' + k, p.price, '0.01')}</td><td>${n('pr-min-' + k, p.minutes, '1')}${p.kind === 'plan' && p.minutes == null ? '<div class="small" style="color:#9b1f1f">Not set yet</div>' : ''}</td><td>${p.kind === 'plan' ? `<input type="checkbox" id="pr-roll-${k}" ${p.rollover ? 'checked' : ''}>` : '–'}</td></tr>`).join('')}</table>
+    <div style="margin-top:12px"><button data-act="pr-save">Save products</button> <button class="sec" data-act="pr-sync">Sync to CRM</button> <span class="muted small">Saving updates the website straight away and the CRM product prices (used by the payment links). If you change a Home plan price, check existing subscriptions in the CRM (Payments → Subscriptions): they may stay on the old price.</span></div></div>`;
+}
+function calculatorCard(D) {
+  const rc = { ...stdRates(D), ...(D.cfg.rate_card || {}), client_hourly: stdRates(D).client_hourly, interpreter_hourly: stdRates(D).interpreter_hourly }, S3 = ['onsite', 'remote', 'on_demand'];
+  return `<div class="card" style="margin-top:16px"><h2>Pricing calculator</h2>
+    <p class="muted small" style="margin-top:0">Work out a quote or test a new rate. Price = cost ÷ (1 − margin). Nothing here is saved.</p>
+    <div class="grid g3">
+      <label class="small">Service<br><select id="pc-svc">${S3.map(k => `<option value="${k}">${svc(k)}</option>`).join('')}</select></label>
+      <label class="small">Hours<br><input id="pc-h" type="number" min="0" step="0.25" value="2"></label>
+      <label class="small">Interpreters<br><input id="pc-n" type="number" min="1" step="1" value="1"></label>
+      <label class="small">Interpreter pay (£/hour)<br><input id="pc-pay" type="number" min="0" step="0.01" value="${esc((rc.interpreter_hourly || {}).onsite ?? '')}"></label>
+      <label class="small">Miles (each interpreter)<br><input id="pc-mi" type="number" min="0" step="1" value="0"></label>
+      <label class="small">Other costs (£)<br><input id="pc-oth" type="number" min="0" step="0.01" value="0"></label>
+      <label class="small">Target margin (%)<br><input id="pc-m" type="number" min="0" max="95" step="1" value="30"></label></div>
+    <div id="pc-out" style="margin-top:12px"></div>
+    <h3 style="margin:16px 0 6px;font-size:14px">Margins on the Standard card</h3>
+    <table><tr><th>Service</th><th>Client £/hr</th><th>Pay £/hr</th><th>Margin</th></tr>${S3.map(k => { const c = Number((rc.client_hourly || {})[k] || 0), pp = Number((rc.interpreter_hourly || {})[k] || 0); const m = c ? Math.round(100 * (c - pp) / c) : null; return `<tr><td>${svc(k)}</td><td>${gbp(c)}</td><td>${gbp(pp)}</td><td><span class="b ${m == null ? '' : m < 15 ? 'r' : m < 25 ? 'a' : 'g'}">${m == null ? '–' : m + '%'}</span></td></tr>`; }).join('')}</table></div>`;
+}
+function pricesView(D) {
+  const rc = { ...stdRates(D), ...(D.cfg.rate_card || {}), client_hourly: stdRates(D).client_hourly, interpreter_hourly: stdRates(D).interpreter_hourly }, P = D.cfg.products || {}, S3 = ['onsite', 'remote', 'on_demand'];
+  const n = (id, v, step = 'any') => `<input id="${id}" type="number" step="${step}" min="0" value="${esc(v ?? '')}" style="width:100px">`;
+  return `<h1>Timesheet rules</h1>
+  <div class="card"><h2>Charge-out rates and pay rates</h2><p style="margin:0">Customer prices and professional pay now live in <b>Rate cards &amp; pay</b>: one card per customer category (Standard, Access to Work, Education, TLS…), half and full days, appointments, per-minute rates, premiums and future-dated changes. <button class="sm sec" data-act="ftab" data-t="cards">Open rate cards</button></p></div>
+  <div class="card" style="margin-top:16px"><h2>Timesheet rules</h2>
+    <div class="grid g3">
+      <label class="small">Auto-confirm timesheets after (hours)<br>${n('rc-auto', rc.auto_confirm_hours, '1')}</label>
+      <label class="small">Flag funding as low below (share left, 0–1)<br>${n('rc-low', rc.low_funding_share, '0.05')}</label>
+      <label class="small"><input type="checkbox" id="rc-conf" ${rc.client_confirmation_required ? 'checked' : ''}> Client must confirm timesheets</label></div>
+    <div style="margin-top:12px"><button data-act="rc-save">Save timesheet rules</button></div></div>
+  <div class="card" style="margin-top:16px"><h2>Change history</h2>${D.history.length ? `<table>${D.history.map(h => `<tr><td class="small">${new Date(h.changed_at).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}</td><td class="small"><b>${esc({ rate_card: 'Timesheet rules', products: 'Products', finance: 'Finance settings', kpi_targets: 'KPI targets' }[h.key] || h.key.replace(/^rate_card:/, 'Rate card: '))}</b></td><td class="small">${esc(h.changed_by ? pname(D, h.changed_by) : 'System')}</td><td class="small muted">${esc(diffText(h.old_value, h.new_value))}</td></tr>`).join('')}</table>` : '<div class="empty">No changes recorded yet.</div>'}</div>`;
+}
+function diffText(a, b, pre = '') {
+  if (!a) return 'first saved';
+  const out = [];
+  for (const k of new Set([...Object.keys(a || {}), ...Object.keys(b || {})])) {
+    const x = (a || {})[k], y = (b || {})[k];
+    if (x && y && typeof x === 'object' && typeof y === 'object') { const d = diffText(x, y, pre + k + '.'); if (d && d !== 'no change') out.push(d); }
+    else if (JSON.stringify(x) !== JSON.stringify(y) && !['version', 'last_monthly_run', 'crm_product_id', 'crm_price_id'].includes(k)) out.push(`${pre}${k}: ${x ?? '–'} → ${y ?? '–'}`);
+  }
+  return out.join('; ') || 'no change';
+}
+
+// ---------- 9. Exports ----------
+function exportsView(D) {
+  const lm = lastMonth(), from = S.ui.xfrom || monthStart(lm), to = S.ui.xto || monthEnd(lm);
+  return `<h1>Exports</h1><div class="card">
+    <div class="row" style="gap:12px;flex-wrap:wrap;align-items:flex-end"><label class="small">From <input type="date" id="x-from" value="${from}" data-change="x-from"></label><label class="small">To <input type="date" id="x-to" value="${to}" data-change="x-to"></label></div>
+    <div class="grid g2" style="margin-top:14px">
+      <div><button data-act="x-summary">Month-end summary</button><p class="muted small">One page: revenue, costs, margin, invoices issued, cash in, pay runs and what's outstanding. Print or save as PDF.</p></div>
+      <div><button data-act="x-vat">VAT summary</button><p class="muted small">VAT on client invoices issued in the period, and VAT on self-billed invoices for VAT-registered interpreters.</p></div>
+      <div><button class="sec" data-act="x-ledger">Ledger CSV</button><p class="muted small">Every charge, pay line, payment and adjustment in the period.</p></div>
+      <div><button class="sec" data-act="x-inv">Invoices CSV</button> <button class="sec" data-act="x-sb">Self-billed invoices CSV</button><p class="muted small">Sales invoices already reach Xero through the CRM. Pay runs have their own Xero bills file on the Interpreter pay tab.</p></div>
+    </div></div>`;
+}
+function rangeData(D, a, z) {
+  const inR = d => d && d.slice(0, 10) >= a && d.slice(0, 10) <= z;
+  const L = D.ledger.filter(l => inR(l.entry_date) && l.status !== 'void');
+  const revenue = L.filter(l => ['charge', 'adjustment'].includes(l.entry_type)).reduce((s, l) => s + (l.direction === 'credit' ? -1 : 1) * Number(l.amount), 0);
+  const cost = L.filter(l => l.entry_type === 'interpreter_payout').reduce((s, l) => s + (l.direction === 'debit' ? -1 : 1) * Number(l.amount), 0);
+  const inv = D.invoices.filter(i => i.status !== 'void' && inR(i.issue_date));
+  const paid = D.invoices.filter(i => inR(i.paid_at));
+  const packs = D.events.filter(e => e.outcome === 'ok' && inR(e.received_at));
+  const st = D.statements.filter(s => s.status !== 'draft' && inR(s.issued_at));
+  return { L, revenue, cost, inv, paid, packs, st };
+}
+
+// ---------- Settings ----------
+function settingsView(D) {
+  const f = FIN();
+  return `<h1>Finance settings</h1><div class="card"><div class="grid g2">
+    <label class="small">VAT on client invoices (%)<br><input id="fs-vat" type="number" min="0" step="0.5" value="${esc(f.vat_rate ?? 20)}"></label>
+    <label class="small">Payment terms (days)<br><input id="fs-terms" type="number" min="0" value="${esc(f.payment_terms_days ?? 30)}"></label>
+    <label class="small">VAT on self-billed invoices for VAT-registered interpreters (%)<br><input id="fs-sbvat" type="number" min="0" step="0.5" value="${esc(f.self_bill_vat_rate ?? 20)}"></label>
+    <label class="small">CRM user ID for sending invoices <span class="muted">(Settings → My staff in the CRM)</span><br><input id="fs-user" value="${esc(f.crm_user_id || '')}" placeholder="Leave blank to send from the CRM by hand"></label>
+    <label class="small" style="grid-column:1/-1">Note printed on every invoice<br><input id="fs-note" style="width:100%" value="${esc(f.invoice_note || '')}"></label>
+    <label class="small"><input type="checkbox" id="fs-auto" ${f.auto_invoices ? 'checked' : ''}> Create last month's draft invoices automatically on the 1st (7am)</label>
+    <label class="small">Email the summary to <span class="muted">(comma-separated)</span><br><input id="fs-notify" style="width:100%" value="${esc((f.notify_emails || []).join(', '))}"></label>
+    <label class="small">Funding renewal reminders (days before the end)<br><input id="fs-remind" value="${esc(((D.cfg.funding_rules || {}).reminder_days || [90, 60, 30]).join(', '))}" style="width:120px"></label>
+    <label class="small"><input type="checkbox" id="fs-block" ${(D.cfg.funding_rules || {}).block_over_reservation !== false ? 'checked' : ''}> Stop clients booking more than their funding has free</label>
+    <label class="small" style="grid-column:1/-1">Bank holidays (for bank holiday premiums; YYYY-MM-DD, comma-separated — check against gov.uk/bank-holidays)<br><textarea id="fs-hols" rows="2" style="width:100%">${esc((D.cfg.bank_holidays || []).join(', '))}</textarea></label>
+    <label class="small">Target margin for bookings (%)<br><input id="fs-minm" type="number" min="0" max="90" step="1" value="${esc(f.min_margin_pct ?? 20)}" style="width:90px"> <span class="muted">below this the Bookings page flags it</span></label>
+    <label class="small" style="grid-column:1/-1">Bank details shown to clients <span class="muted">(leave blank to hide)</span><br><textarea id="fs-bank" rows="3" style="width:100%" placeholder="ClickBSL Ltd · sort code 00-00-00 · account 00000000">${esc(f.bank_details || '')}</textarea></label>
+    <label class="small" style="grid-column:1/-1">Online payment link <span class="muted">(open any sent invoice in the CRM, copy its link, and replace the invoice id with {id}. Leave blank to hide the Pay button.)</span><br><input id="fs-paylink" style="width:100%" value="${esc(f.pay_link_template || '')}" placeholder="https://…/invoice/{id}"></label></div>
+    <div style="margin-top:12px"><button data-act="fs-save">Save settings</button></div>
+    <p class="muted small">Check the VAT rate with your accountant. It's applied to new invoices only. Interpreters' VAT numbers are set on the Bookings page (Edit interpreter).</p></div>`;
+}
+
+async function fn(body) {
+  const { data, error } = await sb.functions.invoke('finance-crm', { body });
+  if (error) { let m = error.message; try { const j = await error.context.json(); m = j.error || m; } catch (_) { /* keep */ } throw new Error(m); }
+  if (data && data.error) throw new Error(data.error);
+  return data;
+}
+
+
+// ---------- 8b. Rate cards & professional pay ----------
+const LINES = [['interpreter.onsite', 'Interpreter · in person'], ['interpreter.remote', 'Interpreter · remote'], ['interpreter.on_demand', 'Interpreter · on demand'],
+  ['csw.onsite', 'CSW · in person'], ['csw.remote', 'CSW · remote'], ['csw.on_demand', 'CSW · on demand'],
+  ['note_taker.onsite', 'Note-taker · in person'], ['note_taker.remote', 'Note-taker · remote']];
+const LCOLS = [['hourly', '£/hour'], ['half_day', 'Half day £'], ['full_day', 'Full day £'], ['appointment', 'Appointment £'], ['per_minute', '£/minute'], ['min_minutes', 'Min. minutes']];
+const FUNDS = [['atw', 'Access to Work'], ['employer', 'Employer'], ['public_body', 'Public body'], ['self_pay', 'Self-pay'], ['minutes', 'Minutes'], ['subscription', 'Subscription']];
+const todayS = () => ymd(new Date());
+const curVersion = (D, id) => (D.versions || []).filter(v => v.card_id === id && v.effective_from <= todayS())[0] || null;
+const nextVersion = (D, id) => (D.versions || []).filter(v => v.card_id === id && v.effective_from > todayS()).slice(-1)[0] || null;
+const cardName = (D, id) => (D.cards.find(c => c.id === id) || {}).name || '';
+function cardUse(D, c) {
+  if (c.kind === 'professional') return D.people.filter(p => p.pay_card_id === c.id).length + (c.is_standard ? ' + everyone else' : '');
+  const n = D.orgs.filter(o => o.rate_card_id === c.id).length + D.funding.filter(f => f.rate_card_id === c.id).length + D.people.filter(p => p.rate_card_id === c.id).length;
+  return n + (c.default_for.length ? ' + ' + c.default_for.map(f => (FUNDS.find(x => x[0] === f) || [f, f])[1]).join(', ') + ' bookings' : '') + (c.is_standard ? ' + everyone else' : '');
+}
+const ST = { active: 'g', draft: 'a', archived: '' };
+function cardsView(D) {
+  const sel = D.cards.find(c => c.id === S.ui.card);
+  const list = kind => `<table><tr><th>Card</th><th>Status</th><th>Used by</th><th>Prices from</th><th></th></tr>${D.cards.filter(c => c.kind === kind).map(c => { const v = curVersion(D, c.id), nx = nextVersion(D, c.id); return `<tr${sel && sel.id === c.id ? ' style="background:#f4f1fb"' : ''}><td><b>${esc(c.name)}</b>${c.is_standard ? ' <span class="b">Standard</span>' : ''}<div class="muted small">${esc(c.category || '')}</div></td>
+      <td><span class="b ${ST[c.status]}">${c.status === 'draft' ? 'Draft – not used' : c.status === 'active' ? 'Active' : 'Archived'}</span></td><td class="small">${esc(cardUse(D, c))}</td>
+      <td class="small">${v ? fdatey(v.effective_from) : nx ? '<span class="muted">starts ' + fdatey(nx.effective_from) + '</span>' : '–'}${v && nx ? '<div class="muted">new prices ' + fdatey(nx.effective_from) + '</div>' : ''}</td>
+      <td style="text-align:right"><button class="sm sec" data-act="card-open" data-id="${c.id}">Open</button></td></tr>`; }).join('')}</table>`;
+  return `<h1>Rate cards &amp; pay</h1>
+  <p class="muted" style="margin-top:-6px">Customers are charged from their card; professionals are paid from theirs. A confirmed booking keeps the card and prices it was agreed at. Draft cards are never used until you make them active.</p>
+  <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(680px,1fr))">
+    <div class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Customer rate cards</h2><button class="sm" data-act="card-new" data-kind="customer">New card</button></div>${list('customer')}</div>
+    <div class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Professional pay cards</h2><button class="sm" data-act="card-new" data-kind="professional">New card</button></div>${list('professional')}
+      <p class="muted small">Employed interpreters are costed from an internal-cost card: it counts against margin but is never paid out or self-billed.</p></div></div>
+  ${sel ? cardEditor(D, sel) : ''}
+  ${assignView(D)}
+  ${importView(D)}
+  ${calculatorCard(D)}`;
+}
+function cardEditor(D, c) {
+  const v = nextVersion(D, c.id) || curVersion(D, c.id) || (D.versions || []).find(x => x.card_id === c.id) || { prices: {} }, pr = v.prices || {}, L = pr.lines || {};
+  const n = (id, val, step = 'any', w = 84) => `<input id="${id}" type="number" step="${step}" min="0" value="${esc(val ?? '')}" style="width:${w}px">`;
+  const hist = (D.versions || []).filter(x => x.card_id === c.id);
+  const isCust = c.kind === 'customer';
+  return `<div class="card" style="margin-top:16px;border-top:3px solid #6b3fa0"><div class="row" style="justify-content:space-between"><h2 style="margin:0">${esc(c.name)}</h2><button class="sm sec" data-act="card-close">Close</button></div>
+    <div class="grid g3" style="margin-top:10px">
+      <label class="small">Name<br><input id="cd-name" value="${esc(c.name)}" style="width:100%"></label>
+      <label class="small">Category<br><input id="cd-cat" value="${esc(c.category || '')}" style="width:100%"></label>
+      <label class="small">Status<br><select id="cd-status">${['draft', 'active', 'archived'].map(x => `<option value="${x}" ${c.status === x ? 'selected' : ''} ${c.is_standard && x !== 'active' ? 'disabled' : ''}>${{ draft: 'Draft (not used)', active: 'Active', archived: 'Archived' }[x]}</option>`).join('')}</select></label></div>
+    ${isCust ? `<div class="small" style="margin-top:8px">Use by default for bookings funded by: ${FUNDS.map(([k, l]) => `<label style="margin-right:10px"><input type="checkbox" class="cd-def" value="${k}" ${c.default_for.includes(k) ? 'checked' : ''}> ${l}</label>`).join('')}</div>` : ''}
+    <label class="small" style="display:block;margin-top:8px">Notes<br><textarea id="cd-notes" rows="2" style="width:100%">${esc(c.notes || '')}</textarea></label>
+    <div style="margin-top:8px"><button class="sm" data-act="card-save" data-id="${c.id}">Save details</button>
+      <span style="margin-left:14px" class="small">Copy as <input id="cd-copy" placeholder="e.g. Bespoke – Northfield Trust" style="width:220px"> <button class="sm sec" data-act="card-dup" data-id="${c.id}">Duplicate</button></span></div>
+
+    <h3 style="margin:18px 0 6px;font-size:15px">${isCust ? 'Prices' : 'Pay'} ${v.effective_from ? '<span class="muted small">(showing the version from ' + fdatey(v.effective_from) + ')</span>' : ''}</h3>
+    <div class="tscroll wide"><table><tr><th></th>${LCOLS.map(([, l]) => `<th class="small">${l}</th>`).join('')}</tr>
+      ${LINES.map(([k, l]) => `<tr><td class="small"><b>${l}</b></td>${LCOLS.map(([f]) => `<td>${n('cl-' + k.replace('.', '-') + '-' + f, (L[k] || {})[f], f === 'min_minutes' ? '1' : '0.01', 78)}</td>`).join('')}</tr>`).join('')}</table></div>
+    <p class="muted small">Blank = not offered at that unit. CSW lines fall back to the interpreter line when empty; note-taker lines fall back to the CSW line, then the interpreter line. The system uses the cheapest of hourly and the half/full-day price that fits; appointments apply to ${esc((pr.appointment_types || ['medical']).join(', '))} bookings up to the appointment length; per-minute applies to remote and on-demand.</p>
+    <div class="grid g3">
+      <label class="small">Round up to (minutes)<br>${n('cg-rounding_minutes', pr.rounding_minutes, '1')}</label>
+      <label class="small">Minimum booking, all lines (minutes)<br>${n('cg-min_minutes', pr.min_minutes, '1')}</label>
+      <label class="small">Half day up to / full day up to (minutes)<br>${n('cg-half_day_minutes', pr.half_day_minutes ?? 240, '1', 70)} ${n('cg-full_day_minutes', pr.full_day_minutes ?? 480, '1', 70)}</label>
+      <label class="small">Appointment up to (minutes)<br>${n('cg-appointment_minutes', pr.appointment_minutes ?? 120, '1')}</label>
+      <label class="small">Appointment types<br><input id="cg-appointment_types" value="${esc((pr.appointment_types || ['medical']).join(', '))}" style="width:160px"></label>
+      <label class="small">Working day (out-of-hours outside)<br><input id="cg-day_start" type="time" value="${esc(pr.day_start || '08:00')}"> – <input id="cg-day_end" type="time" value="${esc(pr.day_end || '18:00')}"></label>
+      <label class="small">Out-of-hours premium %<br>${n('cg-out_of_hours_pct', pr.out_of_hours_pct, '1')}</label>
+      <label class="small">Weekend premium %<br>${n('cg-weekend_pct', pr.weekend_pct, '1')}</label>
+      <label class="small">Bank holiday premium %<br>${n('cg-bank_holiday_pct', pr.bank_holiday_pct, '1')}</label>
+      ${isCust ? `<label class="small">Urgent premium % / within hours<br>${n('cg-urgent_pct', pr.urgent_pct, '1', 60)} ${n('cg-urgent_hours', pr.urgent_hours ?? 48, '1', 60)}</label>
+      <label class="small">Co-worked jobs: each interpreter at %<br>${n('cg-coworker_pct', pr.coworker_pct ?? 100, '1')}</label>
+      <label class="small">Contract discount %<br>${n('cg-discount_pct', pr.discount_pct, '0.5')}</label>` : ''}
+      <label class="small">Mileage £/mile<br>${n('cg-mileage_rate', pr.mileage_rate, '0.01')}</label>
+      <label class="small">Travel time £/hour<br>${n('cg-travel_hourly', pr.travel_hourly, '0.01')}</label>
+      <label class="small"><input type="checkbox" id="cg-travel" ${(isCust ? pr.travel_time_charged : pr.travel_time_paid) ? 'checked' : ''}> ${isCust ? 'Charge' : 'Pay'} travel time</label>
+      ${isCust ? `<label class="small"><input type="checkbox" id="cg-expenses_recharged" ${pr.expenses_recharged !== false ? 'checked' : ''}> Recharge expenses</label>
+      <label class="small">Late cancellation: share charged / within hours<br>${n('cg-late_cancel_share', pr.late_cancel_share ?? 1, '0.05', 60)} ${n('cg-late_cancel_hours', pr.late_cancel_hours ?? 48, '1', 60)}</label>` :
+      `<label class="small">Late cancellation: share paid<br>${n('cg-cancel_share', pr.cancel_share ?? 1, '0.05')}</label>`}
+      <label class="small">VAT<br><select id="cg-vat">${['standard', 'exempt', 'to confirm'].map(x => `<option ${(pr.vat || 'standard') === x ? 'selected' : ''}>${x}</option>`).join('')}</select></label></div>
+    <div class="row" style="margin-top:12px;gap:10px;align-items:end">
+      <label class="small">New prices apply to sessions from<br><input id="cv-from" type="date" value="${todayS()}"></label>
+      <label class="small" style="flex:1">What changed (for the history)<br><input id="cv-note" style="width:100%" placeholder="e.g. 2027 ATW uplift"></label>
+      <button data-act="card-version" data-id="${c.id}">Save as new version</button></div>
+    <p class="muted small">Confirmed bookings keep the version they were agreed at. Use a future date to schedule a price change.</p>
+    <h3 style="margin:14px 0 6px;font-size:14px">Versions</h3>
+    <table>${hist.map(h => `<tr><td class="small"><b>From ${fdatey(h.effective_from)}</b>${h.effective_from > todayS() ? ' <span class="b a">scheduled</span>' : curVersion(D, c.id)?.id === h.id ? ' <span class="b g">in force</span>' : ''}</td><td class="small">${esc(h.note || '')}</td><td class="small muted">${esc(h.created_by ? pname(D, h.created_by) : 'Setup')} · ${new Date(h.created_at).toLocaleDateString('en-GB')}</td></tr>`).join('') || '<tr><td class="muted">No prices yet.</td></tr>'}</table>
+  </div>`;
+}
+function assignView(D) {
+  const cc = D.cards.filter(c => c.kind === 'customer' && c.status !== 'archived'), pc = D.cards.filter(c => c.kind === 'professional' && c.status !== 'archived');
+  const opt = (cards, cur, none) => `<option value="">${none}</option>` + cards.map(c => `<option value="${c.id}" ${cur === c.id ? 'selected' : ''}>${esc(c.name)}${c.status === 'draft' ? ' (draft)' : ''}</option>`).join('');
+  const pros = D.people.filter(p => (p.roles || []).includes('interpreter'));
+  const clients = D.people.filter(p => (p.roles || []).some(r => ['client', 'booker'].includes(r)) && !p.organisation_id);
+  return `<div class="grid" style="margin-top:16px;grid-template-columns:repeat(auto-fit,minmax(680px,1fr))">
+    <div class="card"><h2>Who is charged on which card</h2>
+      <p class="muted small" style="margin-top:0">Order used: funding account → organisation → client → card for that funding type → Standard.</p>
+      <h3 style="font-size:14px;margin:8px 0 4px">Organisations</h3>
+      ${D.orgs.length ? `<table>${D.orgs.map(o => `<tr><td>${esc(o.name)}</td><td style="text-align:right"><select class="as-sel" data-kind="org" data-id="${o.id}">${opt(cc, o.rate_card_id, 'Default')}</select></td></tr>`).join('')}</table>` : '<div class="empty">No organisations yet.</div>'}
+      <h3 style="font-size:14px;margin:12px 0 4px">Funding accounts</h3>
+      ${D.funding.length ? `<table>${D.funding.filter(f => f.status !== 'expired').map(f => `<tr><td>${esc(f.reference)}<div class="muted small">${esc(f.holder_name || '')} · ${esc(f.funding_type)}${f.hourly_rate ? ' · approved £' + f.hourly_rate + '/hr' : ''}</div></td><td style="text-align:right"><select class="as-sel" data-kind="fund" data-id="${f.id}">${opt(cc, f.rate_card_id, 'Default')}</select></td></tr>`).join('')}</table>` : '<div class="empty">No funding accounts.</div>'}
+      <h3 style="font-size:14px;margin:12px 0 4px">Individual clients</h3>
+      ${clients.length ? `<table>${clients.map(p => `<tr><td>${esc(pname(D, p.id))}<div class="muted small">${esc(p.email || '')}</div></td><td style="text-align:right"><select class="as-sel" data-kind="person" data-id="${p.id}">${opt(cc, p.rate_card_id, 'Default')}</select></td></tr>`).join('')}</table>` : '<div class="empty">No clients.</div>'}
+      <div style="margin-top:10px"><button class="sm" data-act="as-save">Save customer cards</button></div></div>
+    <div class="card"><h2>Professional pay profiles</h2>
+      <p class="muted small" style="margin-top:0">Pay card, employed or freelance, and an optional agreed hourly rate that overrides the card's hourly lines.</p>
+      ${pros.length ? `<div class="tscroll wide"><table><tr><th>Professional</th><th>Pay card</th><th>Type</th><th>Contracted hrs/week</th><th>Agreed £/hr</th><th>VAT</th><th>Self-billing</th></tr>${pros.map(p => `<tr><td>${esc(pname(D, p.id))}</td>
+        <td><select class="pp-card" data-id="${p.id}">${opt(pc, p.pay_card_id, 'Standard')}</select></td>
+        <td><select class="pp-emp" data-id="${p.id}"><option value="freelance" ${p.employment !== 'employed' ? 'selected' : ''}>Freelance</option><option value="employed" ${p.employment === 'employed' ? 'selected' : ''}>Employed</option></select></td>
+        <td><input class="pp-hrs" data-id="${p.id}" type="number" step="0.5" min="0" value="${esc(p.contracted_hours_week ?? '')}" style="width:70px" title="Employed only"></td>
+        <td><input class="pp-rate" data-id="${p.id}" type="number" step="0.01" min="0" value="${esc(p.hourly_rate ?? '')}" style="width:80px"></td>
+        <td class="small">${p.vat_number ? esc(p.vat_number) : '<span class="muted">not registered</span>'}</td><td class="small">${p.self_bill_agreed_at ? '<span class="b g">Agreed</span>' : '<span class="b a">Not yet</span>'}</td></tr>`).join('')}</table></div>
+      <div style="margin-top:10px"><button class="sm" data-act="pp-save">Save pay profiles</button></div>` : '<div class="empty">No professionals yet.</div>'}</div></div>`;
+}
+
+// ---------- 8c. Import rates (e.g. Sabrina's PSIM export) ----------
+const IMP_UNITS = ['hourly', 'half_day', 'full_day', 'appointment', 'per_minute', 'min_minutes'];
+function parseCsv(text) {
+  const rows = []; let row = [], cell = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (q) { if (ch === '"' && text[i + 1] === '"') { cell += '"'; i++; } else if (ch === '"') q = false; else cell += ch; }
+    else if (ch === '"') q = true; else if (ch === ',') { row.push(cell); cell = ''; }
+    else if (ch === '\n' || ch === '\r') { if (ch === '\r' && text[i + 1] === '\n') i++; row.push(cell); rows.push(row); row = []; cell = ''; }
+    else cell += ch;
+  }
+  if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
+  const head = (rows.shift() || []).map(h => h.trim().toLowerCase().replace(/\s+/g, '_'));
+  return rows.filter(r => r.some(c => c.trim() !== '')).map(r => Object.fromEntries(head.map((h, i) => [h, (r[i] || '').trim()])));
+}
+function impCheck(rows) {
+  const out = [], bad = [];
+  rows.forEach((r, i) => {
+    const line = (r.line || '').toLowerCase().replace(/\s+/g, ''), unit = (r.unit || '').toLowerCase().replace(/[\s-]+/g, '_'), amt = Number(String(r.amount || '').replace(/[£,]/g, ''));
+    const kind = (r.kind || 'customer').toLowerCase().startsWith('p') ? 'professional' : 'customer';
+    const why = !r.card ? 'no card name' : !LINES.some(([k]) => k === line) ? 'line must be one of ' + LINES.map(x => x[0]).join(', ') : !IMP_UNITS.includes(unit) ? 'unit must be one of ' + IMP_UNITS.join(', ') : !(amt >= 0) || r.amount === '' ? 'amount missing' : (r.effective_from && !/^\d{4}-\d{2}-\d{2}$/.test(r.effective_from)) ? 'date must be YYYY-MM-DD' : '';
+    if (why) bad.push(`Row ${i + 2}: ${why}`); else out.push({ card: r.card, kind, category: r.category || null, line, unit, amount: amt, from: r.effective_from || todayS() });
+  });
+  return { out, bad };
+}
+function importView(D) {
+  const I = S.ui.imp;
+  const groups = I ? Object.values(I.out.reduce((g, r) => { const k = r.kind + '|' + r.card + '|' + r.from; (g[k] = g[k] || { card: r.card, kind: r.kind, category: r.category, from: r.from, n: 0 }).n++; return g; }, {})) : [];
+  return `<div class="card" style="margin-top:16px"><h2>Import rates from a spreadsheet</h2>
+    <p class="muted small" style="margin-top:0">For bringing over existing rates (for example Sabrina's PSIM export). Save it as CSV with the columns <b>card, kind, line, unit, amount</b> and optionally <b>category, effective_from</b>. Cards that don't exist yet are created as drafts; existing cards get a new version. Nothing becomes active until you switch the card on.</p>
+    <div class="row" style="gap:10px"><input type="file" accept=".csv,text/csv" data-change="imp-file"> <button class="sm sec" data-act="imp-template">Download template</button></div>
+    ${I ? `${I.bad.length ? `<div class="msg small" style="margin-top:10px"><b>${I.bad.length} row${I.bad.length === 1 ? '' : 's'} can't be used:</b><br>${I.bad.slice(0, 8).map(esc).join('<br>')}${I.bad.length > 8 ? '<br>…' : ''}</div>` : ''}
+      ${groups.length ? `<table style="margin-top:10px"><tr><th>Card</th><th>Type</th><th>Prices from</th><th>Prices</th><th>Result</th></tr>${groups.map(g => { const ex = D.cards.find(c => c.name.toLowerCase() === g.card.toLowerCase() && c.kind === g.kind); return `<tr><td><b>${esc(g.card)}</b></td><td class="small">${g.kind === 'customer' ? 'Customer' : 'Professional pay'}</td><td class="small">${fdatey(g.from)}</td><td>${g.n}</td><td class="small">${ex ? 'new version of existing card' + (ex.status === 'active' ? ' <b>(active: prices apply from that date)</b>' : '') : 'new draft card'}</td></tr>`; }).join('')}</table>
+      <div style="margin-top:10px"><button class="sm" data-act="imp-go">Import ${I.out.length} price${I.out.length === 1 ? '' : 's'}</button> <button class="sm sec" data-act="imp-clear">Cancel</button></div>` : ''}` : ''}
+  </div>`;
+}
+
+async function ACT(act, t) {
+  const D = S.data;
+  if (act === 'ftab') { S.ui.ftab = t.dataset.t; return draw(); }
+  if (act === 'imp-file') {
+    const f = t.files && t.files[0]; if (!f) return;
+    if (f.size > 2e6) return flash('That file is too big (2 MB max).', true);
+    const rows = parseCsv(await f.text());
+    if (!rows.length) return flash('No rows found. Is the first line the column names?', true);
+    S.ui.imp = impCheck(rows); return draw();
+  }
+  if (act === 'imp-clear') { S.ui.imp = null; return draw(); }
+  if (act === 'imp-template') {
+    const rows = [['card', 'kind', 'category', 'line', 'unit', 'amount', 'effective_from']];
+    for (const c of D.cards) { const v = curVersion(D, c.id) || nextVersion(D, c.id); if (!v) continue;
+      for (const [k, o] of Object.entries(v.prices.lines || {})) for (const [u, a] of Object.entries(o)) if (IMP_UNITS.includes(u)) rows.push([c.name, c.kind, c.category || '', k, u, a, v.effective_from]); }
+    return csv('clickbsl-rate-cards.csv', rows);
+  }
+  if (act === 'imp-go') {
+    const I = S.ui.imp; if (!I || !I.out.length) return;
+    const groups = {}; I.out.forEach(r => { const k = r.kind + '|' + r.card.toLowerCase() + '|' + r.from; (groups[k] = groups[k] || []).push(r); });
+    let made = 0, vers = 0;
+    for (const rs of Object.values(groups)) {
+      const r0 = rs[0];
+      let card = D.cards.find(c => c.name.toLowerCase() === r0.card.toLowerCase() && c.kind === r0.kind);
+      if (!card) { const { data, error } = await sb.from('rate_cards').insert({ name: r0.card, kind: r0.kind, category: r0.category, status: 'draft', notes: 'Imported ' + todayS() }).select().single(); if (error || !data) return flash(error ? error.message : 'Could not create ' + r0.card, true); card = data; D.cards.push(card); made++; }
+      const base = JSON.parse(JSON.stringify((curVersion(D, card.id) || nextVersion(D, card.id) || {}).prices || { rounding_minutes: 15 }));
+      base.lines = base.lines || {};
+      rs.forEach(r => { base.lines[r.line] = { ...(base.lines[r.line] || {}), [r.unit]: r.amount }; });
+      const { error } = await sb.from('rate_card_versions').insert({ card_id: card.id, effective_from: r0.from, prices: base, note: 'Imported from spreadsheet' });
+      if (error) return flash(error.message, true); vers++;
+    }
+    S.ui.imp = null; await load(); return flash(`Imported: ${made} new draft card${made === 1 ? '' : 's'}, ${vers} price version${vers === 1 ? '' : 's'}. Check them, then make them active.`);
+  }
+  if (act === 'card-open') { S.ui.card = t.dataset.id; draw(); return setTimeout(() => root.querySelector('#cd-name')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50); }
+  if (act === 'card-close') { S.ui.card = null; return draw(); }
+  if (act === 'card-new' || act === 'card-dup') {
+    const src = act === 'card-dup' ? D.cards.find(c => c.id === t.dataset.id) : null;
+    const name = act === 'card-dup' ? (root.querySelector('#cd-copy').value.trim() || src.name + ' (copy)') : (t.dataset.kind === 'customer' ? 'New customer card' : 'New pay card');
+    const { data, error } = await sb.from('rate_cards').insert({ name, kind: src ? src.kind : t.dataset.kind, category: src ? src.category : null, status: 'draft', notes: src ? 'Copied from ' + src.name : null }).select().single();
+    if (error || !data) return flash(error ? error.message : 'Could not create the card.', true);
+    const base = src ? (curVersion(D, src.id) || nextVersion(D, src.id)) : null;
+    if (base) { const r = await sb.from('rate_card_versions').insert({ card_id: data.id, effective_from: todayS(), prices: base.prices, note: 'Copied from ' + src.name }); if (r.error) return flash(r.error.message, true); }
+    S.ui.card = data.id; await load(); return flash(src ? 'Copied. It starts as a draft: adjust the prices, then make it active.' : 'Card created as a draft. Add prices, then make it active.');
+  }
+  if (act === 'card-save') {
+    const c = D.cards.find(x => x.id === t.dataset.id), g = id => root.querySelector('#' + id);
+    const row = { name: g('cd-name').value.trim(), category: g('cd-cat').value.trim() || null, status: g('cd-status').value, notes: g('cd-notes').value.trim() || null };
+    if (c.kind === 'customer') row.default_for = [...root.querySelectorAll('.cd-def:checked')].map(x => x.value);
+    if (!row.name) return flash('Give the card a name.', true);
+    if (row.status === 'active' && !(D.versions || []).some(v => v.card_id === c.id)) return flash('Add prices before making the card active.', true);
+    if (row.status === 'active' && c.status !== 'active' && !confirm(`Make "${row.name}" active? From now on it prices ${c.kind === 'customer' ? 'every booking that uses it' : 'pay for everyone on it'} (confirmed bookings keep their agreed prices).`)) return;
+    const { error } = await sb.from('rate_cards').update(row).eq('id', c.id);
+    if (error) return flash(error.message, true);
+    await load(); return flash('Card saved.');
+  }
+  if (act === 'card-version') {
+    const c = D.cards.find(x => x.id === t.dataset.id), g = id => root.querySelector('#' + id), nv = id => { const x = g(id); return !x || x.value === '' ? null : Number(x.value); };
+    const lines = {};
+    for (const [k] of LINES) { const o = {}; for (const [f] of LCOLS) { const v = nv('cl-' + k.replace('.', '-') + '-' + f); if (v != null) o[f] = v; } if (Object.keys(o).length) lines[k] = o; }
+    if (!Object.keys(lines).length) return flash('Add at least one price.', true);
+    const pr = { lines };
+    for (const f of ['rounding_minutes', 'min_minutes', 'half_day_minutes', 'full_day_minutes', 'appointment_minutes', 'out_of_hours_pct', 'weekend_pct', 'bank_holiday_pct', 'urgent_pct', 'urgent_hours', 'coworker_pct', 'discount_pct', 'mileage_rate', 'travel_hourly', 'late_cancel_share', 'late_cancel_hours', 'cancel_share']) { const v = nv('cg-' + f); if (v != null) pr[f] = v; }
+    pr.appointment_types = g('cg-appointment_types').value.split(/[,\s]+/).map(x => x.trim().toLowerCase().replace(/ /g, '_')).filter(Boolean);
+    pr.day_start = g('cg-day_start').value || '08:00'; pr.day_end = g('cg-day_end').value || '18:00';
+    pr[c.kind === 'customer' ? 'travel_time_charged' : 'travel_time_paid'] = g('cg-travel').checked;
+    if (c.kind === 'customer') pr.expenses_recharged = g('cg-expenses_recharged').checked;
+    pr.vat = g('cg-vat').value;
+    const from = g('cv-from').value;
+    if (!from) return flash('Choose the date the prices start.', true);
+    if (from < todayS() && !confirm('That date is in the past. Sessions on or after it that aren\'t confirmed or approved yet will use these prices. Carry on?')) return;
+    const { error } = await sb.from('rate_card_versions').insert({ card_id: c.id, effective_from: from, prices: pr, note: g('cv-note').value.trim() || null });
+    if (error) return flash(error.message, true);
+    await load(); return flash(from > todayS() ? `Scheduled: new prices start ${fdatey(from)}.` : 'New prices saved.');
+  }
+  if (act === 'as-save') {
+    const tbl = { org: 'organisations', fund: 'funding_accounts', person: 'people' }, cur = { org: D.orgs, fund: D.funding, person: D.people };
+    let n = 0;
+    for (const el of root.querySelectorAll('.as-sel')) {
+      const k = el.dataset.kind, row = cur[k].find(x => x.id === el.dataset.id), v = el.value || null;
+      if (!row || (row.rate_card_id || null) === v) continue;
+      const { error } = await sb.from(tbl[k]).update({ rate_card_id: v }).eq('id', row.id);
+      if (error) return flash(error.message, true); n++;
+    }
+    await load(); return flash(n ? `${n} change${n === 1 ? '' : 's'} saved. Bookings already confirmed keep their agreed prices.` : 'Nothing changed.');
+  }
+  if (act === 'pp-save') {
+    let n = 0;
+    for (const p of D.people.filter(x => (x.roles || []).includes('interpreter'))) {
+      const card = root.querySelector(`.pp-card[data-id="${p.id}"]`).value || null, emp = root.querySelector(`.pp-emp[data-id="${p.id}"]`).value, rv = root.querySelector(`.pp-rate[data-id="${p.id}"]`).value;
+      const rate = rv === '' ? null : Number(rv), hv = root.querySelector(`.pp-hrs[data-id="${p.id}"]`).value, hrs = hv === '' ? null : Number(hv);
+      if ((p.pay_card_id || null) === card && (p.employment || 'freelance') === emp && (p.hourly_rate ?? null) === rate && (p.contracted_hours_week ?? null) === hrs) continue;
+      const { error } = await sb.from('people').update({ pay_card_id: card, employment: emp, hourly_rate: rate, contracted_hours_week: hrs }).eq('id', p.id);
+      if (error) return flash(error.message, true); n++;
+    }
+    await load(); return flash(n ? `${n} pay profile${n === 1 ? '' : 's'} saved. Applies to timesheets approved from now on.` : 'Nothing changed.');
+  }
+
+  if (act === 'fmonth') { S.ui.fmonth = t.value || thisMonth(); return draw(); }
+  if (act === 'amonth') { S.ui.amonth = t.value || lastMonth(); return draw(); }
+  if (act === 'rto') { S.ui.rto = t.value; return draw(); }
+  if (act === 'rsel') { S.ui.rsel[t.dataset.k] = t.checked; return; }
+  if (act === 'ifilter') { S.ui.ifilter = t.value; return draw(); }
+  if (act === 'inv-view') { S.ui.ivopen = S.ui.ivopen === t.dataset.id ? null : t.dataset.id; return draw(); }
+  if (act === 'pr-toggle') { S.ui.propen = S.ui.propen === t.dataset.id ? 'none' : t.dataset.id; return draw(); }
+
+  if (act === 'inv-create') {
+    const { to, groups } = readyGroups(D);
+    const keys = groups.filter(x => x.payer.kind !== 'prepaid' && S.ui.rsel[x.payer.key] !== false).map(x => x.payer.key);
+    if (!keys.length) return flash('Tick at least one payer.', true);
+    const noMail = groups.filter(x => keys.includes(x.payer.key) && !x.payer.email);
+    if (noMail.length) return flash(`Add an invoice email for ${noMail.map(x => x.payer.name).join(', ')} first (on their funding account or organisation), or untick them.`, true);
+    t.disabled = true;
+    const { data: ids, error } = await sb.rpc('create_invoices', { p_to: to, p_keys: keys });
+    if (error) { t.disabled = false; return flash(error.message, true); }
+    let ok = 0; const fails = [];
+    for (const id of ids || []) { try { await fn({ action: 'push', invoice_id: id }); ok++; } catch (e) { fails.push(e.message); } }
+    S.ui.ftab = 'invoices'; S.ui.ifilter = 'draft'; S.ui.rsel = {}; await load();
+    return flash(fails.length ? `${ok} invoice${ok === 1 ? '' : 's'} created in the CRM. ${fails.length} couldn't be: ${fails[0]}. Use "Put in CRM" to retry.` : `${ok} draft invoice${ok === 1 ? '' : 's'} created in the CRM. Check them, then send.`, !!fails.length);
+  }
+  if (act === 'inv-push' || act === 'inv-send' || act === 'inv-refresh') {
+    t.disabled = true;
+    try {
+      const r = await fn(act === 'inv-refresh' ? { action: 'refresh' } : { action: act === 'inv-push' ? 'push' : 'send', invoice_id: t.dataset.id });
+      await load();
+      const mg = r && r.manager;
+      return flash(act === 'inv-refresh' ? `Checked ${r.checked} invoice${r.checked === 1 ? '' : 's'}: ${r.changed} changed.` : act === 'inv-push' ? 'Invoice created in the CRM as a draft.'
+        : 'Invoice sent.' + (mg && mg.notified ? ` Heads-up emailed to the manager (${mg.notified}).` : mg && mg.error ? ` The manager's heads-up didn't send: ${mg.error}` : ''), !!(mg && mg.error));
+    } catch (e) { t.disabled = false; await load(); return flash(e.message, true); }
+  }
+  if (act === 'atw-run') {
+    if (!confirm('Create Access to Work invoices now for every approved session up to yesterday? Nothing is sent to clients until you press Send.')) return;
+    t.disabled = true;
+    const { data: n, error } = await sb.rpc('run_atw_invoices');
+    if (error) { t.disabled = false; return flash(error.message, true); }
+    await load(); return flash(n ? `${n} Access to Work invoice${n === 1 ? '' : 's'} created. Check them below, then send.` : 'Nothing new to invoice for Access to Work.');
+  }
+  if (act === 'atw-form') { const i = D.invoices.find(x => x.id === t.dataset.id); return printDoc('Access to Work record ' + (i.invoice_number || i.payer_name), claimFormHtml(i)); }
+  if (act === 'atw-mgr') {
+    t.disabled = true;
+    try { const r = await fn({ action: 'manager_headsup', invoice_id: t.dataset.id }); await load(); return flash(`Heads-up emailed to the manager (${r.notified}).`); }
+    catch (e) { t.disabled = false; return flash(e.message, true); }
+  }
+  if (act === 'rem-tick') { S.ui.rem = S.ui.rem || {}; S.ui.rem[t.dataset.id] = t.checked; return draw(); }
+  if (act === 'rem-go') {
+    const ids = Object.keys(S.ui.rem || {}).filter(k => S.ui.rem[k]), invs = D.invoices.filter(i => ids.includes(i.id) && ['sent', 'part_paid'].includes(i.status));
+    if (!invs.length) return flash('Tick the invoices on the remittance.', true);
+    const due = invs.reduce((s, i) => s + owing(i), 0), amtV = root.querySelector('#rem-amt').value, ref = root.querySelector('#rem-ref').value.trim();
+    const amt = amtV === '' ? due : Number(amtV);
+    if (Math.abs(amt - due) > 0.005 && !confirm(`The remittance is ${money(amt)} but the ticked invoices come to ${money(due)}. Each ticked invoice will be marked paid in full. Carry on?`)) return;
+    if (!confirm(`Mark ${invs.length} invoice${invs.length === 1 ? '' : 's'} paid (${money(due)})${ref ? ' for remittance ' + ref : ''}?`)) return;
+    t.disabled = true; let ok = 0; const fails = [];
+    const note = `Access to Work remittance${ref ? ' ' + ref : ''}, recorded by ${[S.me.first_name, S.me.last_name].filter(Boolean).join(' ')}`;
+    for (const i of invs) { try { await fn({ action: 'mark_paid', invoice_id: i.id, mode: 'bank_transfer', note }); ok++; } catch (e) { fails.push(`${i.payer_name}: ${e.message}`); } }
+    S.ui.rem = {}; await load();
+    return flash(fails.length ? `${ok} marked paid. ${fails.length} failed: ${fails[0]}` : `${ok} invoice${ok === 1 ? '' : 's'} marked paid. Match the payment to them in Xero.`, !!fails.length);
+  }
+  if (act === 'atw-recheck') {
+    const { data, error } = await sb.rpc('atw_check_invoice', { p_id: t.dataset.id });
+    if (error) return flash(error.message, true);
+    await load(); return flash((data || []).length ? `Still ${data.length} thing${data.length === 1 ? '' : 's'} to fix.` : 'All checks pass. It can be sent.', !!(data || []).length);
+  }
+  if (act === 'atw-override') {
+    const i = D.invoices.find(x => x.id === t.dataset.id);
+    const why = prompt(`Send ${i.payer_name}'s invoice even though it failed:\n• ${(i.check_issues || []).join('\n• ')}\n\nWhy is it OK to send? (This is logged.)`);
+    if (why === null) return;
+    if (!why.trim()) return flash('Give a reason to send it anyway.', true);
+    const { error } = await sb.rpc('atw_override_check', { p_id: i.id, p_reason: why.trim() });
+    if (error) return flash(error.message, true);
+    await load(); return flash('Override saved. Press Send when ready.');
+  }
+  if (act === 'mg-save') {
+    let n = 0;
+    for (const f of D.funding.filter(x => x.funding_type === 'atw')) {
+      const nm = root.querySelector(`.mg-name[data-id="${f.id}"]`), em = root.querySelector(`.mg-email[data-id="${f.id}"]`);
+      if (!nm || !em) continue;
+      const name = nm.value.trim(), email = em.value.trim().toLowerCase();
+      if ((f.manager_name || '') === name && (f.manager_email || '') === email) continue;
+      const { error } = await sb.rpc('set_funding_manager', { p_funding: f.id, p_name: name, p_email: email });
+      if (error) return flash(`${f.holder_name || f.reference}: ${error.message}`, true);
+      n++;
+    }
+    await load(); return flash(n ? `${n} manager${n === 1 ? '' : 's'} saved.` : 'Nothing changed.');
+  }
+  if (act === 'inv-paid') {
+    const i = D.invoices.find(x => x.id === t.dataset.id);
+    const how = prompt(`Record ${money(owing(i))} received from ${i.payer_name}.\nHow was it paid? Type: bank, card, cheque, cash or other`, 'bank');
+    if (how === null) return;
+    const mode = { bank: 'bank_transfer', card: 'card', cheque: 'cheque', cash: 'cash' }[how.trim().toLowerCase()] || 'other';
+    t.disabled = true;
+    try { await fn({ action: 'mark_paid', invoice_id: i.id, mode, note: 'Marked paid in the ClickBSL finance panel by ' + [S.me.first_name, S.me.last_name].filter(Boolean).join(' ') }); await load(); return flash('Payment recorded in the CRM. Xero will update from there.'); }
+    catch (e) { t.disabled = false; return flash(e.message, true); }
+  }
+  if (act === 'inv-void') {
+    if (!confirm('Void this invoice? Its sessions go back to "Ready to invoice".')) return;
+    try { await fn({ action: 'void', invoice_id: t.dataset.id }); await load(); return flash('Invoice voided. Its sessions are back in Ready to invoice.'); }
+    catch (e) { return flash(e.message, true); }
+  }
+  if (act === 'inv-csv') {
+    const rows = [['Invoice', 'Issue date', 'Due date', 'Who pays', 'Type', 'Email', 'Period start', 'Period end', 'Net', 'VAT', 'Total', 'Paid', 'Status']];
+    D.invoices.forEach(i => rows.push([i.invoice_number || '', i.issue_date, i.due_date, i.payer_name, KIND[i.payer_kind] || '', i.payer_email, i.period_start, i.period_end, i.subtotal, i.vat, i.total, i.amount_paid, i.status]));
+    return csv(`clickbsl-invoices-${ymd(new Date())}.csv`, rows);
+  }
+
+  if (act === 'pr-create') {
+    const from = root.querySelector('#pr-from').value, to = root.querySelector('#pr-to').value;
+    if (!from || !to) return flash('Choose the dates for the pay run.', true);
+    S.ui.pfrom = from; S.ui.pto = to;
+    const { data, error } = await sb.rpc('create_pay_run', { p_from: from, p_to: to });
+    if (error) return flash(error.message, true);
+    S.ui.propen = data; await load(); return flash('Draft pay run created. Check it, then approve to issue the self-billed invoices.');
+  }
+  if (act === 'pr-approve') {
+    const st = D.statements.filter(s => s.pay_run_id === t.dataset.id);
+    const missing = st.filter(s => !(D.people.find(p => p.id === s.interpreter_id) || {}).self_bill_agreed_at);
+    if (missing.length) return flash(`${missing.map(s => pname(D, s.interpreter_id)).join(', ')} must accept the self-billing agreement in their portal first.`, true);
+    if (!confirm('Approve this pay run? Each interpreter gets a numbered self-billed invoice in their portal.')) return;
+    const { error } = await sb.rpc('approve_pay_run', { p_id: t.dataset.id });
+    if (error) return flash(error.message, true);
+    await load(); return flash('Pay run approved. Statements are in each interpreter\'s portal.');
+  }
+  if (act === 'pr-delete') {
+    if (!confirm('Delete this draft pay run? The sessions go back to "not in a pay run".')) return;
+    const { error } = await sb.rpc('delete_pay_run', { p_id: t.dataset.id });
+    if (error) return flash(error.message, true);
+    await load(); return flash('Draft pay run deleted.');
+  }
+  if (act === 'pr-paid') {
+    if (!confirm('Mark everyone in this pay run as paid? Do this once the bank payments have gone.')) return;
+    const { error } = await sb.rpc('mark_pay_run_paid', { p_id: t.dataset.id });
+    if (error) return flash(error.message, true);
+    await load(); return flash('Pay run marked paid.');
+  }
+  if (act === 'bk-edit') { S.ui.bkedit = t.dataset.id || null; return draw(); }
+  if (act === 'bk-save') {
+    const v = k => root.querySelector('#fbk-' + k)?.value?.trim() || '';
+    const sort = v('sort').replace(/\D/g, ''), acc = v('acc').replace(/\D/g, '');
+    if (v('name').length < 2 || sort.length !== 6 || acc.length !== 8) return flash('Add the name on the account, a 6-number sort code and an 8-number account number.', true);
+    if (!confirm(`Save these bank details for ${pname(D, t.dataset.id)}?\n${v('name')} · ${sort.replace(/(..)(..)(..)/, '$1-$2-$3')} · ${acc}\n\nThey'll get an email saying finance changed them.`)) return;
+    const { error } = await sb.rpc('finance_set_bank_details', { p_person: t.dataset.id, p_account_name: v('name'), p_sort_code: sort, p_account_number: acc });
+    if (error) return flash(error.message, true);
+    S.ui.bkedit = null; await load(); return flash('Bank details saved.');
+  }
+  if (act === 'pr-revolut') {
+    // Revolut Business bulk payment file (Payments → Transfer → Bulk). Check the headers against Revolut's own template the first time.
+    const run = D.runs.find(r => r.id === t.dataset.id), st = D.statements.filter(s => s.pay_run_id === run.id && Number(s.total) > 0);
+    const { data: full, error } = await sb.rpc('finance_bank_details', { p_people: st.map(s => s.interpreter_id) });
+    if (error) return flash(error.message, true);
+    const by = Object.fromEntries((full || []).map(b => [b.person_id, b]));
+    const missing = st.filter(s => !by[s.interpreter_id]).map(s => pname(D, s.interpreter_id));
+    const recent = st.filter(s => by[s.interpreter_id] && (Date.now() - new Date(by[s.interpreter_id].updated_at)) < 14 * 864e5).map(s => pname(D, s.interpreter_id));
+    if (missing.length && !confirm(`No bank details for: ${missing.join(', ')}.\nThey'll be left out of the file. Carry on?`)) return;
+    if (recent.length && !confirm(`Bank details changed in the last 14 days for: ${recent.join(', ')}.\nCheck each change is genuine before paying. Carry on?`)) return;
+    const rows = [['Name', 'Recipient type', 'IBAN', 'BIC', 'Account number', 'Sort code or Routing number', 'Recipient country', 'Currency', 'Amount', 'Payment reference']];
+    st.filter(s => by[s.interpreter_id]).forEach(s => { const b = by[s.interpreter_id];
+      rows.push([b.account_name, 'Individual', '', '', b.account_number, b.sort_code, 'GB', 'GBP', Number(s.total).toFixed(2), String(s.statement_no || 'ClickBSL pay').slice(0, 18)]); });
+    return csv(`clickbsl-revolut-${run.period_end}.csv`, rows);
+  }
+  if (act === 'pr-xero' || act === 'pr-bank') {
+    const run = D.runs.find(r => r.id === t.dataset.id), st = D.statements.filter(s => s.pay_run_id === run.id);
+    if (act === 'pr-bank') {
+      const rows = [['Interpreter', 'Email', 'Statement', 'Amount', 'Reference']];
+      st.forEach(s => rows.push([pname(D, s.interpreter_id), (D.people.find(p => p.id === s.interpreter_id) || {}).email || '', s.statement_no || '', Number(s.total).toFixed(2), s.statement_no || 'ClickBSL pay']));
+      return csv(`clickbsl-payments-${run.period_end}.csv`, rows);
+    }
+    const rows = [['*ContactName', 'EmailAddress', '*InvoiceNumber', '*InvoiceDate', '*DueDate', 'Description', '*Quantity', '*UnitAmount', '*AccountCode', '*TaxType', 'Currency']];
+    const due = ymd(addDays(new Date(), 7));
+    st.forEach(s => (s.lines || []).forEach(l => rows.push([pname(D, s.interpreter_id), (D.people.find(p => p.id === s.interpreter_id) || {}).email || '', s.statement_no || 'DRAFT', (s.issued_at || new Date().toISOString()).slice(0, 10), due,
+      `${l.reference || ''} ${svc(l.service)} ${l.date}`.trim(), 1, Number(l.amount).toFixed(2), '310', s.vat_number ? '20% (VAT on Expenses)' : 'No VAT', 'GBP'])));
+    return csv(`clickbsl-xero-bills-${run.period_end}.csv`, rows);
+  }
+  if (act === 'st-view') { const s = D.statements.find(x => x.id === t.dataset.id); return printDoc(s.statement_no || 'Draft statement', statementHtml(D, s)); }
+
+  if (act === 'atw-sheet' || act === 'atw-csv') {
+    const m = S.ui.amonth || lastMonth(), a = monthStart(m), z = monthEnd(m);
+    const { data: tsh } = await sb.from('timesheets').select('booking_id,start_time,end_time,worked_minutes').eq('status', 'approved');
+    const tmap = Object.fromEntries((tsh || []).map(x => [x.booking_id, x]));
+    const rowsFor = f => D.ledger.filter(l => l.entry_type === 'charge' && l.funding_id === f.id && l.status !== 'void' && l.entry_date >= a && l.entry_date <= z).sort((x, y) => x.entry_date < y.entry_date ? -1 : 1);
+    if (act === 'atw-csv') {
+      const rows = [['Client', 'ATW reference', 'Date', 'Booking', 'Start', 'Finish', 'Hours billed', 'Cost (net)']];
+      D.funding.filter(f => f.funding_type === 'atw').forEach(f => rowsFor(f).forEach(l => { const x = tmap[l.booking_id] || {}; rows.push([f.holder_name, f.atw_reference, l.entry_date, l.booking_reference, x.start_time || '', x.end_time || '', (l.minutes / 60).toFixed(2), Number(l.amount).toFixed(2)]); }));
+      return csv(`clickbsl-atw-${m}.csv`, rows);
+    }
+    const f = D.funding.find(x => x.id === t.dataset.id), rs = rowsFor(f), tot = rs.reduce((s, l) => s + Number(l.amount), 0);
+    return printDoc('Access to Work claim ' + m, `<img src="${LOGO}" alt="ClickBSL"><h1>Access to Work: support received</h1>
+      <div class="muted">${monthName(m)} · supplier ClickBSL</div>
+      <div class="box"><div><b>Client</b><br>${esc(f.holder_name || '')}<br>ATW reference ${esc(f.atw_reference || '—')}</div><div><b>Award</b><br>${money(f.award_amount)} to ${fdatey(f.end_date)}<br>${money(f.amount_remaining)} remaining</div></div>
+      <table><tr><th>Date</th><th>Booking</th><th>Start</th><th>Finish</th><th>Hours</th><th class="r">Cost (net)</th></tr>
+      ${rs.map(l => { const x = tmap[l.booking_id] || {}; return `<tr><td>${fdatey(l.entry_date)}</td><td>${esc(l.booking_reference || '')}</td><td>${esc(x.start_time || '')}</td><td>${esc(x.end_time || '')}</td><td>${(l.minutes / 60).toFixed(2)}</td><td class="r">${money(l.amount)}</td></tr>`; }).join('')}
+      <tr class="tot"><td colspan="5">Total for ${monthName(m)} (before VAT)</td><td class="r">${money(tot)}</td></tr></table>
+      <div class="note">Use these figures on your Access to Work claim form. The matching invoice from ClickBSL shows the VAT and invoice number.</div>`);
+  }
+
+
+  if (act === 'mp-item') { const pr = (D.cfg.products || {})[t.value]; if (pr) root.querySelector('#mp-amount').value = pr.price; return; }
+  if (act === 'mp-go') {
+    const holder = root.querySelector('#mp-holder').value, item = root.querySelector('#mp-item').value, amount = root.querySelector('#mp-amount').value, ref = root.querySelector('#mp-ref').value.trim();
+    if (!holder || !item) return flash('Choose who paid and what for.', true);
+    if (!(Number(amount) > 0)) return flash('Enter the amount received.', true);
+    const { data, error } = await sb.rpc('record_payment', { p: { person_id: holder, item, amount: Number(amount), payment_id: ref ? 'manual-' + ref : null, source: 'manual' } });
+    if (error) return flash(error.message, true);
+    await sb.from('payment_events').insert({ source: 'manual', payment_id: ref || null, item, amount: Number(amount), outcome: data.duplicate ? 'duplicate' : 'ok', detail: data }).then(() => {}, () => {});
+    await load(); return flash(data.duplicate ? 'That reference was already recorded, so nothing changed.' : 'Payment recorded and minutes updated.');
+  }
+  if (act === 'ad-kind') { S.ui.adkind = t.value; return draw(); }
+  if (act === 'ad-go') {
+    const v = id => (root.querySelector('#' + id)?.value || '').trim();
+    const p = { kind: v('ad-kind'), booking_reference: v('ad-ref'), person_id: v('ad-person') || null, amount: Number(v('ad-amount')), reason: v('ad-reason'), date: v('ad-date') };
+    const { error } = await sb.rpc('finance_adjust', { p });
+    if (error) return flash(error.message, true);
+    await load(); return flash(p.kind.startsWith('client') ? 'Adjustment added. It will go on their next invoice.' : 'Adjustment added. It will go in the next pay run.');
+  }
+  if (act === 'rc-save') {
+    const g = id => root.querySelector('#' + id), nv = id => g(id).value === '' ? null : Number(g(id).value);
+    const rc = { ...(D.cfg.rate_card || {}), auto_confirm_hours: nv('rc-auto'), low_funding_share: nv('rc-low'), client_confirmation_required: g('rc-conf').checked };
+    const { error } = await sb.from('app_settings').update({ value: rc }).eq('key', 'rate_card');
+    if (error) return flash(error.message, true);
+    await load(); return flash('Timesheet rules saved.');
+  }
+  if (act === 'pr-save') {
+    const P = JSON.parse(JSON.stringify(D.cfg.products || {}));
+    for (const [k, p] of Object.entries(P)) {
+      const pr = root.querySelector('#pr-price-' + k).value, mi = root.querySelector('#pr-min-' + k).value, ro = root.querySelector('#pr-roll-' + k);
+      p.price = Number(pr); p.minutes = mi === '' ? null : Number(mi); if (ro) p.rollover = ro.checked;
+      if (!(p.price > 0)) return flash(`Enter a price for ${p.label}.`, true);
+    }
+    const prices = Object.values(P).map(p => p.price);
+    if (new Set(prices).size !== prices.length) return flash('Two products have the same price. Payments are matched by price, so make each one different.', true);
+    const { error } = await sb.from('app_settings').update({ value: P }).eq('key', 'products');
+    if (error) return flash(error.message, true);
+    flash('Saved. Updating the CRM prices…');
+    try { await fn({ action: 'sync_products' }); await load(); return flash('Products saved. The website and CRM prices now match.'); }
+    catch (e) { await load(); return flash('Saved here and on the website, but the CRM prices didn\'t update: ' + e.message + '. Use "Sync to CRM" to retry.', true); }
+  }
+  if (act === 'pr-sync') {
+    t.disabled = true;
+    try { const r = await fn({ action: 'sync_products' }); await load(); const v = Object.values(r.products || {}); return flash(`CRM prices checked: ${v.filter(x => x !== 'already matches').length} changed, ${v.filter(x => x === 'already matches').length} already matched.`); }
+    catch (e) { t.disabled = false; return flash(e.message, true); }
+  }
+  if (act === 'x-from' || act === 'x-to') { S.ui[act === 'x-from' ? 'xfrom' : 'xto'] = t.value; return; }
+  if (['x-summary', 'x-vat', 'x-ledger', 'x-inv', 'x-sb'].includes(act)) {
+    const a = root.querySelector('#x-from').value, z = root.querySelector('#x-to').value;
+    if (!a || !z || z < a) return flash('Choose a valid date range.', true);
+    const R = rangeData(D, a, z), title = `${fdatey(a)} – ${fdatey(z)}`;
+    if (act === 'x-ledger') { const rows = [['Date', 'Type', 'Direction', 'Amount', 'Minutes', 'Status', 'Booking', 'Funding', 'Description', 'Invoice id', 'Statement id']]; R.L.forEach(l => rows.push([l.entry_date, l.entry_type, l.direction, l.amount, l.minutes, l.status, l.booking_reference, l.funding_reference, l.description, l.invoice_id, l.pay_statement_id])); return csv(`clickbsl-ledger-${a}-to-${z}.csv`, rows); }
+    if (act === 'x-inv') { const rows = [['Invoice', 'Issue date', 'Who pays', 'Type', 'Net', 'VAT', 'Total', 'Paid', 'Status']]; R.inv.forEach(i => rows.push([i.invoice_number, i.issue_date, i.payer_name, KIND[i.payer_kind], i.subtotal, i.vat, i.total, i.amount_paid, i.status])); return csv(`clickbsl-invoices-${a}-to-${z}.csv`, rows); }
+    if (act === 'x-sb') { const rows = [['Statement', 'Issued', 'Interpreter', 'VAT number', 'Net', 'VAT', 'Total', 'Status']]; R.st.forEach(s => rows.push([s.statement_no, (s.issued_at || '').slice(0, 10), pname(D, s.interpreter_id), s.vat_number, s.subtotal, s.vat, s.total, s.status])); return csv(`clickbsl-self-billed-${a}-to-${z}.csv`, rows); }
+    const sum = (xs, k) => xs.reduce((s, x) => s + Number(x[k] || 0), 0);
+    if (act === 'x-vat') return printDoc('VAT summary ' + title, `<img src="${LOGO}" alt="ClickBSL"><h1>VAT summary</h1><div class="muted">${title}</div>
+      <h2>Sales (client invoices issued)</h2><table><tr><th>Invoices</th><th class="r">Net</th><th class="r">VAT</th><th class="r">Total</th></tr><tr><td>${R.inv.length}</td><td class="r">${money(sum(R.inv, 'subtotal'))}</td><td class="r">${money(sum(R.inv, 'vat'))}</td><td class="r">${money(sum(R.inv, 'total'))}</td></tr></table>
+      <h2>Purchases (self-billed invoices issued)</h2><table><tr><th>Statements</th><th class="r">Net</th><th class="r">VAT</th><th class="r">Total</th></tr><tr><td>${R.st.length}</td><td class="r">${money(sum(R.st, 'subtotal'))}</td><td class="r">${money(sum(R.st, 'vat'))}</td><td class="r">${money(sum(R.st, 'total'))}</td></tr></table>
+      <div class="note">For checking against Xero before you file. Xero holds the VAT return itself. Minutes packs and Home plans are taken through the CRM payment links and are not included here.</div>`);
+    const margin = R.revenue - R.cost, unpaid = D.invoices.filter(i => ['sent', 'part_paid'].includes(i.status)).reduce((s, i) => s + owing(i), 0);
+    return printDoc('Month-end summary ' + title, `<img src="${LOGO}" alt="ClickBSL"><h1>Finance summary</h1><div class="muted">${title} · produced ${fdatey(ymd(new Date()))}</div>
+      <table><tr><td>Revenue (sessions + adjustments)</td><td class="r">${money(R.revenue)}</td></tr><tr><td>Interpreter costs</td><td class="r">${money(R.cost)}</td></tr>
+      <tr class="tot"><td>Gross margin</td><td class="r">${money(margin)}${R.revenue ? ' (' + Math.round(100 * margin / R.revenue) + '%)' : ''}</td></tr></table>
+      <h2>Money in</h2><table><tr><td>Invoices issued (${R.inv.length})</td><td class="r">${money(sum(R.inv, 'total'))}</td></tr><tr><td>Invoices paid (${R.paid.length})</td><td class="r">${money(sum(R.paid, 'amount_paid'))}</td></tr><tr><td>Minutes packs and plans (${R.packs.length})</td><td class="r">${money(sum(R.packs, 'amount'))}</td></tr></table>
+      <h2>Money out</h2><table><tr><td>Self-billed invoices issued (${R.st.length})</td><td class="r">${money(sum(R.st, 'total'))}</td></tr><tr><td>…of which paid</td><td class="r">${money(sum(R.st.filter(s => s.status === 'paid'), 'total'))}</td></tr></table>
+      <h2>Outstanding now</h2><table><tr><td>Unpaid client invoices</td><td class="r">${money(unpaid)}</td></tr><tr><td>Approved sessions not yet invoiced</td><td class="r">${money(D.ready.filter(r => r.payer.kind !== 'prepaid').reduce((s, r) => s + Number(r.amount), 0))}</td></tr>
+      <tr><td>Interpreter pay not yet paid</td><td class="r">${money(D.ledger.filter(l => l.entry_type === 'interpreter_payout' && ['pending', 'invoiced'].includes(l.status)).reduce((s, l) => s + (l.direction === 'debit' ? -1 : 1) * Number(l.amount), 0))}</td></tr></table>`);
+  }
+
+  if (act === 'fs-save') {
+    const v = id => root.querySelector('#' + id).value.trim();
+    const value = { ...FIN(), vat_rate: Number(v('fs-vat') || 0), payment_terms_days: Number(v('fs-terms') || 30), self_bill_vat_rate: Number(v('fs-sbvat') || 0), crm_user_id: v('fs-user') || null, invoice_note: v('fs-note'), auto_invoices: root.querySelector('#fs-auto').checked,
+      notify_emails: v('fs-notify').split(/[,;\s]+/).map(x => x.trim()).filter(x => /^\S+@\S+\.\S+$/.test(x)),
+      bank_details: v('fs-bank') || null, pay_link_template: v('fs-paylink') || null, min_margin_pct: v('fs-minm') === '' ? 20 : Number(v('fs-minm')) };
+    const days = v('fs-remind').split(/[,\s]+/).map(Number).filter(x => x > 0 && x < 400);
+    { const r = await sb.from('app_settings').update({ value: { ...(D.cfg.funding_rules || {}), reminder_days: days.length ? [...new Set(days)].sort((a, b) => b - a) : [90, 60, 30], block_over_reservation: root.querySelector('#fs-block').checked } }).eq('key', 'funding_rules'); if (r.error) return flash(r.error.message, true); }
+    { const hols = v('fs-hols').split(/[,\s]+/).filter(x => /^\d{4}-\d{2}-\d{2}$/.test(x)); const r = await sb.from('app_settings').update({ value: [...new Set(hols)].sort() }).eq('key', 'bank_holidays'); if (r.error) return flash(r.error.message, true); }
+    if (value.pay_link_template && !/^https:\/\/\S+\{id\}/.test(value.pay_link_template)) return flash('The payment link must start with https:// and contain {id}.', true);
+    const { error } = await sb.from('app_settings').update({ value }).eq('key', 'finance');
+    if (error) return flash(error.message, true);
+    await load(); return flash('Finance settings saved.');
+  }
+}
+
+// pricing calculator recalculates as you type
+root.addEventListener('input', e => { if ((e.target.id || '').startsWith('pc-')) pcCalc(e.target.id === 'pc-svc'); });

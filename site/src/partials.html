@@ -1,0 +1,82 @@
+<!--HEADER-->
+<a class="skip" href="#main">Skip to content</a>
+<header class="hdr" id="cb-hdr">
+  <div class="wrap">
+    <a class="logo" href="/" aria-label="ClickBSL home"><img src="{{LOGO}}" alt="ClickBSL" width="179" height="34"></a>
+    <button class="menu-btn" type="button" aria-expanded="false" aria-controls="cb-nav" onclick="var h=document.getElementById('cb-hdr');var o=h.classList.toggle('open');this.setAttribute('aria-expanded',o);this.textContent=o?'Close':'Menu'">Menu</button>
+    <nav class="nav" id="cb-nav" aria-label="Main">
+      <a href="/#modes"{{NAV_HOW}}>How it works</a>
+      <a href="/organisations"{{NAV_ORG}}>Organisations</a>
+      <a href="/interpreters"{{NAV_LSP}}>Interpreters</a>
+      <a href="/team"{{NAV_TEAM}}>About us</a>
+      <a href="/contact"{{NAV_CONTACT}}>Contact</a>
+    </nav>
+    <div class="hdr-cta">
+      <a class="login" href="https://app.clickbsl.com">Log in</a>
+      <a class="btn btn-primary" href="{{START}}">Get started</a>
+    </div>
+  </div>
+</header>
+<script>/* Preview link map: only active on link.clickmovements.com/preview/ (no domain yet). Page IDs in site/build_site.py */(function(){var P={"/": "URFvKvHVKqoanfSvWbPj", "/home": "URFvKvHVKqoanfSvWbPj", "/team": "uL4reeaThiE1HUP1zCw1", "/contact": "3LDBdbUesFi35f50eqyO", "/organisations": "7e18LQAfSlok2AxBeUBr", "/interpreters": "AdBucRDMXRI96s5nxYiw", "/start-here": "Xj0mAfxsg9we9qZV7X2u", "/checkout-everyday": "WDTW56x2zvX1giu0cJjg", "/external-booking-form": "yLmjyzG2ycc0YbNzBGEa", "/organisation-portal": "ZwPoFQzPBDEMQypIdbqh", "/interpreter": "Uc1D7coytoPoHMfVHOMF", "/interpreter-demo": "MBlkzBkalfedCZM1JvIz", "/client-portal": "rBuS0uHEdkuNoycFWSIb"},L={"/privacy": "https://www.clickbsl.com/privacy", "/tech-support": "https://www.clickbsl.com/tech-support", "/inclusiondirectory": "https://www.clickbsl.com/inclusiondirectory"};window.cbUrl=function(h){if(!h||!/\/preview\//.test(location.pathname))return h;var m=String(h).match(/^(\/[^?#]*)([?#].*)?$/);if(!m)return h;var p=m[1].replace(/\/$/,"")||"/",r=m[2]||"";if(P[p])return "/preview/"+P[p]+r;if(L[p])return L[p]+r;return h};if(window.cbLinkMap)return;window.cbLinkMap=1;document.addEventListener("click",function(e){var a=e.target.closest&&e.target.closest("#cbsite a[href^=\"/\"]");if(!a)return;var h=a.getAttribute("href"),u=cbUrl(h);if(u===h)return;e.preventDefault();var here=location.pathname+location.search;if(u.split("#")[0]===here&&u.indexOf("#")>-1){var t=document.getElementById(u.split("#")[1]);if(t){t.scrollIntoView({behavior:"smooth"});return}}location.href=u},true)})();</script>
+<!--/HEADER-->
+<!--FOOTER-->
+<footer class="ftr">
+  <div class="wrap">
+    <div class="ftr-grid">
+      <div>
+        <a class="logo-w" href="/" aria-label="ClickBSL home"><img src="{{LOGO_WHITE}}" alt="ClickBSL" width="158" height="30"></a>
+        <p>On-demand BSL interpreters and communication support by video. Monday to Friday, 9am to 5pm.</p>
+        <div class="stores">
+          <a href="https://apps.apple.com/gb/app/clickbsl/id6754636891">App Store</a>
+          <a href="https://play.google.com/store/apps/details?id=com.positivesignstrainingthnc.clickbsl">Google Play</a>
+          <a href="https://www.amazon.co.uk/gp/product/B0H27DX2Q2">Amazon Appstore</a>
+        </div>
+      </div>
+      <div>
+        <h2>Using ClickBSL</h2>
+        <ul>
+          <li><a href="/#modes">How it works</a></li>
+          <li><a href="/#access-to-work">Access to Work</a></li>
+          <li><a href="{{START}}">Get started</a></li>
+          <li><a href="/tech-support">Deaf Tech guide</a></li>
+          <li><a href="/inclusiondirectory">Inclusion Directory</a></li>
+        </ul>
+      </div>
+      <div>
+        <h2>Organisations and interpreters</h2>
+        <ul>
+          <li><a href="/organisations">BSL for organisations</a></li>
+          <li><a href="{{BOOKING_FORM}}">Book an interpreter</a></li>
+          <li><a href="{{ORG_PORTAL}}">Organisation portal</a></li>
+          <li><a href="/interpreters">Work with us</a></li>
+          <li><a href="{{LSP_PORTAL}}">Interpreter portal</a></li>
+        </ul>
+      </div>
+      <div>
+        <h2>Company</h2>
+        <ul>
+          <li><a href="/team">About us</a></li>
+          <li><a href="/contact">Contact us</a></li>
+          <li><a href="https://positivesigns.uk/about-us">Positive Signs</a></li>
+          <li><a href="{{FEEDBACK}}">Give us feedback</a></li>
+        </ul>
+      </div>
+      <div>
+        <h2>Follow us</h2>
+        <ul>
+          <li><a href="https://www.youtube.com/@ClickBSL_Cast">YouTube</a></li>
+          <li><a href="https://www.instagram.com/clickbsl/">Instagram</a></li>
+          <li><a href="https://www.facebook.com/clickbsluk/">Facebook</a></li>
+          <li><a href="https://www.tiktok.com/@clickbsl">TikTok</a></li>
+          <li><a href="https://www.linkedin.com/company/112609980/">LinkedIn</a></li>
+          <li><a href="https://x.com/ClickBSL">X</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="legal">
+      <p>© 2026 ClickBSL, a service of Positive Signs Ltd. 1A St Lawrence Road, Upminster, Essex, RM14 2UN. Company number 05590456. <a href="/privacy">Privacy policy</a></p>
+      <p>Amazon and related marks are trademarks of Amazon.com, Inc. or its affiliates. ClickBSL is not affiliated with or endorsed by Amazon. Devices are subject to availability and may be substituted.</p>
+    </div>
+  </div>
+</footer>
+<!--/FOOTER-->
