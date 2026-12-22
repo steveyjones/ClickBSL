@@ -72,6 +72,9 @@ html,body{overflow:hidden!important;overscroll-behavior:none;max-width:100%}
 #cbsl .sw::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:.15s}
 #cbsl .sw.on{background:#1a9e5c}#cbsl .sw.on::after{left:23px}
 #cbsl .stack>*+*{margin-top:16px}
+/* the matches stay beside a long list of bookings while it scrolls */
+#cbsl .match{scroll-margin-top:72px}
+@media (min-width:901px){#cbsl .match{align-self:start;position:sticky;top:72px}}
 /* a panel on top of the page (Manage booking); the page behind stays where it was */
 #cbsl:has(.ov){overflow:hidden}
 #cbsl .ov{position:fixed;inset:0;z-index:50;display:flex;align-items:flex-start;justify-content:center;padding:28px 16px;background:rgba(4,25,63,.55)}

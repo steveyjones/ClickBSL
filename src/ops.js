@@ -110,7 +110,7 @@ function VIEW(D) {
     }
     const E = typeof S.ui.est[sel.id] === 'object' ? S.ui.est[sel.id] : {}, e0 = Object.values(E)[0];
     const minM = Number(((D.cfg || {}).finance || {}).min_margin_pct ?? 20);
-    matches = `<div class="card"><div class="row" style="justify-content:space-between"><div><h2 style="margin:0">${esc(sel.reference)} · ${esc(sel.client_name || '')}</h2>
+    matches = `<div class="card match"><div class="row" style="justify-content:space-between"><div><h2 style="margin:0">${esc(sel.reference)} · ${esc(sel.client_name || '')}</h2>
       <div class="muted small">${when(sel)} · ${hrs(sel.duration_minutes)} · ${svc(sel.service)} · ${where(sel)} · ${who(sel)}${sel.interpreters_needed > 1 ? ' · needs ' + sel.interpreters_needed : ''}</div>
       <div class="muted small">${esc(aboutLine(sel))}${sel.preferred_interpreter ? ' · asked for ' + esc(sel.preferred_interpreter) : ''}${sel.interpreter_preference && !['any', 'specific'].includes(sel.interpreter_preference) ? ' · ' + esc(sel.interpreter_preference) + ' interpreter' : ''}${sel.funding_type ? ' · funding: ' + esc(label(sel.funding_type)) : ''}</div></div>
       <div class="row" style="gap:8px"><button class="sec" data-act="mb-open" data-id="${sel.id}">Manage booking</button><button class="mag" data-act="send-offers" ${Object.values(S.ui.pick).some(Boolean) ? '' : 'disabled'}>Send offers</button></div></div>
@@ -285,6 +285,12 @@ function appPicker() {
     <select id="tn-app" data-change="tn-app" style="margin-top:6px;max-width:640px"><option value="">Choose an applicant…</option>${open.map(opt).join('')}</select></label>`;
 }
 
+// the matches for the chosen booking must be on screen: beside the list, or below it on a phone
+function showMatch() {
+  const m = root.querySelector('.match'); if (!m) return;
+  const y = m.getBoundingClientRect().top;
+  if (y < 60 || y > root.clientHeight - 200) m.scrollIntoView({ block: 'start' });
+}
 async function ACT(act, t) {
   if (act.startsWith('sup-')) return SUP_ACT(act, t);
   if (act === 'chg-seen') { await q(sb.from('booking_changes').update({ seen_at: new Date().toISOString(), seen_by: S.me?.id || null }).eq('id', t.dataset.id)); await load(); return flash('Marked as seen.'); }
@@ -447,7 +453,7 @@ async function ACT(act, t) {
     catch (e) { flash('Link: ' + link); }
     return;
   }
-  if (act === 'sel') { S.ui.sel = t.dataset.id; S.ui.pick = {}; return draw(); }
+  if (act === 'sel') { S.ui.sel = t.dataset.id; S.ui.pick = {}; draw(); return showMatch(); }
   if (act === 'pick') { S.ui.pick[t.dataset.id] = t.checked; return draw(); }
   if (act === 'mg-approve') {
     const reason = (root.querySelector('#mg-reason')?.value || '').trim();
@@ -750,7 +756,7 @@ function supportStaffCard(D) {
   const newFb = X.feedback.filter(r => r.status === 'new');
   const avg = X.feedback.length ? (X.feedback.reduce((s, r) => s + (r.rating || 0), 0) / X.feedback.length) : 0;
   const contact = r => r.person ? `<div class="muted small">${esc(r.person.email || '')}${r.person.phone ? ' · ' + esc(r.person.phone) : ''}${r.person.organisation ? ' · ' + esc(r.person.organisation) : ''}</div>` : '';
-  const video = r => r.video_path ? (X.videoUrls[r.video_path] ? `<video src="${esc(X.videoUrls[r.video_path])}" controls playsinline preload="metadata" style="width:100%;max-width:360px;border-radius:10px;background:#000;margin-top:6px"></video>` : '<div class="small muted">BSL video (link expired, press Refresh)</div>') : '';
+  const video = r => r.video_path ? (X.videoUrls[r.video_path] ? `<video src="${esc(X.videoUrls[r.video_path])}" controls playsinline preload="metadata" style="width:100%;max-width:360px;height:240px;border-radius:10px;background:#000;margin-top:6px"></video>` : '<div class="small muted">BSL video (link expired, press Refresh)</div>') : '';
   const actions = r => S.ui.supClose === r.id
     ? `<div class="row" style="margin-top:6px"><input id="sup-note" placeholder="What did you do? (internal note)" style="flex:1;min-width:180px"><button class="sm" data-act="sup-close-go" data-id="${r.id}">Close</button><button class="sm sec" data-act="sup-close-cancel">Cancel</button></div>`
     : `<div class="row" style="margin-top:6px;gap:6px">${r.status === 'new' ? `<button class="sm sec" data-act="sup-progress" data-id="${r.id}">I'm on it</button>` : ''}<button class="sm" data-act="sup-close" data-id="${r.id}">${r.kind === 'feedback' ? 'Mark read' : 'Close'}</button></div>`;
@@ -900,7 +906,7 @@ async function SER_ACT(act, t) {
     S.ui.serEdit = null; await load(); return flash(`Changed ${data.changed} session${data.changed === 1 ? '' : 's'}.`);
   }
   if (act === 'ser-cancel') { mbOpen(id, 'cancel', { scope: 'rest' }); return; }
-  if (act === 'ser-open') { S.ui.sel = id; S.ui.pick = {}; draw(); root.querySelector('.card .sel')?.scrollIntoView({ block: 'center' }); return; }
+  if (act === 'ser-open') { S.ui.sel = id; S.ui.pick = {}; draw(); root.querySelector('.card .sel')?.scrollIntoView({ block: 'center' }); return showMatch(); }
   if (act === 'ser-assign') {
     const sb0 = D.bookings.find(x => x.id === S.ui.sel), m = sb0 && rank(sb0, D).find(x => x.p.id === id);
     if (!sb0 || !m) return;
@@ -1166,7 +1172,7 @@ async function MB_ACT(act, t) {
   if (act === 'mb-find-clear') { S.ui.mbq = ''; return draw(); }
   if (act === 'mb-open') return mbOpen(t.dataset.id, t.dataset.mode);
   if (act === 'mb-close') return mbClose();
-  if (act === 'mb-fill') { S.ui.mb = null; S.ui.tab = ''; S.ui.sel = t.dataset.id; S.ui.pick = {}; draw(); root.querySelector('.card .sel')?.scrollIntoView({ block: 'center' }); return; }
+  if (act === 'mb-fill') { S.ui.mb = null; S.ui.tab = ''; S.ui.sel = t.dataset.id; S.ui.pick = {}; draw(); root.querySelector('.card .sel')?.scrollIntoView({ block: 'center' }); return showMatch(); }
   if (act === 'mb-offer-remove') {
     const { data, error } = await sb.rpc('staff_remove_offer', { p_offer: t.dataset.id });
     if (error) { flash(error.message, true); return load(); }
