@@ -139,6 +139,10 @@ async function contactFor(inv: any): Promise<{ id: string; name: string; email: 
   if (inv.organisation_id) {
     const { data: o } = await db.from("organisations").select("name, billing_address").eq("id", inv.organisation_id).maybeSingle();
     address = addressParts(o?.billing_address, o?.name || "");
+  } else if (inv.person_id && inv.payer_kind === "atw") {
+    // Access to Work wants the client's home address on the invoice (staff-only table)
+    const { data: h } = await db.from("client_home_addresses").select("address_line, postcode").eq("person_id", inv.person_id).maybeSingle();
+    if (h?.address_line) address = { addressLine1: h.address_line, postalCode: h.postcode || "", countryCode: "GB" };
   }
   return { id, name: name || inv.payer_name || email, email, address, phone: toE164(p?.phone), company: inv.payer_kind === "organisation" || inv.payer_kind === "contract" ? inv.payer_name : undefined };
 }
@@ -172,6 +176,8 @@ async function updateDraft(inv: any) {
   const { items, ...rest } = await crmInvoice(inv, await finance());
   // the name on a draft can be different on purpose (e.g. a client whose name is changing), so keep it
   if (r.contactDetails?.name && inv.payer_kind === "atw") rest.contactDetails.name = r.contactDetails.name;
+  // and keep an address typed on the draft in the CRM when we hold none for this client
+  if (!rest.contactDetails.address && r.contactDetails?.address?.addressLine1) rest.contactDetails.address = r.contactDetails.address;
   let id = inv.crm_invoice_id;
   const number = inv.invoice_number || r.invoiceNumber, to = rest.contactDetails.email;
   const sentTo = (r.sentTo?.email ?? []).map((e: string) => e.toLowerCase());
@@ -263,7 +269,7 @@ async function atwRenumber(inv: any) {
     altId: LOC, altType: "location", name: r.name, title: r.title || "INVOICE", currency: r.currency || "GBP",
     invoiceNumber: num, invoiceNumberPrefix: r.invoiceNumberPrefix || "INV-",
     businessDetails: r.businessDetails, termsNotes: r.termsNotes, discount: r.discount || { type: "percentage", value: 0 },
-    contactDetails: { id: cd.id, name: cd.name, email: cd.email, ...(toE164(cd.phoneNo) ? { phoneNo: toE164(cd.phoneNo) } : {}), ...(cd.companyName ? { companyName: cd.companyName } : {}) },
+    contactDetails: { id: cd.id, name: cd.name, email: cd.email, ...(toE164(cd.phoneNo) ? { phoneNo: toE164(cd.phoneNo) } : {}), ...(cd.companyName ? { companyName: cd.companyName } : {}), ...(cd.address?.addressLine1 ? { address: cd.address } : {}) },
     invoiceItems: (r.invoiceItems || []).map((it: any) => ({ name: it.name, description: it.description, currency: it.currency || "GBP", amount: it.amount, qty: it.qty, type: "one_time", ...(it.taxes?.length ? { taxes: it.taxes } : {}) })),
     issueDate: String(r.issueDate).slice(0, 10), dueDate: String(r.dueDate).slice(0, 10), liveMode: r.liveMode ?? true,
   };
@@ -548,7 +554,7 @@ Deno.serve(async (req) => {
             altId: LOC, altType: "location", name: `ClickBSL – ${inv.payer_name} – ${dt(inv.period_start)} to ${dt(inv.period_end)}`, title: r.title || "INVOICE", currency: r.currency || "GBP",
             invoiceNumber: r.invoiceNumber, invoiceNumberPrefix: r.invoiceNumberPrefix || "INV-",
             businessDetails: r.businessDetails, termsNotes: String(r.termsNotes || "").replace(/Sessions [^<]*? – [^<]*?\./, `Sessions ${period}.`), discount: r.discount || { type: "percentage", value: 0 },
-            contactDetails: { id: cd.id, name: cd.name, email: cd.email, ...(toE164(cd.phoneNo) ? { phoneNo: toE164(cd.phoneNo) } : {}), ...(cd.companyName ? { companyName: cd.companyName } : {}) },
+            contactDetails: { id: cd.id, name: cd.name, email: cd.email, ...(toE164(cd.phoneNo) ? { phoneNo: toE164(cd.phoneNo) } : {}), ...(cd.companyName ? { companyName: cd.companyName } : {}), ...(cd.address?.addressLine1 ? { address: cd.address } : {}) },
             invoiceItems: items, issueDate: String(r.issueDate).slice(0, 10), dueDate: String(r.dueDate).slice(0, 10), liveMode: r.liveMode ?? true,
           });
           if (Math.abs(Number(u.total) - Number(inv.total)) > 0.005) throw new Error(`CRM total ${u.total} doesn't match the invoice (${inv.total})`);
