@@ -73,7 +73,7 @@ html,body{overflow:hidden!important;overscroll-behavior:none;max-width:100%}
 #cbsl .sw.on{background:#1a9e5c}#cbsl .sw.on::after{left:23px}
 #cbsl .stack>*+*{margin-top:16px}
 /* the matches stay beside a long list of bookings while it scrolls */
-#cbsl .match{scroll-margin-top:72px}
+#cbsl .match,#cbsl #fund-card{scroll-margin-top:72px}
 @media (min-width:901px){#cbsl .match{align-self:start;position:sticky;top:72px}}
 /* a panel on top of the page (Manage booking); the page behind stays where it was */
 #cbsl:has(.ov){overflow:hidden}
@@ -949,7 +949,7 @@ function VIEW(D) {
   }
 
   // each of these has its own tab
-  const fundCard = tab !== 'fund' ? '' : `<div class="card" style="margin-top:16px"><h2>Funding alerts</h2>${alerts.length ? `<table><tr><th>Holder</th><th>Used</th><th>Ends</th><th>Status</th></tr>
+  const fundCard = tab !== 'pay' ? '' : `<div class="card" id="fund-card" style="margin-top:16px"><h2>Funding alerts</h2>${alerts.length ? `<table><tr><th>Holder</th><th>Used</th><th>Ends</th><th>Status</th></tr>
       ${alerts.map(({ f, a }) => `<tr><td><b>${esc(f.holder_name || f.reference)}</b><div class="muted small">${esc(f.atw_reference || f.reference)}</div></td><td style="min-width:140px"><div class="bar"><i style="width:${funded(f)}%;background:${funded(f) >= 90 ? '#d43b3b' : '#004899'}"></i></div><div class="small muted">${gbp(f.amount_remaining)} left of ${gbp(f.award_amount)}</div>${fundHeld(f) ? `<div class="small muted">${fundHeld(f)}</div>` : ''}</td><td>${fdatey(f.end_date)}${f.renewal_reminder_days ? `<div class="small muted">${f.renewal_reminder_days}-day reminder flagged</div>` : ''}</td><td>${a === 'overbooked' ? '<span class="b r">Overbooked</span>' : badge(a === 'ending' ? 'pending' : a).replace('Pending', 'Ending soon')}</td></tr>`).join('')}</table>` : '<div class="empty">No funding alerts.</div>'}</div>`;
   const sheetsCard = tab !== 'sheets' ? '' : `<div class="card" style="margin-top:16px"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Timesheets in</h2>${sheets.length > 1 ? `<button class="sm" data-act="approve-ready">Approve all ready</button>` : ''}</div>
       ${S.ui.rejecting ? `<div class="msg" style="margin-top:10px"><b>Send this timesheet back?</b><div class="row" style="margin-top:6px"><input id="ts-rj-reason" placeholder="What needs changing" style="flex:1;min-width:200px"><button class="sm mag" data-act="ts-reject-go">Send back</button><button class="sm sec" data-act="ts-reject-cancel">Cancel</button></div></div>` : ''}
@@ -964,6 +964,10 @@ function VIEW(D) {
           ${t.notes ? `<div class="muted">Note: ${esc(t.notes)}</div>` : ''}${t.client_note ? `<div class="muted">Client: ${esc(t.client_note)}</div>` : ''}
           <div class="row" style="margin-top:6px"><button class="sm sec" data-act="ts-link" data-id="${t.id}">Copy client confirm link</button><button class="sm sec" data-act="ts-reject" data-id="${t.id}">Send back</button><button class="sm sec" data-act="mb-open" data-id="${b.id}" data-mode="worked">Change times</button>${t.status === 'disputed' ? `<button class="sm" data-act="ts-resolve" data-id="${t.id}">Mark resolved</button>` : ''}</div></div>`; }).join('') : `<div class="small muted">Sent before itemised timesheets: ${hrs(b.actual_minutes)} worked.</div>`}
       </div>`; }).join('') + `<p class="muted small">Approving posts the client charge and interpreter pay to the ledger and takes the charge off the client's funding. Rates: ${esc(rc.version || 'rate card')}.</p>` : '<div class="empty">No timesheets waiting.</div>'}</div>`;
+  const confirmedCard = tab !== 'book' ? '' : `<div class="card" style="margin-top:16px"><h2>Confirmed, next 14 days</h2>${upcoming.length ? `<table><tr><th>When</th><th>Client</th><th>Interpreter</th><th>Type</th><th>Where</th><th>Status</th><th></th></tr>
+    ${upcoming.map(b => `<tr><td><b>${when(b)}</b><div class="muted small">${esc(b.reference)}</div></td><td>${esc(b.client_name || '')}</td><td>${esc(b.interpreter_name || '')}${b.coworker_name ? '<div class="muted small">+ ' + esc(b.coworker_name) + '</div>' : ''}</td><td>${svc(b.service)}</td><td>${where(b)}</td><td>${badge(b.status)}</td><td style="text-align:right"><button class="sm sec" data-act="mb-open" data-id="${b.id}">Manage</button></td></tr>`).join('')}</table>` : '<div class="empty">Nothing confirmed in the next 14 days.</div>'}</div>`;
+  // on the Bookings tab: proposals that couldn't be booked and messages that failed (held ones don't count)
+  const bookIssues = (D.proposals || []).filter(x => x.status === 'failed').length + (D.messages || []).filter(m => m.status === 'failed').length;
   const teamCard = tab !== 'team' ? '' : `<div class="card" style="margin-top:16px"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Interpreters, CSWs &amp; note-takers</h2><div class="row"><button class="sm sec" data-act="apps-open">${S.ui.appsOpen ? 'Hide applications' : 'Applications'}${appsNew() ? ` <span style="display:inline-block;min-width:18px;padding:1px 7px;margin-left:4px;border-radius:10px;background:#E6007E;color:#fff;font-size:12px;font-weight:700">${appsNew()} new</span>` : ''}</button><button class="sm" data-act="team-new">${S.ui.teamNew ? 'Close' : 'Add interpreter, CSW or note-taker'}</button></div></div>
     ${docsCard(D)}${S.ui.appsOpen ? appsCard() : ''}
     ${S.ui.teamNew ? `${S.ui.editId ? `<h3 style="margin:14px 0 0">Editing ${esc([S.ui.pre.first_name, S.ui.pre.last_name].filter(Boolean).join(' '))}</h3>` : appPicker()}<div class="grid g3" style="margin:14px 0">
@@ -982,22 +986,21 @@ function VIEW(D) {
       ${D.interpreters.map(p => { const c = d => { const [r, t] = docRag(d); return `<span class="b ${r}">${esc(t)}</span>`; }; return `<tr><td><b>${esc([p.first_name, p.last_name].filter(Boolean).join(' '))}</b><div class="muted small">${esc(p.email || '')}${p.base_postcode ? ' · ' + esc(p.base_postcode) : ''}</div></td><td class="small"><b>${profLabel(p)}</b>${PROFS(p).includes('csw') && p.csw_level ? `<div class="muted small">${esc(p.csw_level)}</div>` : ''}</td><td class="small">${(p.services || []).map(svc).join(', ')}</td><td>${PROFS(p).includes('interpreter') ? c(p.nrcpd_expiry) : '<span class="muted small">n/a</span>'}</td><td>${c(p.dbs_expiry)}</td><td>${c(p.insurance_expiry)}</td><td>${rtwCell(p)}</td><td>${p.on_demand_online ? '<span class="b g">Online</span>' : '<span class="b">Offline</span>'}</td><td style="text-align:right"><button class="sm sec" data-act="team-edit" data-id="${p.id}">Edit</button></td></tr>`; }).join('')}</table>` : '<div class="empty">No interpreters or CSWs yet. Add the first one above.</div>'}
     <p class="muted small">Interpreters and CSWs sign in to their portal with the email saved here. Offers only go to people set up for the booking's type (interpreter, CSW or note-taker); NRCPD is only needed for interpreting. A TSLI (trainee) isn't offered operations, mental health, legal or police work. Changes here update the CRM contact, and dates changed in the CRM come across within 10 minutes.</p></div>`;
   // a tile that opens its tab
-  const go = (id, html) => html.replace('<div class="tile', `<div data-act="cal-tab" data-id="${id}" title="Open this tab" style="cursor:pointer" class="tile`);
+  const go = (id, html, to = '') => html.replace('<div class="tile', `<div data-act="cal-tab" data-id="${id}" data-to="${to}" title="Open this tab" style="cursor:pointer" class="tile`);
 
   const panel = mbCard(D);
   return `<div ${panel ? 'inert' : ''}><div class="row" style="justify-content:space-between"><div><h1>Bookings</h1><div class="muted">${now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</div></div>
     <div class="row" style="gap:8px"><input id="mb-q" data-change="mb-find" type="search" placeholder="Find a booking: reference, client or interpreter" aria-label="Find a booking" value="${esc(S.ui.mbq || '')}" style="width:330px;max-width:100%"><button class="sec" data-act="mb-find">Find</button>
     <button class="mag" data-act="nb-open">${S.ui.nb ? 'Close new booking' : '+ New booking'}</button></div></div>
-  <div class="seg" role="tablist" style="margin-top:12px;flex-wrap:wrap">${[['', 'To do'], ['cal', 'Calendar'], ['fund', 'Funding alerts', alerts.length], ['sheets', 'Timesheets', sheets.length], ['team', 'Interpreters, CSWs &amp; note-takers', (D.docs || []).length + appsNew()], ['notes', 'Team notes']].map(([k, l, n]) => `<button role="tab" aria-selected="${tab === k}" class="${tab === k ? 'on' : ''}" data-act="cal-tab" data-id="${k}">${l}${n ? ` <span class="tabn">${n}</span>` : ''}</button>`).join('')}</div>
+  <div class="seg" role="tablist" style="margin-top:12px;flex-wrap:wrap">${[['', 'To do'], ['book', 'Bookings', bookIssues], ['cal', 'Calendar'], ['pay', 'Payments', alerts.length], ['sheets', 'Timesheets', sheets.length], ['team', 'Interpreters, CSWs &amp; note-takers', (D.docs || []).length + appsNew()], ['notes', 'Team notes']].map(([k, l, n]) => `<button role="tab" aria-selected="${tab === k}" class="${tab === k ? 'on' : ''}" data-act="cal-tab" data-id="${k}">${l}${n ? ` <span class="tabn">${n}</span>` : ''}</button>`).join('')}</div>
   ${mbFound(D)}
   ${S.ui.nb ? nbCard(D) : ''}
-  ${tab ? `<div id="sup-alert">${D.sup ? supAlertHtml(D.sup.open.filter(x => x.kind === 'live_call' && x.status === 'waiting'), D.sup) : ''}</div>${tab === 'cal' ? calCard(D) : tab === 'fund' ? fundCard : tab === 'sheets' ? sheetsCard : tab === 'team' ? teamCard : notesCard(D)}` : `
-  ${proposalsCard(D)}
+  ${tab ? `<div id="sup-alert">${D.sup ? supAlertHtml(D.sup.open.filter(x => x.kind === 'live_call' && x.status === 'waiting'), D.sup) : ''}</div>${tab === 'cal' ? calCard(D) : tab === 'book' ? confirmedCard + seriesCard(D) + proposalsCard(D) + messagesCard(D) : tab === 'pay' ? paymentsCard(D) + fundCard : tab === 'sheets' ? sheetsCard : tab === 'team' ? teamCard : notesCard(D)}` : `
   <div class="tiles">
     ${tile('New requests', requests.length, 'waiting to be worked', requests.length ? 'a' : 'g')}
     ${tile('Awaiting cover, next 7 days', urgent.length, unfilled.length + ' awaiting cover in total', urgent.length ? 'r' : 'g')}
-    ${tile('Today', todays.length, todays.filter(b => !b.interpreter_id).length + ' without an interpreter')}
-    ${go('fund', tile('Funding alerts', alerts.length, 'low, overbooked, used up or ending soon', alerts.some(x => x.a === 'overbooked') ? 'r' : alerts.length ? 'a' : 'g'))}
+    ${go('book', tile('Today', todays.length, todays.filter(b => !b.interpreter_id).length + ' without an interpreter'))}
+    ${go('pay', tile('Funding alerts', alerts.length, 'low, overbooked, used up or ending soon', alerts.some(x => x.a === 'overbooked') ? 'r' : alerts.length ? 'a' : 'g'), 'fund-card')}
     ${go('sheets', tile('Timesheets in', sheets.length, 'ready to approve'))}
     ${tile('Help & support', D.sup ? D.sup.open.length + D.sup.feedback.filter(r => r.status === 'new').length : 0, 'client messages, calls and feedback', D.sup && D.sup.open.some(r => r.status === 'waiting') ? 'r' : D.sup && D.sup.open.length ? 'a' : 'g')}
   </div>
@@ -1007,9 +1010,7 @@ function VIEW(D) {
     <div class="card"><h2>Bookings awaiting cover</h2>${unfilled.length ? `<table><tr><th>When</th><th>Client</th><th>Type</th></tr>
       ${unfilled.map(b => `<tr class="click ${b.id === S.ui.sel ? 'sel' : ''}" data-act="sel" data-id="${b.id}"><td><b>${when(b)}</b><div class="muted small">${esc(b.reference)}</div>${b.series_id ? `<div>${seriesTag(b, serOf(b, D))}</div>` : ''}</td><td>${esc(b.client_name || '–')}<div class="muted small">${esc(b.organisation || '')}</div></td><td>${svc(b.service)}<div>${b.interpreter_id ? '<span class="b a">Needs co-worker</span>' : badge(b.status)}${(D.changes || []).some(c => c.booking_id === b.id && !c.seen_at) ? ' <span class="b bl">Changed by client</span>' : ''}</div></td></tr>`).join('')}</table>` : '<div class="empty">Nothing awaiting cover. 🎉</div>'}</div>
     ${matches || '<div class="card"><div class="empty">Pick a booking on the left to see matches.</div></div>'}
-  </div>
-  <div class="card" style="margin-top:16px"><h2>Confirmed, next 14 days</h2>${upcoming.length ? `<table><tr><th>When</th><th>Client</th><th>Interpreter</th><th>Type</th><th>Where</th><th>Status</th><th></th></tr>
-    ${upcoming.map(b => `<tr><td><b>${when(b)}</b><div class="muted small">${esc(b.reference)}</div></td><td>${esc(b.client_name || '')}</td><td>${esc(b.interpreter_name || '')}${b.coworker_name ? '<div class="muted small">+ ' + esc(b.coworker_name) + '</div>' : ''}</td><td>${svc(b.service)}</td><td>${where(b)}</td><td>${badge(b.status)}</td><td style="text-align:right"><button class="sm sec" data-act="mb-open" data-id="${b.id}">Manage</button></td></tr>`).join('')}</table>` : '<div class="empty">Nothing confirmed in the next 14 days.</div>'}</div>  ${seriesCard(D)}${paymentsCard(D)}${messagesCard(D)}`}</div>${panel}`;
+  </div>`}</div>${panel}`;
 }
 
 const DOC_LABEL = { nrcpd: 'NRCPD registration', dbs: 'DBS certificate', insurance: 'Insurance certificate', rtw: 'Right to work (renewed)', rsli: 'New NRCPD badge: now an RSLI' };
@@ -1528,7 +1529,7 @@ async function NB_ACT(act, t) {
     S.ui.nb.vals['nb-pq'] = data.id; S.ui.nb.vals['nb-date'] = ''; S.ui.nb.vals['nb-time'] = '';
     await load();
     const n = (data.sessions || []).length;
-    return flash(`Saved to proposal ${data.reference} (${n} session${n === 1 ? '' : 's'}). Add another date, or close the form. Nothing is booked until the proposal is accepted.`);
+    return flash(`Saved to proposal ${data.reference} (${n} session${n === 1 ? '' : 's'}). Add another date, or close the form. It's under Proposals on the Bookings tab. Nothing is booked until the proposal is accepted.`);
   }
   if (act === 'assign') {
     const b = D0().bookings.find(x => x.id === S.ui.sel), m = b && rank(b, D0()).find(x => x.p.id === t.dataset.id);
@@ -1720,7 +1721,7 @@ async function SER_ACT(act, t) {
     S.ui.serEdit = null; await load(); return flash(`Changed ${data.changed} session${data.changed === 1 ? '' : 's'}.`);
   }
   if (act === 'ser-cancel') { mbOpen(id, 'cancel', { scope: 'rest' }); return; }
-  if (act === 'ser-open') { S.ui.sel = id; S.ui.pick = {}; draw(); root.querySelector('.card .sel')?.scrollIntoView({ block: 'center' }); return showMatch(); }
+  if (act === 'ser-open') { S.ui.tab = ''; S.ui.sel = id; S.ui.pick = {}; draw(); root.querySelector('.card .sel')?.scrollIntoView({ block: 'center' }); return showMatch(); }
   if (act === 'ser-assign') {
     const sb0 = D.bookings.find(x => x.id === S.ui.sel), m = sb0 && rank(sb0, D).find(x => x.p.id === id);
     if (!sb0 || !m) return;
@@ -2155,7 +2156,7 @@ function notesCard(D) {
 }
 async function CAL_ACT(act, t) {
   const C = calUi();
-  if (act === 'cal-tab') { S.ui.tab = t.dataset.id; S.ui.mb = null; root.scrollTop = 0; draw(); if (S.ui.tab === 'notes') loadNotes(); return; }
+  if (act === 'cal-tab') { S.ui.tab = t.dataset.id; S.ui.mb = null; root.scrollTop = 0; draw(); if (t.dataset.to) root.querySelector('#' + t.dataset.to)?.scrollIntoView({ block: 'start' }); if (S.ui.tab === 'notes') loadNotes(); return; }
   if (act === 'cal-view') { C.view = t.dataset.id; return draw(); }
   if (act === 'cal-day') { C.view = 'day'; C.date = t.dataset.id; return draw(); }
   if (act === 'cal-today') { C.date = isoDay(new Date()); return draw(); }
