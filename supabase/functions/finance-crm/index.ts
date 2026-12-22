@@ -1,5 +1,6 @@
 // Finance <-> CRM invoices. Finance/admin only, except "refresh" (status read-back, also run hourly by cron).
 //   { action: "push",      invoice_id }  create the draft invoice in the CRM (Xero picks it up from there)
+//   { action: "update",    invoice_id }  re-save the CRM draft after the invoice was changed in Finance (public.save_invoice); drafts only
 //   { action: "send",      invoice_id }  email it from the CRM (needs app_settings.finance.crm_user_id)
 //   { action: "mark_paid", invoice_id, mode?, note? }  record a manual payment on the CRM invoice (syncs to Xero)
 //   { action: "void",      invoice_id }  void in the CRM first, then here (charges go back to "ready to invoice"); if the CRM fails, nothing changes and the user sees why
@@ -59,6 +60,8 @@ const ROLE: Record<string, string> = { interpreter: "BSL interpreter", csw: "Com
 // atw: on Access to Work invoices a late cancellation is shown as an ordinary session line, with no cancellation wording
 // (Sabrina, 18 Dec 2026: Access to Work queries cancellation charges). The amount is unchanged.
 function lineItems(l: any, atw = false): { name: string; description: string; amount: number; qty?: number }[] {
+  // typed by hand, or a session whose line was changed in Finance: exactly what was typed, with the date
+  if (l.hand || l.edited) return [{ name: [l.text, l.date && dt(l.date)].filter(Boolean).join(" · "), description: l.unit === "hours" ? hrsTxt(Number(l.qty) * 60) : "", amount: Number(l.price), qty: Number(l.qty) }];
   const role = ROLE[l.support_type] ?? "BSL interpreter";
   const who = l.worker ? ` – ${l.worker}` : "";
   const when = [l.ts_start && l.ts_end ? `${l.ts_start}–${l.ts_end}` : l.start_time, SVC[l.service]].filter(Boolean).join(" · ");
@@ -105,7 +108,18 @@ function toE164(raw: unknown): string {
   return "";
 }
 
-async function contactFor(inv: any): Promise<{ id: string; name: string; email: string; phone: string; company?: string }> {
+// "Name, 1 High Street, London N1 1AA" -> the CRM's address parts (the organisation's own name is already on the invoice)
+function addressParts(raw: unknown, name: string) {
+  const parts = String(raw ?? "").split(/[\n,]+/).map((x) => x.trim()).filter(Boolean);
+  if (parts[0]?.toLowerCase() === name.toLowerCase()) parts.shift();
+  if (!parts.length) return undefined;
+  const last = parts[parts.length - 1], pc = last.match(/[A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2}$/i);
+  if (pc) { parts.pop(); const rest = last.slice(0, pc.index).trim(); if (rest) parts.push(rest); }
+  const city = parts.length > 1 ? parts.pop() : undefined;
+  return { addressLine1: parts.join(", "), ...(city ? { city } : {}), countryCode: "GB", ...(pc ? { postalCode: pc[0].toUpperCase() } : {}) };
+}
+
+async function contactFor(inv: any): Promise<{ id: string; name: string; email: string; phone: string; company?: string; address?: Record<string, string> }> {
   let p: any = null;
   if (inv.person_id) ({ data: p } = await db.from("people").select("*").eq("id", inv.person_id).maybeSingle());
   const email = inv.payer_email || p?.email;
@@ -121,7 +135,75 @@ async function contactFor(inv: any): Promise<{ id: string; name: string; email: 
   }
   if (!id) throw new Error("Couldn't find or create the CRM contact for " + email);
   const name = inv.payer_kind === "organisation" || inv.payer_kind === "contract" ? inv.payer_name : (p ? `${p.first_name || ""} ${p.last_name || ""}`.trim() : inv.payer_name);
-  return { id, name: name || inv.payer_name || email, email, phone: toE164(p?.phone), company: inv.payer_kind === "organisation" || inv.payer_kind === "contract" ? inv.payer_name : undefined };
+  let address;
+  if (inv.organisation_id) {
+    const { data: o } = await db.from("organisations").select("name, billing_address").eq("id", inv.organisation_id).maybeSingle();
+    address = addressParts(o?.billing_address, o?.name || "");
+  }
+  return { id, name: name || inv.payer_name || email, email, address, phone: toE164(p?.phone), company: inv.payer_kind === "organisation" || inv.payer_kind === "contract" ? inv.payer_name : undefined };
+}
+
+// What the CRM invoice says, worked out from ours. Used to create it and to re-save a draft that was changed.
+async function crmInvoice(inv: any, cfg: any) {
+  const c = await contactFor(inv);
+  const vat = Number(cfg.vat_rate || 0);
+  const taxes = vat > 0 ? [{ _id: "uk-vat-" + vat, name: "VAT", rate: vat, calculation: "exclusive", description: `VAT ${vat}%` }] : undefined;
+  const items = (inv.lines || []).flatMap((l: any) => lineItems(l, inv.payer_kind === "atw")).map((it: any) => ({ ...it, qty: it.qty ?? 1, currency: "GBP", type: "one_time", ...(taxes ? { taxes } : {}) }));
+  const bank = String(cfg.bank_details || "").trim();
+  const lines = (t: unknown) => String(t).split(/\r?\n/).map(esc).join("<br>");
+  const notes = [inv.notes && `${lines(inv.notes)}<br>`, cfg.invoice_note, inv.po_number && `PO number: ${esc(inv.po_number)}`, inv.atw_reference && `Access to Work reference: ${inv.atw_reference}`,
+    (inv.lines || []).some((l: any) => l.date) && `Sessions ${dt(inv.period_start)} – ${dt(inv.period_end)}.`,
+    bank && `<br><b>Pay by bank transfer</b><br>${lines(bank)}`,
+    cfg.company_number && `<br><small>${esc(cfg.legal_name || "ClickBSL Limited")} · Registered in England and Wales · Company number ${String(cfg.company_number).replace(/[^0-9A-Za-z]/g, "")}</small>`].filter(Boolean).join("<br>");
+  return {
+    altId: LOC, altType: "location", name: inv.payer_kind === "atw" ? `ClickBSL – ${inv.payer_name} – ${dt(inv.period_start)} to ${dt(inv.period_end)}` : `ClickBSL – ${inv.payer_name} – ${month(inv.period_end)}`, title: "INVOICE",
+    currency: "GBP", items, discount: { type: "percentage", value: 0 }, termsNotes: `<p>${notes}</p>`,
+    contactDetails: { id: c.id, name: c.name, email: c.email, ...(c.phone ? { phoneNo: c.phone } : {}), ...(c.company ? { companyName: c.company } : {}), ...(c.address ? { address: c.address } : {}) },
+    issueDate: inv.issue_date, dueDate: inv.due_date,
+  };
+}
+
+// Re-save a draft in the CRM so it matches Finance. Number and business details stay as they are. The totals must agree afterwards.
+// The CRM fixes who a draft is emailed to when it's created and ignores a change to it, so after a change of invoice email
+// the draft is replaced: a new one is made, the old one deleted (a number can't be on two), then the new one takes its number.
+async function updateDraft(inv: any) {
+  const r = await crm("GET", `/invoices/${inv.crm_invoice_id}?altId=${LOC}&altType=location`);
+  if (r.status !== "draft") throw new Error(`The CRM copy is no longer a draft (it's ${r.status}), so it wasn't changed`);
+  const { items, ...rest } = await crmInvoice(inv, await finance());
+  // the name on a draft can be different on purpose (e.g. a client whose name is changing), so keep it
+  if (r.contactDetails?.name && inv.payer_kind === "atw") rest.contactDetails.name = r.contactDetails.name;
+  let id = inv.crm_invoice_id;
+  const number = inv.invoice_number || r.invoiceNumber, to = rest.contactDetails.email;
+  const sentTo = (r.sentTo?.email ?? []).map((e: string) => e.toLowerCase());
+  if (sentTo.length !== 1 || sentTo[0] !== to.toLowerCase()) {
+    const n = await crm("POST", "/invoices/", { ...rest, items, businessDetails: r.businessDetails, sentTo: { email: [to] }, liveMode: r.liveMode ?? true });
+    const { error } = await db.from("invoices").update({ crm_invoice_id: n._id }).eq("id", inv.id);
+    if (error) { await crm("DELETE", `/invoices/${n._id}?altId=${LOC}&altType=location`); throw error; }
+    id = n._id;
+    await crm("DELETE", `/invoices/${inv.crm_invoice_id}?altId=${LOC}&altType=location`);
+  }
+  const u = await crm("PUT", `/invoices/${id}`, { ...rest, invoiceItems: items, invoiceNumber: number, invoiceNumberPrefix: r.invoiceNumberPrefix || "INV-", businessDetails: r.businessDetails, liveMode: r.liveMode ?? true });
+  if (Math.abs(Number(u.total) - Number(inv.total)) > 0.005) throw new Error(`The CRM total (£${u.total}) doesn't match this invoice (£${inv.total})`);
+  await db.from("invoices").update({ crm_stale: false, crm_error: null, synced_at: new Date().toISOString() }).eq("id", inv.id).eq("edited_at", inv.edited_at);
+  return { updated: true, total: u.total };
+}
+
+// A hand-made invoice that isn't Access to Work is numbered like the first college invoice: running number, then month (057-Dec).
+// The CRM's own counter can repeat a number that's been used, so take the next free one.
+async function handNumber(inv: any) {
+  const r = await crm("GET", `/invoices/${inv.crm_invoice_id}?altId=${LOC}&altType=location`);
+  if (r.status !== "draft") return null;
+  const seqOf = (s: unknown) => { const m = String(s ?? "").match(/^\D*(\d+)/); return m ? parseInt(m[1], 10) : NaN; };
+  const { data: others } = await db.from("invoices").select("invoice_number").not("invoice_number", "is", null).neq("id", inv.id);
+  const used = new Set((others ?? []).map((o: any) => seqOf(o.invoice_number)).filter((n: number) => Number.isFinite(n)));
+  let seq = seqOf(r.invoiceNumber);
+  if (!Number.isFinite(seq) || used.has(seq)) seq = Math.max(0, ...used) + 1;
+  const num = `${String(seq).padStart(3, "0")}-${new Date(inv.period_end + "T12:00:00Z").toLocaleDateString("en-GB", { month: "short", timeZone: "UTC" }).slice(0, 3)}`;
+  const { items, ...rest } = await crmInvoice(inv, await finance());
+  const u = await crm("PUT", `/invoices/${inv.crm_invoice_id}`, { ...rest, invoiceItems: items, invoiceNumber: num, invoiceNumberPrefix: r.invoiceNumberPrefix || "INV-", businessDetails: r.businessDetails, liveMode: r.liveMode ?? true });
+  const n = String(u.invoiceNumber ?? num);
+  await db.from("invoices").update({ invoice_number: n }).eq("id", inv.id);
+  return n;
 }
 
 async function push(inv: any) {
@@ -129,27 +211,17 @@ async function push(inv: any) {
   if (inv.status === "void") throw new Error("This invoice is void");
   const cfg = await finance();
   const settings = await crm("GET", `/invoices/settings?altId=${LOC}&altType=location`);
-  const c = await contactFor(inv);
-  const vat = Number(cfg.vat_rate || 0);
-  const taxes = vat > 0 ? [{ _id: "uk-vat-" + vat, name: "VAT", rate: vat, calculation: "exclusive", description: `VAT ${vat}%` }] : undefined;
-  const items = (inv.lines || []).flatMap((l: any) => lineItems(l, inv.payer_kind === "atw")).map((it: any) => ({ ...it, qty: it.qty ?? 1, currency: "GBP", type: "one_time", ...(taxes ? { taxes } : {}) }));
-  const bank = String(cfg.bank_details || "").trim();
-  const notes = [cfg.invoice_note, inv.po_number && `PO number: ${inv.po_number}`, inv.atw_reference && `Access to Work reference: ${inv.atw_reference}`, `Sessions ${dt(inv.period_start)} – ${dt(inv.period_end)}.`,
-    bank && `<br><b>Pay by bank transfer</b><br>${bank.split(/\r?\n/).map((x) => x.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]!))).join("<br>")}`,
-    cfg.company_number && `<br><small>${esc(cfg.legal_name || "ClickBSL Limited")} · Registered in England and Wales · Company number ${String(cfg.company_number).replace(/[^0-9A-Za-z]/g, "")}</small>`].filter(Boolean).join("<br>");
-  const body = {
-    altId: LOC, altType: "location", name: inv.payer_kind === "atw" ? `ClickBSL – ${inv.payer_name} – ${dt(inv.period_start)} to ${dt(inv.period_end)}` : `ClickBSL – ${inv.payer_name} – ${month(inv.period_end)}`, title: "INVOICE",
-    businessDetails: settings.businessDetails, currency: "GBP", items, discount: { type: "percentage", value: 0 },
-    termsNotes: `<p>${notes}</p>`,
-    contactDetails: { id: c.id, name: c.name, email: c.email, ...(c.phone ? { phoneNo: c.phone } : {}), ...(c.company ? { companyName: c.company } : {}) },
-    issueDate: inv.issue_date, dueDate: inv.due_date, sentTo: { email: [c.email] }, liveMode: true,
-  };
+  const { items, ...rest } = await crmInvoice(inv, cfg);
+  const body = { ...rest, items, businessDetails: settings.businessDetails, sentTo: { email: [rest.contactDetails.email] }, liveMode: true };
   const r = await crm("POST", "/invoices/", body);
-  await db.from("invoices").update({ crm_invoice_id: r._id, invoice_number: r.invoiceNumber ? String(r.invoiceNumber) : null, crm_error: null, synced_at: new Date().toISOString() }).eq("id", inv.id);
+  await db.from("invoices").update({ crm_invoice_id: r._id, invoice_number: r.invoiceNumber ? String(r.invoiceNumber) : null, crm_error: null, crm_stale: false, synced_at: new Date().toISOString() }).eq("id", inv.id);
   let number = r.invoiceNumber;
   if (inv.payer_kind === "atw") {
     try { number = (await atwRenumber({ ...inv, crm_invoice_id: r._id })).invoice_number ?? number; }
     catch (e) { console.error("atw renumber", inv.id, (e as Error).message); }
+  } else if (inv.hand_made) {
+    try { number = (await handNumber({ ...inv, crm_invoice_id: r._id })) ?? number; }
+    catch (e) { console.error("hand-made number", inv.id, (e as Error).message); }
   }
   return { crm_invoice_id: r._id, invoice_number: number, total: r.total };
 }
@@ -396,6 +468,12 @@ Deno.serve(async (req) => {
       try { return json(await push(inv)); }
       catch (e) { await db.from("invoices").update({ crm_error: String((e as Error).message).slice(0, 500) }).eq("id", inv.id); throw e; }
     }
+    if (b.action === "update") {
+      const inv = await one();
+      if (inv.status !== "draft") throw new Error("Only a draft can be changed");
+      try { return json(inv.crm_invoice_id ? await updateDraft(inv) : await push(inv)); }
+      catch (e) { await db.from("invoices").update({ crm_error: String((e as Error).message).slice(0, 500) }).eq("id", inv.id); throw e; }
+    }
     if (b.action === "send") {
       const inv = await one(); const cfg = await finance();
       if (inv.payer_kind === "atw") {
@@ -404,7 +482,9 @@ Deno.serve(async (req) => {
         if ((iss ?? []).length && !inv.check_override) return json({ error: "This Access to Work invoice needs fixing first: " + (iss as string[]).join("; "), issues: iss }, 409);
       }
       if (!inv.crm_invoice_id) await push(inv);
+      else if (inv.crm_stale) await updateDraft(inv); // never send a copy that's missing the latest changes
       const fresh = await one();
+      if (fresh.crm_stale) throw new Error("This invoice was changed while it was being sent. Check it and press Send again.");
       if (!cfg.crm_user_id) return json({ error: "Sending from here needs a CRM user on the ClickBSL sub-account. Until then, open the invoice in the CRM (Payments → Invoices) and press Send." }, 409);
       await crm("POST", `/invoices/${fresh.crm_invoice_id}/send`, { altId: LOC, altType: "location", userId: cfg.crm_user_id, action: "email", liveMode: true });
       await db.from("invoices").update({ sent_from_finance: new Date().toISOString() }).eq("id", fresh.id);

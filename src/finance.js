@@ -17,11 +17,12 @@ async function LOAD() {
   const [cards, versions, orgs] = await Promise.all([
     q(sb.from('rate_cards').select('*').order('kind').order('name')),
     q(sb.from('rate_card_versions').select('*').order('effective_from', { ascending: false }).order('created_at', { ascending: false })),
-    q(sb.from('organisations').select('id,name,rate_card_id').order('name')),
+    q(sb.from('organisations').select('id,name,rate_card_id,invoice_email,default_po').order('name')),
   ]);
+  const edits = await q(sb.from('invoice_edits').select('invoice_id,at,by_name,reason,before').order('at', { ascending: false }).limit(500));
   // bank details for pay (interpreters, CSWs, note-takers), masked; full numbers are only fetched for the Revolut file
   const bank = await sb.rpc('finance_bank_details_list').then(r => r.error ? null : (r.data || []));
-  return { ledger, invoices, runs, statements, funding, people, cfg, ready, events, history, cards, versions, orgs, bank };
+  return { ledger, invoices, runs, statements, funding, people, cfg, ready, events, history, cards, versions, orgs, bank, edits };
 }
 
 const FIN = () => S.data.cfg.finance || {};
@@ -99,6 +100,7 @@ function readyGroups(D) {
 function readyView(D) {
   const { to, groups } = readyGroups(D), bill = groups.filter(x => x.payer.kind !== 'prepaid'), pre = groups.find(x => x.payer.kind === 'prepaid');
   S.ui.rsel = S.ui.rsel || {};
+  const byHand = Object.fromEntries(bill.map(x => [x.payer.key, handDates(D, x.payer.key)]));
   const vat = Number(FIN().vat_rate || 0);
   return `<h1>Ready to invoice</h1>
   <div class="card"><div class="row" style="justify-content:space-between;align-items:flex-end">
@@ -116,31 +118,215 @@ function readyView(D) {
   ${pre ? `<p class="muted small" style="margin-top:12px">${pre.rows.length} session${pre.rows.length === 1 ? '' : 's'} (${money(pre.total)}) used prepaid minutes or a Home plan, so they don't need an invoice.</p>` : ''}
   </div>
   ${bill.length ? `<div class="card" style="margin-top:16px"><h2>Sessions</h2><table><tr><th>Date</th><th>Who pays</th><th>Session</th><th>Amount</th></tr>
-    ${bill.flatMap(x => x.rows.map(r => `<tr><td>${fdatey(r.date)}</td><td class="small">${esc(x.payer.name)}</td><td class="small">${esc(r.reference || '')} · ${esc(svc(r.service))}${r.start_time ? ' · ' + esc(r.start_time) : ''} · ${hmin(r.minutes)}${r.deaf_person ? ' · ' + esc(r.deaf_person) : ''}</td><td>${money(r.amount)}</td></tr>`)).join('')}</table></div>` : ''}`;
+    ${bill.flatMap(x => x.rows.map(r => `<tr><td>${fdatey(r.date)}</td><td class="small">${esc(x.payer.name)}</td><td class="small">${esc(r.reference || '')} · ${esc(svc(r.service))}${r.start_time ? ' · ' + esc(r.start_time) : ''} · ${hmin(r.minutes)}${r.deaf_person ? ' · ' + esc(r.deaf_person) : ''}${byHand[x.payer.key].has(r.date) ? '<div style="color:#8a5a00">Check: there\'s a line typed by hand for this payer on this date, so this could be billed twice.</div>' : ''}</td><td>${money(r.amount)}</td></tr>`)).join('')}</table></div>` : ''}`;
 }
 
 // ---------- Invoices ----------
 function invoicesView(D) {
+  if (S.ui.ied) return invoiceEditor(D);
   const f = S.ui.ifilter || 'open';
   const list = D.invoices.filter(i => f === 'all' ? true : f === 'open' ? ['draft', 'sent', 'part_paid'].includes(i.status) : i.status === f);
   return `<div class="row" style="justify-content:space-between"><h1 style="margin:0">Invoices</h1>
     <div class="row"><select data-change="ifilter">${[['open', 'Open'], ['draft', 'Draft'], ['sent', 'Sent'], ['paid', 'Paid'], ['void', 'Void'], ['all', 'All']].map(([k, l]) => `<option value="${k}" ${f === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
-    <button class="sm sec" data-act="inv-refresh">Check CRM for payments</button><button class="sm sec" data-act="inv-csv">Export CSV</button></div></div>
+    <button class="sm" data-act="ied-new">+ New invoice</button><button class="sm sec" data-act="inv-refresh">Check CRM for payments</button><button class="sm sec" data-act="inv-csv">Export CSV</button></div></div>
   <div class="card" style="margin-top:12px">${list.length ? `<table><tr><th>Invoice</th><th>Who pays</th><th>Period</th><th>Total</th><th>Paid</th><th>Status</th><th></th></tr>
-    ${list.map(i => `<tr><td><b>${esc(i.invoice_number ? 'INV ' + i.invoice_number : 'Draft')}</b><div class="muted small">${fdatey(i.issue_date)}${i.due_date ? ' · due ' + fdatey(i.due_date) : ''}</div></td>
+    ${list.map(i => `<tr><td><b>${esc(i.invoice_number ? 'INV ' + i.invoice_number : 'Draft')}</b><div class="muted small">${fdatey(i.issue_date)}${i.due_date ? ' · due ' + fdatey(i.due_date) : ''}</div>${i.hand_made ? '<span class="b bl">Made by hand</span>' : i.edited_at ? '<span class="b">Lines changed</span>' : ''}</td>
       <td>${esc(i.payer_name)}<div class="muted small">${KIND[i.payer_kind] || ''} · ${esc(i.payer_email || 'no email')}</div></td>
-      <td class="small">${fdatey(i.period_start)} – ${fdatey(i.period_end)}<div class="muted">${(i.lines || []).length} session${(i.lines || []).length === 1 ? '' : 's'}</div></td>
-      <td>${money(i.total)}${Number(i.vat) ? `<div class="muted small">incl. VAT ${money(i.vat)}</div>` : ''}</td><td>${money(i.amount_paid)}</td>
-      <td>${invBadge(i)}${i.crm_error ? `<div class="small" style="color:#9b1f1f;max-width:220px">CRM: ${esc(i.crm_error.slice(0, 140))}</div>` : !i.crm_invoice_id && i.status !== 'void' ? '<div class="muted small">Not in CRM yet</div>' : ''}</td>
+      <td class="small">${fdatey(i.period_start)} – ${fdatey(i.period_end)}<div class="muted">${lineCount(i)}</div>${i.status === 'draft' ? handClash(D, i).map(x => `<div style="color:#8a5a00;max-width:220px">${esc(x)}</div>`).join('') : ''}</td>
+      <td style="white-space:nowrap">${money(i.total)}${Number(i.vat) ? `<div class="muted small">incl. VAT ${money(i.vat)}</div>` : ''}</td><td style="white-space:nowrap">${money(i.amount_paid)}</td>
+      <td>${invBadge(i)}${i.crm_error ? `<div class="small" style="color:#9b1f1f;max-width:220px">CRM: ${esc(i.crm_error.slice(0, 140))}</div>` : !i.crm_invoice_id && i.status !== 'void' ? '<div class="muted small">Not in CRM yet</div>' : i.crm_stale ? '<div class="small" style="color:#8a5a00">CRM copy needs updating</div>' : ''}</td>
       <td style="white-space:nowrap;text-align:right">
         ${i.status === 'void' ? '' : !i.crm_invoice_id ? `<button class="sm" data-act="inv-push" data-id="${i.id}">Put in CRM</button>` : ''}
         ${atwHeld(i) ? `<button class="sm sec" data-act="ftab" data-t="atw">Needs fixing</button>` : i.crm_invoice_id && i.status === 'draft' ? `<button class="sm" data-act="inv-send" data-id="${i.id}">Send</button>` : ''}
+        ${canEdit(i) ? `<button class="sm sec" data-act="ied-open" data-id="${i.id}">Edit</button>` : ''}
         ${i.crm_invoice_id && ['draft', 'sent', 'part_paid'].includes(i.status) ? `<button class="sm sec" data-act="inv-paid" data-id="${i.id}">Mark paid</button>` : ''}
         ${['draft', 'sent'].includes(i.status) ? `<button class="sm sec" data-act="inv-void" data-id="${i.id}">Void</button>` : ''}
         <button class="sm ghost" data-act="inv-view" data-id="${i.id}">Lines</button></td></tr>
-      ${S.ui.ivopen === i.id ? `<tr><td colspan="7" style="background:#f6f8fc"><table>${(i.lines || []).map(l => `<tr><td class="small">${fdatey(l.date)}</td><td class="small">${l.worker ? esc(l.worker) + ' · ' : ''}${esc(l.reference || '')} · ${esc(svc(l.service))}${l.start_time ? ' · ' + esc(l.start_time) : ''} · ${hmin(l.minutes)}${l.deaf_person ? ' · ' + esc(l.deaf_person) : ''}</td><td class="small">${money(l.amount)}</td></tr>`).join('')}</table></td></tr>` : ''}`).join('')}</table>`
+      ${S.ui.ivopen === i.id ? `<tr><td colspan="7" style="background:#f6f8fc"><table>${(i.lines || []).map(l => `<tr><td class="small">${l.date ? fdatey(l.date) : ''}</td><td class="small">${l.text ? lineText(l) + (l.hand ? ' <span class="muted">(typed by hand)</span>' : ` <span class="muted">(changed, was ${money(l.was)}${l.reference ? ' · ' + esc(l.reference) : ''})</span>`)
+        : `${l.worker ? esc(l.worker) + ' · ' : ''}${[l.reference && esc(l.reference), l.service && esc(svc(l.service)), l.start_time && esc(l.start_time), l.minutes && hmin(l.minutes), l.deaf_person && esc(l.deaf_person)].filter(Boolean).join(' · ')}`}</td><td class="small">${money(l.amount)}</td></tr>`).join('')}</table>
+        ${D.edits.filter(e => e.invoice_id === i.id).map(e => `<div class="muted small">${e.before ? 'Changed' : 'Created'} by ${esc(e.by_name || 'someone')} on ${new Date(e.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}${e.reason ? ': ' + esc(e.reason) : ''}</div>`).join('')}</td></tr>` : ''}`).join('')}</table>`
     : '<div class="empty">No invoices here.</div>'}
   <p class="muted small">Invoices are created in the CRM and flow into Xero. Card payments through the invoice link update automatically (checked hourly). For bank transfers, use <b>Mark paid</b> here so the CRM, Xero and this page all agree. Never mark it paid only in Xero: that doesn't flow back.</p></div>`;
+}
+
+// ---------- New invoice / change a draft (public.save_invoice) ----------
+// S.ui.ied is the invoice being worked on. Typing goes straight into it, so a redraw never loses anything.
+const lineCount = i => { const n = (i.lines || []).length, w = (i.lines || []).some(l => !l.ledger_id) ? 'line' : 'session'; return `${n} ${w}${n === 1 ? '' : 's'}`; };
+const canEdit = i => i.status === 'draft' && (i.lines || []).every(l => l.ledger_id || l.hand); // one built by hand in the CRM is changed there
+// Sessions on this draft that may already be billed on a line typed by hand for the same payer
+function handClash(D, i) {
+  const out = [];
+  for (const o of D.invoices) if (o.id !== i.id && o.payer_key === i.payer_key && o.status !== 'void') {
+    const ds = [...new Set((o.lines || []).filter(l => !l.ledger_id && l.date && (i.lines || []).some(x => x.ledger_id && x.date === l.date)).map(l => l.date))];
+    if (ds.length) out.push(`Check: ${o.invoice_number ? 'INV ' + o.invoice_number : 'another draft'} has a line typed by hand for ${ds.map(fdate).join(', ')} too.`);
+  }
+  return out;
+}
+const handDates = (D, key) => new Set(D.invoices.filter(o => o.payer_key === key && o.status !== 'void').flatMap(o => (o.lines || []).filter(l => !l.ledger_id && l.date).map(l => l.date)));
+const ROLE_TXT = { interpreter: 'BSL interpreter', csw: 'Communication support worker', note_taker: 'Electronic note-taker' };
+const r2 = n => Math.round((Number(n) || 0) * 100) / 100;
+// A session's own line as text, quantity and price, before anyone changed it (the ledger has the original amount and minutes)
+function sessionAs(D, l, kind) {
+  const led = D.ledger.find(x => x.id === l.ledger_id), mins = Number(led ? led.minutes : l.minutes) || 0;
+  const amount = l.was != null ? Number(l.was) : Number(l.amount), h = r2(mins / 60), rate = h ? r2(amount / h) : 0;
+  const text = l.adjustment ? 'Adjustment: ' + String(l.description || '').replace(/^(Extra charge|Credit): /, '') : (l.late_cancel && kind !== 'atw' ? 'Late cancellation' : ROLE_TXT[l.support_type] || 'BSL interpreter') + (l.worker ? ' – ' + l.worker : '');
+  return h && rate > 0 && Math.abs(r2(h * rate) - amount) < 0.005 ? { text, qty: h, price: rate, unit: 'hours' } : { text, qty: 1, price: amount, unit: 'each' };
+}
+const iedAmt = l => l.added ? Number(l.amount) : r2(Number(l.qty) * Number(l.price));
+const iedNew = (date = '') => ({ hand: true, date, text: '', qty: 1, price: '', unit: 'hours' });
+const iedChanged = l => !!l.ledger_id && !l.added && ['text', 'qty', 'price', 'unit'].some(k => String(l[k]) !== String(l.orig[k]));
+function iedPayer(D, v) { // what's known about the payer picked in the list
+  const [t, id] = String(v || '').split(/:(.+)/);
+  if (t === 'org') { const o = D.orgs.find(x => x.id === id) || {}; return { key: v, kind: 'organisation', name: o.name, email: o.invoice_email, po: o.default_po }; }
+  if (t === 'fund') { const f = D.funding.find(x => x.id === id) || {}, p = D.people.find(x => x.id === f.holder_id) || {}; return { key: v, kind: f.funding_type === 'atw' ? 'atw' : 'contract', name: f.funding_type === 'atw' ? f.holder_name || pname(D, f.holder_id) : f.payer_organisation || f.holder_name, email: f.invoice_email || p.email, po: f.po_number, f }; }
+  if (t === 'person') { const p = D.people.find(x => x.id === id) || {}; return { key: v, kind: 'client', name: pname(D, id), email: p.email }; }
+  return null;
+}
+function awardRates(D, f) { // same sums as public.save_invoice
+  const card = f.rate_card_id || (D.cards.find(c => c.kind === 'customer' && c.status === 'active' && (c.default_for || []).includes('atw')) || {}).id;
+  const pr = ((D.versions || []).find(v => v.card_id === card) || {}).prices || {}, base = Number(f.hourly_rate ?? ((pr.lines || {})['interpreter.onsite'] || {}).hourly) || 0;
+  return { base, ooh: Number(f.out_of_hours_rate ?? r2(base * (1 + Number(pr.out_of_hours_pct || 0) / 100))) };
+}
+function iedOpen(D, i) {
+  if (!i) { const due = new Date(); due.setDate(due.getDate() + Number(FIN().payment_terms_days || 30)); S.ui.ied = { payer: '', email: '', po: '', notes: '', issue: todayS(), due: ymd(due), reason: '', lines: [iedNew()] }; return; }
+  S.ui.ied = { id: i.id, inv: i, payer: i.payer_key, email: i.payer_email || '', po: i.po_number || '', notes: i.notes || '', issue: i.issue_date || todayS(), due: i.due_date || '', reason: '', seen: i.edited_at,
+    lines: (i.lines || []).map(l => { if (l.hand) return { hand: true, date: l.date || '', text: l.text, qty: l.qty, price: l.price, unit: l.unit };
+      const orig = sessionAs(D, l, i.payer_kind); return { ledger_id: l.ledger_id, date: l.date, reference: l.reference, orig, ...orig, ...(l.edited ? { text: l.text, qty: l.qty, price: l.price, unit: l.unit } : {}) }; }) };
+}
+function iedTotals() {
+  const E = S.ui.ied, sub = r2(E.lines.reduce((s, l) => s + iedAmt(l), 0)), vat = r2(sub * Number(FIN().vat_rate || 0) / 100);
+  return { sub, vat, total: r2(sub + vat) };
+}
+function iedPreview(D) {
+  const E = S.ui.ied, P = E.inv || iedPayer(D, E.payer) || {}, T = iedTotals();
+  const i = { invoice_number: (E.inv && E.inv.invoice_number) || '(draft)', issue_date: E.issue, due_date: E.due, payer_name: P.payer_name || P.name, po_number: E.po, atw_reference: P.atw_reference || (P.f || {}).atw_reference, notes: E.notes, subtotal: T.sub, vat: T.vat, total: T.total, status: 'draft',
+    lines: E.lines.map(l => l.added || (l.ledger_id && !iedChanged(l)) ? { date: l.date, text: l.text, qty: l.qty, price: l.price, unit: l.unit, amount: iedAmt(l) } : { ...l, amount: iedAmt(l) }) };
+  printDoc('Invoice preview', invoiceDoc(i, { bank_details: FIN().bank_details }).replace(/<p class="muted"[^>]*>This is a copy for your records[^<]*<\/p>/, '<p class="muted">Preview. The invoice the client gets is the CRM\'s version, with the same lines and total.</p>'));
+}
+function invoiceEditor(D) {
+  const E = S.ui.ied, P = E.inv ? { ...(iedPayer(D, E.payer) || {}), name: E.inv.payer_name, kind: E.inv.payer_kind } : iedPayer(D, E.payer), T = iedTotals();
+  const atw = P && P.kind === 'atw', f = atw && (P.f || D.funding.find(x => x.id === (E.inv || {}).funding_id)), rates = f ? awardRates(D, f) : null, ownInv = !E.inv || E.inv.hand_made;
+  const waiting = P ? D.ready.filter(r => r.payer.key === E.payer && !E.lines.some(l => l.ledger_id === r.id)) : [];
+  const opt = (v, l) => `<option value="${esc(v)}" ${E.payer === v ? 'selected' : ''}>${esc(l)}</option>`, by = (a, b) => a[1].localeCompare(b[1]);
+  const group = (l, xs) => xs.length ? `<optgroup label="${l}">${xs.sort(by).map(x => opt(...x)).join('')}</optgroup>` : '';
+  const funds = D.funding.filter(x => !x.organisation_id && ['atw', 'employer_contract', 'public_contract'].includes(x.funding_type));
+  const nm = x => (x.funding_type === 'atw' ? x.holder_name || pname(D, x.holder_id) : x.payer_organisation || x.holder_name) || x.reference;
+  const row = (l, n) => { const chg = iedChanged(l);
+    return `<tr data-ied="${n}"><td>${l.ledger_id ? `<b class="small">${fdatey(l.date)}</b><div class="muted small">${esc(l.reference || '')}</div>` : `<input type="date" data-if="date" value="${esc(l.date)}" style="width:145px">`}</td>
+      <td style="min-width:260px;width:100%">${l.added ? `<span class="small">${esc(l.text)}</span><div class="muted small">Session added. Save first if you need to change it.</div>` : `<input data-if="text" value="${esc(l.text)}" maxlength="200" placeholder="e.g. BSL interpreter – Sam Reid" style="width:100%">`}
+        ${l.ledger_id && !l.added ? `<div class="small ied-chg" style="color:#8a5a00;${chg ? '' : 'display:none'}">Changed. The session's own price is ${money(iedAmt(l.orig))}. <button class="sm ghost" data-act="ied-undo" data-n="${n}">Undo</button></div>` : ''}</td>
+      ${l.added ? '<td></td><td></td><td></td>' : `<td><input type="number" data-if="qty" min="0" step="0.25" value="${esc(l.qty)}" style="width:80px"></td>
+      <td><select data-if="unit"><option value="hours" ${l.unit === 'hours' ? 'selected' : ''}>hours</option><option value="each" ${l.unit === 'each' ? 'selected' : ''}>items</option></select></td>
+      <td><input type="number" data-if="price" step="0.01" value="${esc(l.price)}" style="width:95px"></td>`}
+      <td style="white-space:nowrap;text-align:right;padding-top:18px"><b class="ied-amt">${money(iedAmt(l))}</b></td>
+      <td style="white-space:nowrap;text-align:right;padding-top:13px">${l.added ? '' : `<button class="sm ghost" data-act="ied-split" data-n="${n}" title="${l.ledger_id ? 'Bill part of this at another rate, such as out of hours' : 'Add another line like this one'}">${l.ledger_id ? 'Split' : 'Copy'}</button> `}<button class="sm ghost" data-act="ied-del" data-n="${n}" aria-label="Remove line ${n + 1}">✕</button></td></tr>`; };
+  return `<div class="row" style="justify-content:space-between"><h1 style="margin:0">${E.id ? `Change ${esc(E.inv.invoice_number ? 'INV ' + E.inv.invoice_number : 'draft invoice')}` : 'New invoice'}</h1><button class="sm sec" data-act="ied-close">Close without saving</button></div>
+  <div class="card" style="margin-top:12px"><div class="grid g3">
+    <label class="small">Who pays<br>${E.id ? `<b style="font-size:14px">${esc(P.name)}</b> <span class="muted">${KIND[P.kind] || ''}</span>` : `<select data-change="ied-payer" style="width:100%"><option value="">Choose…</option>
+      ${group('Organisations', D.orgs.map(o => ['org:' + o.id, o.name]))}
+      ${group('Access to Work awards', funds.filter(x => x.funding_type === 'atw').map(x => ['fund:' + x.id, nm(x) + (x.atw_reference ? ' · ' + x.atw_reference : '')]))}
+      ${group('Contracts', funds.filter(x => x.funding_type !== 'atw').map(x => ['fund:' + x.id, nm(x)]))}
+      ${group('Private clients', D.people.filter(p => (p.roles || []).includes('client')).map(p => ['person:' + p.id, pname(D, p.id)]))}</select>`}
+      ${rates ? `<div class="muted" style="margin-top:4px">Award rate ${money(rates.base)} an hour, ${money(rates.ooh)} out of hours. ${money(f.amount_remaining)} left.</div>` : ''}</label>
+    <label class="small">Send to (email)<br><input data-ih="email" type="email" value="${esc(E.email)}" style="width:100%"></label>
+    <label class="small">PO number <span class="muted">(optional)</span><br><input data-ih="po" value="${esc(E.po)}" style="width:100%"></label>
+    <label class="small">Invoice date<br><input data-ih="issue" type="date" value="${esc(E.issue)}"></label>
+    <label class="small">Due date<br><input data-ih="due" type="date" value="${esc(E.due)}"></label>
+    <label class="small">Note on the invoice <span class="muted">(optional)</span><br><input data-ih="notes" value="${esc(E.notes)}" maxlength="500" style="width:100%"></label></div></div>
+  ${waiting.length ? `<div class="card" style="margin-top:16px"><h2>Sessions waiting to be invoiced</h2><p class="muted small" style="margin-top:0">These are already in the system for ${esc(P.name)}. Add them from here instead of typing them, so they can't be billed twice.</p>
+    <table>${waiting.map(r => `<tr><td class="small">${fdatey(r.date)}</td><td class="small">${esc(r.reference || '')} · ${esc(svc(r.service))}${r.start_time ? ' · ' + esc(String(r.start_time).slice(0, 5)) : ''} · ${hmin(r.minutes)}${r.deaf_person ? ' · ' + esc(r.deaf_person) : ''}</td><td class="small">${money(r.amount)}</td><td style="text-align:right"><button class="sm sec" data-act="ied-add-session" data-id="${r.id}">Add</button></td></tr>`).join('')}</table></div>` : ''}
+  <div class="card" style="margin-top:16px"><h2>Lines</h2>
+    ${ownInv ? '' : '<p class="muted small" style="margin-top:0">Changes here only change what\'s billed. If a session\'s times were wrong, correct them on the Bookings dashboard instead (void this invoice first), so the hours and the interpreter\'s pay are right too.</p>'}
+    <table><tr><th>Date</th><th>What it's for</th><th>How many</th><th></th><th>Price £</th><th style="text-align:right">Amount</th><th></th></tr>${E.lines.map(row).join('')}</table>
+    <div class="row" style="justify-content:space-between;align-items:flex-start"><div class="row" style="gap:8px"><button class="sm sec" data-act="ied-add">+ Add line</button><button class="sm ghost" data-act="ied-paste-open">Paste from a spreadsheet</button></div>
+      <div style="text-align:right" id="ied-tot">${iedTotHtml(T)}</div></div>
+    ${E.paste != null ? `<div class="msg"><b>Paste from a spreadsheet</b><div class="small">Copy these columns in this order: date, what it's for, how many, price. Leave out "how many" if it's always 1. Put "hours" after the price if the number is hours.</div>
+      <textarea id="ied-paste" rows="5" style="margin-top:8px" placeholder="01/12/2026	Education Week 1 – Sam Reid	1	320.00">${esc(E.paste)}</textarea><div class="row" style="gap:8px;margin-top:8px"><button class="sm" data-act="ied-paste-go">Add these lines</button><button class="sm sec" data-act="ied-paste-close">Cancel</button></div></div>` : ''}
+  </div>
+  ${E.warnings ? `<div class="card" id="ied-warn" style="margin-top:16px;border-color:#e8a317"><h2>Check before saving</h2><ul class="small" style="margin:0 0 0 18px;padding:0;line-height:1.6">${E.warnings.map(w => `<li>${esc(w)}</li>`).join('')}</ul>
+    <div class="row" style="margin-top:12px"><button data-act="ied-save" data-confirm="1">It's right, save it anyway</button><span class="muted small">Or change the lines above and save again. We keep a note of who saved it.</span></div></div>` : ''}
+  <div class="card" style="margin-top:16px">${ownInv ? '' : `<label class="small">Why are you changing it? <span class="muted">(kept with the invoice, not shown to the client)</span><br><input data-ih="reason" value="${esc(E.reason)}" style="width:100%" placeholder="e.g. 5pm to 6pm is out of hours on the award letter"></label>`}
+    <div class="row" style="${ownInv ? '' : 'margin-top:12px'}"><button data-act="ied-save">Save draft</button><button class="sec" data-act="ied-preview">Preview</button><span class="muted small">Saves it here and as a draft in the CRM. Nothing goes to the client, or to Xero, until you press Send on the Invoices list.</span></div></div>`;
+}
+const iedTotHtml = T => `${T.vat ? `<div class="small muted">Net ${money(T.sub)} · VAT ${money(T.vat)}</div>` : ''}<div style="font-size:20px;font-weight:800">${money(T.total)}</div>`;
+// "01/12/2026 <tab> text <tab> qty <tab> price [<tab> hours]"
+function iedParse(text) {
+  const out = [], bad = [];
+  text.split(/\r?\n/).forEach((r, k) => {
+    if (!r.trim()) return;
+    const c = r.split('\t').map(x => x.trim()), m = c[0].match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2}|\d{4})$/), iso = /^\d{4}-\d{2}-\d{2}$/.test(c[0]), n = x => /^-?£?\s*[\d,]+(\.\d+)?$/.test(x || '') ? Number(x.replace(/[£,\s]/g, '')) : NaN;
+    let date = iso ? c[0] : m ? `${m[3].length === 2 ? '20' + m[3] : m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}` : null;
+    if (date) { const d = new Date(date + 'T12:00:00Z'); if (isNaN(d) || d.toISOString().slice(0, 10) !== date) date = null; }
+    if (k === 0 && !date && isNaN(n(c[2]))) return; // the heading row
+    const unit = /^h(ou)?rs?$/i.test(c[c.length - 1]) ? 'hours' : 'each'; if (unit === 'hours') c.pop();
+    while (c.length > 3 && c[c.length - 1] === '') c.pop();
+    const price = n(c[c.length - 1]), qty = c.length > 3 ? n(c[2]) : 1;
+    if (!date || !c[1] || c.length < 3 || c.length > 4 || isNaN(price) || !(qty > 0)) bad.push(k + 1); else out.push({ hand: true, date, text: c[1].slice(0, 200), qty, price, unit });
+  });
+  return { out, bad };
+}
+function iedInput(e) {
+  const E = S.ui.ied, t = e.target; if (!E) return;
+  if (t.id === 'ied-paste') { E.paste = t.value; return; }
+  if (t.dataset.ih) { E[t.dataset.ih] = t.value; return; }
+  if (!t.dataset.if) return;
+  const tr = t.closest('[data-ied]'), l = E.lines[Number(tr.dataset.ied)]; if (!l) return;
+  l[t.dataset.if] = t.value; iedStale();
+  tr.querySelector('.ied-amt').textContent = money(iedAmt(l));
+  const c = tr.querySelector('.ied-chg'); if (c) c.style.display = iedChanged(l) ? '' : 'none';
+  root.querySelector('#ied-tot').innerHTML = iedTotHtml(iedTotals());
+}
+// The lines changed after a warning: it has to be checked again, not saved anyway
+function iedStale() { const E = S.ui.ied; if (!E || !E.warnings) return; E.warnings = null; root.querySelector('#ied-warn')?.remove(); }
+async function iedAct(act, t, D) {
+  const E = S.ui.ied, n = Number(t.dataset.n);
+  if (['ied-add', 'ied-del', 'ied-undo', 'ied-split', 'ied-add-session', 'ied-paste-go'].includes(act)) iedStale();
+  if (act === 'ied-new') { iedOpen(D); root.scrollTop = 0; return draw(); }
+  if (act === 'ied-open') { iedOpen(D, D.invoices.find(x => x.id === t.dataset.id)); S.ui.ftab = 'invoices'; root.scrollTop = 0; return draw(); }
+  if (!E) return;
+  if (act === 'ied-close') { if (!confirm('Close without saving? Anything you\'ve changed here is lost.')) return; S.ui.ied = null; return draw(); }
+  if (act === 'ied-payer') { const P = iedPayer(D, t.value); E.lines = E.lines.filter(l => !l.ledger_id); if (!E.lines.length) E.lines.push(iedNew()); Object.assign(E, { payer: t.value, email: (P && P.email) || '', po: (P && P.po) || '', warnings: null });
+    const R = P && P.kind === 'atw' ? awardRates(D, P.f) : null; if (R) E.lines.forEach(l => { if (l.price === '') l.price = R.base; }); return draw(); }
+  if (act === 'ied-add') { const last = E.lines[E.lines.length - 1], P = iedPayer(D, E.payer), R = P && P.kind === 'atw' && P.f ? awardRates(D, P.f) : null, x = iedNew(); if (last && last.hand) x.unit = last.unit; if (R) x.price = R.base; E.lines.push(x); draw(); return root.querySelector(`[data-ied="${E.lines.length - 1}"] input`)?.focus(); }
+  if (act === 'ied-del') { E.lines.splice(n, 1); return draw(); }
+  if (act === 'ied-undo') { Object.assign(E.lines[n], E.lines[n].orig); return draw(); }
+  if (act === 'ied-split') {
+    const l = E.lines[n], x = { hand: true, date: l.date, text: l.text, qty: l.qty, price: l.price, unit: l.unit };
+    if (l.ledger_id) { // move an hour (or half of a shorter session) onto its own line, at the out-of-hours rate for Access to Work
+      const P = iedPayer(D, E.payer), R = P && P.kind === 'atw' && P.f ? awardRates(D, P.f) : null, part = l.unit === 'hours' ? (Number(l.qty) > 1 ? 1 : r2(l.qty / 2)) : 1;
+      x.qty = part; if (R && l.unit === 'hours') { x.price = R.ooh; x.text = l.text + ' (out of hours)'; }
+      if (l.unit === 'hours') l.qty = r2(l.qty - part); else x.price = '';
+    }
+    E.lines.splice(n + 1, 0, x); return draw();
+  }
+  if (act === 'ied-add-session') {
+    const r = D.ready.find(x => x.id === t.dataset.id); E.lines = E.lines.filter(l => l.ledger_id || l.text || l.date);
+    E.lines.push({ ledger_id: r.id, added: true, date: r.date, reference: r.reference, amount: r.amount, text: [svc(r.service), hmin(r.minutes), r.deaf_person].filter(Boolean).join(' · '), qty: 1, price: r.amount, unit: 'each' }); return draw();
+  }
+  if (act === 'ied-paste-open') { E.paste = ''; draw(); return root.querySelector('#ied-paste')?.focus(); }
+  if (act === 'ied-paste-close') { E.paste = null; return draw(); }
+  if (act === 'ied-paste-go') {
+    const { out, bad } = iedParse(E.paste || '');
+    if (bad.length) return flash(`Nothing added. Check row${bad.length === 1 ? '' : 's'} ${bad.slice(0, 8).join(', ')}: each needs a date, what it's for and a price.`, true);
+    if (!out.length) return flash('Nothing to add. Paste the rows first.', true);
+    E.lines = E.lines.filter(l => l.ledger_id || l.text || l.date).concat(out); E.paste = null; draw(); return flash(`${out.length} line${out.length === 1 ? '' : 's'} added.`);
+  }
+  if (act === 'ied-preview') return iedPreview(D);
+  if (act === 'ied-save') {
+    if (!E.id && !E.payer) return flash('Choose who pays.', true);
+    const [pt, pid] = E.payer.split(/:(.+)/), lines = E.lines.filter(l => l.ledger_id || l.text.trim() || l.date || Number(l.price)); // a blank row isn't a line
+    t.disabled = true;
+    const { data, error } = await sb.rpc('save_invoice', { p: { id: E.id || null, payer_type: pt, payer_id: E.id ? null : pid, email: E.email, po: E.po, notes: E.notes, issue_date: E.issue, due_date: E.due, reason: E.reason, seen: E.seen || null, confirm: !!t.dataset.confirm,
+      lines: lines.map(l => l.ledger_id ? (iedChanged(l) ? { ledger_id: l.ledger_id, edited: true, text: l.text, qty: l.qty, price: l.price, unit: l.unit } : { ledger_id: l.ledger_id }) : { date: l.date || null, text: l.text, qty: l.qty, price: l.price, unit: l.unit }) } });
+    t.disabled = false;
+    if (error) return flash(error.message, true);
+    if (data.warnings) { E.warnings = data.warnings; draw(); return root.querySelector('[data-confirm]')?.scrollIntoView({ block: 'center' }); }
+    S.ui.ied = null; S.ui.ftab = 'invoices'; S.ui.ifilter = 'draft';
+    let err = null; try { await fn({ action: 'update', invoice_id: data.id }); } catch (e) { err = e.message; }
+    await load();
+    const s = D.invoices.length && S.data.invoices.find(x => x.id === data.id);
+    return flash(err ? `Saved here (${money(data.total)}), but the CRM copy wasn't updated: ${err}` : `Draft saved: ${money(data.total)}. Check it, then press Send.${s && atwHeld(s) ? ' It needs something fixing first: see the Access to Work tab.' : ''}`, !!err);
+  }
 }
 
 // ---------- 3. Interpreter pay (self-billing) ----------
@@ -218,11 +404,11 @@ function atwInvoicesCard(D) {
   const held = drafts.filter(atwHeld), ready = drafts.filter(i => !atwHeld(i));
   const sent = D.invoices.filter(i => i.payer_kind === 'atw' && ['sent', 'part_paid', 'paid'].includes(i.status)).slice(0, 8);
   const row = i => `<tr><td><b>${esc(i.payer_name)}</b><div class="muted small">${esc(i.atw_reference ? 'ATW ' + i.atw_reference : 'no ATW reference')} · ${esc(i.payer_email || 'no email')}</div></td>
-    <td class="small">${fdatey(i.period_start)} – ${fdatey(i.period_end)}<div class="muted">${(i.lines || []).length} session${(i.lines || []).length === 1 ? '' : 's'}</div></td><td>${money(i.total)}</td>
+    <td class="small">${fdatey(i.period_start)} – ${fdatey(i.period_end)}<div class="muted">${lineCount(i)}</div></td><td style="white-space:nowrap">${money(i.total)}</td>
     <td style="max-width:340px">${atwHeld(i) ? `<span class="b r">Needs fixing</span><ul class="small" style="margin:6px 0 0 16px;padding:0">${i.check_issues.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`
       : i.check_override ? `<span class="b a">Sent anyway</span><div class="muted small">${esc(i.check_override)}</div>` : '<span class="b g">Ready</span>'}</td>
     <td style="white-space:nowrap;text-align:right">${atwHeld(i) ? `<button class="sm sec" data-act="atw-recheck" data-id="${i.id}">Re-check</button><button class="sm ghost" data-act="atw-override" data-id="${i.id}">Send anyway…</button>`
-      : `<button class="sm" data-act="inv-send" data-id="${i.id}">Send</button>`}<button class="sm ghost" data-act="atw-form" data-id="${i.id}">Claim form</button></td></tr>`;
+      : `<button class="sm" data-act="inv-send" data-id="${i.id}">Send</button>`}${canEdit(i) ? `<button class="sm ghost" data-act="ied-open" data-id="${i.id}">Edit</button>` : ''}<button class="sm ghost" data-act="atw-form" data-id="${i.id}">Claim form</button></td></tr>`;
   return `<div class="card" style="margin-top:12px"><div class="row" style="justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:8px">
     <div><h2 style="margin:0">Invoices to send</h2><div class="muted small">${FIN().atw_cycle === 'monthly' ? 'Access to Work invoices go out with the monthly run.' : `Created on the 15th (for the 1st–14th) and the 1st (for the 15th–end of last month). Next run: <b>${fdatey(atwNextRun())}</b>.`}</div></div>
     <button class="sm sec" data-act="atw-run">Create AtW invoices now</button></div>
@@ -268,7 +454,7 @@ function claimFormHtml(i) {
     <div class="muted">${esc(i.invoice_number ? 'Invoice ' + i.invoice_number : 'Draft invoice')} · ${fdatey(i.period_start)} to ${fdatey(i.period_end)} · supplier ClickBSL</div>
     <div class="box"><div><b>Client</b><br>${esc(i.payer_name)}<br>Access to Work reference <b>${esc(i.atw_reference || '—')}</b></div><div><b>Total claimed</b><br>${money(i.total)}${Number(i.vat) ? ` incl. VAT ${money(i.vat)}` : ''}<br>${hmin(mins)} of support</div></div>
     <table><tr><th>Date</th><th>Support worker</th><th>Service</th><th>Start</th><th>Finish</th><th>Hours</th><th class="r">Cost (net)</th></tr>
-    ${lines.map(l => `<tr><td>${fdatey(l.date)}</td><td>${esc(l.worker || '')}${l.late_cancel ? ' <span class="muted">(late cancellation)</span>' : ''}</td><td>${l.support_type === 'csw' ? 'Communication support' : l.support_type === 'note_taker' ? 'Electronic note-taking' : 'BSL interpreting'} · ${esc(svc(l.service))}</td>
+    ${lines.map(l => `<tr><td>${fdatey(l.date)}</td><td>${esc(l.text || l.worker || '')}${l.late_cancel ? ' <span class="muted">(late cancellation)</span>' : ''}</td><td>${l.hand ? '' : l.support_type === 'csw' ? 'Communication support' : l.support_type === 'note_taker' ? 'Electronic note-taking' : 'BSL interpreting'}${l.hand ? '' : ' · ' + esc(svc(l.service))}</td>
       <td>${esc(l.ts_start || l.start_time || '')}</td><td>${esc(l.ts_end || '')}</td><td>${(Number(l.minutes || 0) / 60).toFixed(2)}</td><td class="r">${money(l.amount)}</td></tr>`).join('')}
     <tr class="tot"><td colspan="6">Net</td><td class="r">${money(i.subtotal)}</td></tr>${Number(i.vat) ? `<tr class="tot"><td colspan="6">VAT</td><td class="r">${money(i.vat)}</td></tr>` : ''}<tr class="tot"><td colspan="6">Total</td><td class="r">${money(i.total)}</td></tr></table>
     <h2>Confirmation</h2><p>We confirm the support above was provided on the dates and times shown.</p>
@@ -327,7 +513,7 @@ function adjustView(D) {
   const adj = D.ledger.filter(l => l.entry_type === 'adjustment' || /^(Pay adjustment|Pay deduction):/.test(l.description || '')).sort((a, b) => a.created_at < b.created_at ? 1 : -1);
   const interps = D.people.filter(p => (p.roles || []).includes('interpreter'));
   return `<h1>Adjustments</h1>
-  <div class="card"><p class="muted small" style="margin-top:0">Corrections never edit or delete anything: each one is a new line with a reason and your name, so there's always a clear trail. Client adjustments go on that client's next invoice; pay adjustments go in the next pay run. To correct an invoice that's already been sent, add a credit here and void or credit-note the invoice in the CRM.</p>
+  <div class="card"><p class="muted small" style="margin-top:0">Corrections never edit or delete anything: each one is a new line with a reason and your name, so there's always a clear trail. Client adjustments go on that client's next invoice; pay adjustments go in the next pay run. To correct an invoice that's already been sent, either press <b>Void</b> on the Invoices tab and make it again, or add an adjustment here for the difference. Do one or the other, not both.</p>
     <div class="grid g3">
       <label class="small">Type<br><select id="ad-kind" data-change="ad-kind">${[['client_credit', 'Client: credit / discount'], ['client_charge', 'Client: extra charge'], ['pay_add', 'Interpreter: extra pay'], ['pay_deduct', 'Interpreter: deduction']].map(([k, l]) => `<option value="${k}" ${S.ui.adkind === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
       <label class="small">Booking reference ${String(S.ui.adkind || 'client_credit').startsWith('client') ? '' : '<span class="muted">(optional)</span>'}<br><input id="ad-ref" placeholder="e.g. CBSL-B-1A2B3C"></label>
@@ -613,6 +799,7 @@ function importView(D) {
 async function ACT(act, t) {
   const D = S.data;
   if (act === 'ftab') { S.ui.ftab = t.dataset.t; return draw(); }
+  if (act.startsWith('ied-')) return iedAct(act, t, D);
   if (act === 'imp-file') {
     const f = t.files && t.files[0]; if (!f) return;
     if (f.size > 2e6) return flash('That file is too big (2 MB max).', true);
@@ -730,6 +917,10 @@ async function ACT(act, t) {
     return flash(fails.length ? `${ok} invoice${ok === 1 ? '' : 's'} created in the CRM. ${fails.length} couldn't be: ${fails[0]}. Use "Put in CRM" to retry.` : `${ok} draft invoice${ok === 1 ? '' : 's'} created in the CRM. Check them, then send.`, !!fails.length);
   }
   if (act === 'inv-push' || act === 'inv-send' || act === 'inv-refresh') {
+    if (act === 'inv-send') {
+      const i = D.invoices.find(x => x.id === t.dataset.id), c = handClash(D, i);
+      if ((i.hand_made || i.edited_at || c.length) && !confirm(`${c.length ? c.join('\n') + '\n\n' : ''}Send this invoice for ${money(i.total)} to ${i.payer_email}? It can't be changed after this.`)) return;
+    }
     t.disabled = true;
     try {
       const r = await fn(act === 'inv-refresh' ? { action: 'refresh' } : { action: act === 'inv-push' ? 'push' : 'send', invoice_id: t.dataset.id });
@@ -810,8 +1001,9 @@ async function ACT(act, t) {
     catch (e) { t.disabled = false; return flash(e.message, true); }
   }
   if (act === 'inv-void') {
-    if (!confirm('Void this invoice? Its sessions go back to "Ready to invoice".')) return;
-    try { await fn({ action: 'void', invoice_id: t.dataset.id }); await load(); return flash('Invoice voided. Its sessions are back in Ready to invoice.'); }
+    const i = D.invoices.find(x => x.id === t.dataset.id), hand = (i.lines || []).some(l => l.hand || l.edited), ses = (i.lines || []).some(l => l.ledger_id);
+    if (!confirm('Void this invoice?' + (ses ? ' Its sessions go back to "Ready to invoice".' : '') + (hand ? ' Lines typed or changed by hand are cancelled.' : ''))) return;
+    try { await fn({ action: 'void', invoice_id: t.dataset.id }); await load(); return flash('Invoice voided.' + (ses ? ' Its sessions are back in Ready to invoice.' : '')); }
     catch (e) { return flash(e.message, true); }
   }
   if (act === 'inv-csv') {
@@ -994,4 +1186,4 @@ async function ACT(act, t) {
 }
 
 // pricing calculator recalculates as you type
-root.addEventListener('input', e => { if ((e.target.id || '').startsWith('pc-')) pcCalc(e.target.id === 'pc-svc'); });
+root.addEventListener('input', e => { iedInput(e); if ((e.target.id || '').startsWith('pc-')) pcCalc(e.target.id === 'pc-svc'); });
