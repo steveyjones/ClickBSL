@@ -63,7 +63,7 @@ for a, b in [('<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2
     if a not in demo: raise SystemExit('shell.html changed; update the interpreter demo in build.py: ' + a[:50])
     demo = demo.replace(a, b)
 demo = (demo.replace('__PORTAL_JS__', (ROOT / 'src/lsp.js').read_text() + '\n' + (ROOT / 'src/lsp-demo.js').read_text())
-            .replace('__PORTAL__', 'lsp').replace('__TITLE__', 'ClickBSL Interpreter Portal (demo)').replace('__ROLES__', json.dumps(['interpreter'])))
+            .replace('__PORTAL__', 'lsp').replace('__TITLE__', 'ClickBSL Interpreter Dashboard (demo)').replace('__ROLES__', json.dumps(['interpreter'])))
 (ROOT / 'pages/interpreter-demo.html').write_text(demo)
 (ROOT / 'ghl-snippets/interpreter-demo.html').write_text(LOADER.format(title='Interpreter Portal demo', repo=REPO, slug='interpreter-demo'))
 print('built interpreter-demo')

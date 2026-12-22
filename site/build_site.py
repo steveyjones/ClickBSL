@@ -36,7 +36,8 @@ V = {
   'ORG_PORTAL': '/organisation-portal',
   'LSP_PORTAL': '/interpreter',
   'LSP_DEMO': '/interpreter-demo',  # CRM page holding ghl-snippets/interpreter-demo.html (sample data, no sign-in)
-  'CLIENT_PORTAL': '/client-portal',
+  # My Bookings, where clients log in. Full preview address until the site has its domain; then change it to '/client-portal'.
+  'CLIENT_PORTAL': 'https://pages.clickbsl.com/preview/rBuS0uHEdkuNoycFWSIb',
   'FEEDBACK': 'https://connect.positivesigns.uk/widget/survey/tGMcwoUjkKtJHBfKcgHu',
   # CRM checkout pages (Main Website). Leave a value as '' to stop at a thank-you screen instead.
   # Only checkout-everyday exists so far. Fill in the others once their CRM pages are built (needs Stripe); until then those routes end on a thank-you screen.
@@ -107,7 +108,7 @@ def app_demo_js():
             'var R=H.attachShadow({mode:"open"});R.innerHTML="<style>"+' + json.dumps(css) + '+"</style><div class=\\"ph\\"><div class=\\"scr\\" id=\\"scr\\"></div></div>";'
             'var CTAS=' + json.dumps({
                 'client': [['Get started', V['START']], ['How it works', '/#modes']],
-                'interp': [['Join as an interpreter', '/interpreters#apply'], ['Try the interpreter portal', V['LSP_DEMO']]]}) + ';'
+                'interp': [['Join as an interpreter', '/interpreters#apply'], ['Try the interpreter dashboard', V['LSP_DEMO']]]}) + ';'
             'function CTA(r){var c=document.getElementById("cbapp-cta");if(!c)return;c.innerHTML=(CTAS[r]||[]).map(function(x,i){return \'<a class="btn \'+(i?"btn-outline":"btn-primary")+\'" href="\'+x[1]+\'">\'+x[0]+"</a>"}).join("")}'
             + '\n' + js + '\n})();</script>')
 

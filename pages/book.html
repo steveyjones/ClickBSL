@@ -439,8 +439,7 @@
 var root=document.getElementById('cbsl'); if(!root) return;
 /* ---------- settings (filled by site/build_site.py) ---------- */
 var ENDPOINT='https://wkfdcfxutaqmapbdqrpg.supabase.co/functions/v1/signup-intake';
-var APPSTORE='https://apps.apple.com/gb/app/clickbsl/id6754636891', PLAY='https://play.google.com/store/apps/details?id=com.positivesignstrainingthnc.clickbsl';
-var LINKS={org:'/organisations#enquire', lsp:'/interpreters#apply', privacy:'/privacy'};
+var LINKS={org:'/organisations#enquire', lsp:'/interpreters#apply', privacy:'/privacy', contact:'/contact'};
 var PLANS=[['everyday','Everyday',225,'','For regular everyday calls, chats and letters.','/checkout-everyday'],
            ['freedom','Freedom',279,'','More minutes for busier months.',''],
            ['independent','Independent+',399,'','Our largest Home plan.','']];
@@ -511,7 +510,7 @@ var STEPS=[
    ['csw','A Communication Support Worker (CSW)','Supports communication in education, training and some work settings','chat'],
    ['note_taker','An electronic note-taker','Types what\'s said in real time, so you can read along and keep a record','note']]},
  {id:'acct',ic:'user',sum:'ClickBSL account',show:function(a){return mode(a)==='now'&&!!a.support},title:'Have you used ClickBSL before?',sub:'Right-now calls happen in the ClickBSL app and use minutes.',opts:[
-   ['have','Yes, I have the app and minutes','Open the app and tap Connect now','bolt'],
+   ['have','Yes, I have the app and minutes','Open the app and tap Call, Meet, Read & write or Tech','bolt'],
    ['new','No, I\'m new or I need minutes','Buy a minute pack, then connect in the app','card']]},
  {id:'connect',type:'connect',show:function(a){return mode(a)==='now'&&a.acct==='have'}},
  {id:'captions',type:'captions',show:function(a){return a.how==='captions'}},
@@ -609,14 +608,16 @@ function field(f){var a=S.a;
   return '<label class="fld '+(f[4]||'')+'" for="'+id+'"><span>'+esc(f[1])+(r?'':' <i>optional</i>')+'</span>'+ctl+'</label>'}
 function bslBtn(t){return '<button type="button" class="bsl" data-bsl aria-expanded="'+S.bsl+'"><span><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span>Watch in BSL</button>'+(S.bsl?'<div class="vid" role="region" aria-label="BSL video"><div><div class="play"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></div><b>'+esc(t)+'</b><small>The BSL clip for this question plays here</small></div></div>':'')}
 function actions(txt){return '<div class="err" role="alert">'+esc(S.err)+'</div><div class="act"><button type="button" class="go" data-next>'+(txt||'Continue')+ic('arrow')+'</button><span class="hint">or press <kbd>Enter ↵</kbd></span></div>'}
-function appButtons(){return '<a class="go" href="'+APPSTORE+'" target="_blank" rel="noopener">App Store'+ic('arrow')+'</a><a class="go" style="background:var(--blue)" href="'+PLAY+'" target="_blank" rel="noopener">Google Play'+ic('arrow')+'</a>'}
+/* The new app isn't in the stores yet. When it is, put its App Store and Google Play links here. */
+function appButtons(){return '<a class="go" href="'+url(LINKS.contact)+'">Ask us about the app'+ic('arrow')+'</a>'}
+function appNote(){return '<div class="note">'+ic('info')+'<span>The new ClickBSL app is coming soon to the App Store and Google Play. If you don\'t have it yet, contact us and we\'ll help you get set up.</span></div>'}
 
 function body(st){var a=S.a,t=T(st.title),sub=T(st.sub);
   var head='<h2 id="cb-title" tabindex="-1">'+esc(t)+'</h2>'+(sub?'<p class="qsub">'+esc(sub)+'</p>':'')+bslBtn(t);
   if(st.type==='captions')return '<h2 id="cb-title" tabindex="-1">Live captions are in the ClickBSL app</h2><p class="qsub">Turn speech into text on your phone, tablet or laptop, in real time. Open the app and tap <b>Live captions</b>. There\'s nothing to book.</p>'+bslBtn('Live captions')+
-    '<div class="act">'+appButtons()+'<button type="button" class="ghost" data-switch="remote">Book an interpreter instead</button></div><div class="note">'+ic('info')+'<span>Captions are machine-generated. For medical, legal or other important appointments, a qualified interpreter is safer.</span></div>';
-  if(st.type==='connect')return '<h2 id="cb-title" tabindex="-1">You don\'t need to book for that</h2><p class="qsub">Open the ClickBSL app and tap <b>Connect now</b>. You\'ll be on a video call with an available '+who_(a)+' in a few minutes.</p>'+bslBtn('Connect now')+
-    '<div class="act">'+appButtons()+'<button type="button" class="ghost" data-switch="remote">Book ahead instead</button></div><div class="note">'+ic('info')+'<span>Need someone in person today? Choose <b>Book ahead instead</b>, then <b>In person</b>, and we\'ll treat it as urgent.</span></div>';
+    '<div class="act">'+appButtons()+'<button type="button" class="ghost" data-switch="remote">Book an interpreter instead</button></div>'+appNote()+'<div class="note">'+ic('info')+'<span>Captions are machine-generated. For medical, legal or other important appointments, a qualified interpreter is safer.</span></div>';
+  if(st.type==='connect')return '<h2 id="cb-title" tabindex="-1">You don\'t need to book for that</h2><p class="qsub">Open the ClickBSL app and tap <b>Call</b>, <b>Meet</b>, <b>Read &amp; write</b> or <b>Tech</b>. You\'ll be on a video call with an available '+who_(a)+' in a few minutes.</p>'+bslBtn('Get an interpreter now')+
+    '<div class="act">'+appButtons()+'<button type="button" class="ghost" data-switch="remote">Book ahead instead</button></div>'+appNote()+'<div class="note">'+ic('info')+'<span>Need someone in person today? Choose <b>Book ahead instead</b>, then <b>In person</b>, and we\'ll treat it as urgent.</span></div>';
   if(st.id==='how'){var g='',h='',rows=st.opts.filter(function(o){return GRID.indexOf(o[0])>-1}),rest=st.opts.filter(function(o){return GRID.indexOf(o[0])<0});
     h+='<h3 class="grp">Get an interpreter, CSW or note-taker</h3><div class="sgrid" role="group" aria-label="Choose how and who"><span class="sh"></span><span class="sh">BSL interpreter</span><span class="sh">CSW</span><span class="sh">Note-taker</span>'+
       rows.map(function(o){return '<div class="srow"><span class="ic">'+ic(o[3])+'</span><span><b>'+esc(o[1])+'</b><small>'+esc(o[2])+'</small></span></div>'+
@@ -658,8 +659,8 @@ function body(st){var a=S.a,t=T(st.title),sub=T(st.sub);
     var r2=rt(a);
     return '<div class="tick">'+ic('check')+'</div><h2 id="cb-title" tabindex="-1">Thank you'+(first?', '+esc(first):'')+'</h2><p class="qsub">Your reference is</p><span class="ref">'+esc(S.ref)+'</span>'+
       '<ol class="tl">'+(r2==='work'?'<li><span>1</span><div><b>We check your Access to Work details</b><small>'+(a.atw==='no_budget'?'and help you apply.':'and your documents.')+'</small></div></li><li><span>2</span><div><b>We contact you the next working day</b><small>By '+esc(String(a.contact||'email').toLowerCase())+'.</small></div></li><li><span>3</span><div><b>We set up the app with you</b><small>And arrange anything else you need.</small></div></li>'
-        :'<li><span>1</span><div><b>We contact you the next working day</b><small>'+(r2==='talk'?'By '+esc(String(a.contact||'email').toLowerCase())+'.':'To finish setting you up.')+'</small></div></li><li><span>2</span><div><b>Get the ClickBSL app</b><small>Sign in with the email you gave us.</small></div></li>')+'</ol>'+
-      '<div class="act">'+appButtons()+'</div>'}
+        :'<li><span>1</span><div><b>We contact you the next working day</b><small>'+(r2==='talk'?'By '+esc(String(a.contact||'email').toLowerCase())+'.':'To finish setting you up.')+'</small></div></li><li><span>2</span><div><b>We help you get the ClickBSL app</b><small>Then sign in with the email you gave us.</small></div></li>')+'</ol>'+
+      appNote()+'<div class="act">'+appButtons()+'</div>'}
   return ''}
 
 function render(focus){var st=step(S.cur),v=vis(),flow=v.filter(function(s){return HIDE.indexOf(s.id)<0});
