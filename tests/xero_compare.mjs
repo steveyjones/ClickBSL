@@ -1,0 +1,20 @@
+// Run: node --experimental-strip-types tests/xero_compare.mjs
+import { compare } from '../supabase/functions/xero-check/compare.ts';
+import assert from 'node:assert';
+const o=(n,s,t,p=0)=>({invoice_number:n,status:s,total:String(t),amount_paid:String(p),crm_invoice_id:'x'}), x=(n,s,t,p=0)=>({InvoiceNumber:n,Status:s,Total:t,AmountPaid:p});
+const c=(a,b,n,re)=>{const r=compare(a,b);assert.equal(r.length,n,JSON.stringify(r));if(re)assert.match(r[0],re);};
+c([o('001-A','sent',10)],[x('INV-001-A','AUTHORISED',10)],0);
+c([o('001-A','void',10)],[x('INV-001-A','AUTHORISED',10)],1,/still open/);
+c([o('001-A','void',10)],[x('INV-001-A','VOIDED',10)],0);
+c([o('001-A','void',10)],[],0);
+c([o('001-A','sent',10)],[],1,/isn't in Xero/);
+c([o('001-A','sent',10)],[x('INV-001-A','VOIDED',10)],1,/void in Xero/);
+c([o('001-A','sent',10)],[x('INV-001-A','AUTHORISED',10),x('INV-001-A','AUTHORISED',10)],1,/2 times/);
+c([o('001-A','sent',10)],[x('INV-001-A','AUTHORISED',10),x('INV-001-A','VOIDED',10)],0);
+c([o('001-A','sent',10)],[x('INV-001-A','AUTHORISED',12)],1,/£10.00.*£12.00/);
+c([o('001-A','paid',10,10)],[x('INV-001-A','AUTHORISED',10,0)],1,/£10.00 paid/);
+c([o('001-A','paid',10,10)],[x('INV-001-A','PAID',10,10)],0);
+c([o('056-Dec','draft',10)],[],0);
+c([],[x('000003','PAID',1,1),x('INV-999','AUTHORISED',5)],1,/999 is in Xero but not/);
+c([o('055-A','sent',0.3)],[x('INV-055-A','AUTHORISED',0.1+0.2)],0);
+console.log('14 ok');

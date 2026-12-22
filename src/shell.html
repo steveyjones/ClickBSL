@@ -141,13 +141,17 @@ function printDoc(title, body) {
 
 
 // ---- invoices shown in the client and organisation portals ----
+// A line typed by hand in Finance (or a session line changed there) shows its own words; a session shows its details.
+const lineText = l => l.text ? esc(l.text) + (l.unit === 'hours' ? ` · ${num(l.qty)} hr${Number(l.qty) === 1 ? '' : 's'} at £${Number(l.price).toFixed(2)}` : Number(l.qty) !== 1 ? ` · ${num(l.qty)} at £${Number(l.price).toFixed(2)}` : '')
+  : `${esc(svc(l.service))}${l.reference ? ' · ' + esc(l.reference) : ''}${l.deaf_person ? ' · for ' + esc(l.deaf_person) : ''}${l.minutes ? ' · ' + hmin(l.minutes) : ''}`;
 function invoiceDoc(i, info) {
   const L = i.lines || [], vat = Number(i.vat || 0);
   return `<img src="${LOGO}" alt="ClickBSL"><div class="box"><div><h1>Invoice ${esc(i.invoice_number || '')}</h1><div class="muted">Issued ${fdatey(i.issue_date)} · due ${fdatey(i.due_date)}</div></div>
     <div style="text-align:right"><b>${esc(i.payer_name || '')}</b>${i.po_number ? '<div>PO ' + esc(i.po_number) + '</div>' : ''}${i.atw_reference ? '<div>Access to Work ' + esc(i.atw_reference) + '</div>' : ''}</div></div>
-    <table><tr><th>Date</th><th>Session</th><th class="r">Amount</th></tr>${L.map(l => `<tr><td>${fdatey(l.date)}</td><td>${esc(svc(l.service))}${l.reference ? ' · ' + esc(l.reference) : ''}${l.deaf_person ? ' · for ' + esc(l.deaf_person) : ''}${l.minutes ? ' · ' + hmin(l.minutes) : ''}</td><td class="r">£${Number(l.amount).toFixed(2)}</td></tr>`).join('')}
+    <table><tr><th>Date</th><th>Session</th><th class="r">Amount</th></tr>${L.map(l => `<tr><td>${l.date ? fdatey(l.date) : ''}</td><td>${lineText(l)}</td><td class="r">£${Number(l.amount).toFixed(2)}</td></tr>`).join('')}
     <tr><td></td><td class="r">Net</td><td class="r">£${Number(i.subtotal).toFixed(2)}</td></tr><tr><td></td><td class="r">VAT</td><td class="r">£${vat.toFixed(2)}</td></tr>
     <tr class="tot"><td></td><td class="r">Total</td><td class="r">£${Number(i.total).toFixed(2)}</td></tr>${Number(i.amount_paid) ? `<tr><td></td><td class="r">Paid</td><td class="r">£${Number(i.amount_paid).toFixed(2)}</td></tr><tr class="tot"><td></td><td class="r">Still to pay</td><td class="r">£${owing(i).toFixed(2)}</td></tr>` : ''}</table>
+    ${i.notes ? `<p>${esc(i.notes).replace(/\n/g, '<br>')}</p>` : ''}
     ${info && info.bank_details && i.status !== 'paid' ? `<div class="note"><b>Pay by bank transfer</b><br>${esc(info.bank_details).replace(/\n/g, '<br>')}<br>Reference: ${esc(i.invoice_number || '')}</div>` : ''}
     <p class="muted" style="margin-top:18px">This is a copy for your records. The official invoice is the one we emailed you.</p>`;
 }
