@@ -96,6 +96,18 @@ margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Montserrat,"Segoe U
 #cbtr .sc .exp{grid-column:2;font-size:14px;margin-top:6px;padding:8px 12px;border-radius:10px;background:var(--mist)}
 #cbtr .sc .exp b{color:var(--ok)}
 #cbtr .look{grid-column:1/-1;background:#fdeaf3;border-radius:12px;padding:10px 14px;font-size:14.5px}
+#cbtr .tests{grid-column:1/-1;background:#fdeaf3;border-radius:18px;padding:18px 20px}
+#cbtr .tests h3{font-size:16px;text-transform:uppercase;letter-spacing:.04em;color:var(--pinkt)}
+#cbtr .tests p{font-size:14.5px}
+#cbtr .qt{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px}
+#cbtr .qc{display:grid;align-content:start;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;background:#fff;border-radius:14px;padding:12px 14px;border:1px solid transparent}
+#cbtr .qc.done{border-color:var(--ok);background:#f1fbf5}
+#cbtr .qc input{width:24px;height:24px;margin:2px 0 0;accent-color:#E6007E;cursor:pointer}
+#cbtr .qc label{font-weight:700;font-size:15.5px;cursor:pointer}
+#cbtr .qc .d{grid-column:2;font-size:14px}
+#cbtr .qc .e{grid-column:2;font-size:13.5px;color:var(--muted)}
+#cbtr .qc .e b{color:var(--ok)}
+#cbtr .qc button{grid-column:2;justify-self:start;background:none;border:0;padding:6px 0;min-height:32px;color:var(--blue);font:700 13.5px Montserrat,sans-serif;cursor:pointer;text-decoration:underline}
 #cbtr .check{grid-column:1/-1;border:2px dashed var(--blue);border-radius:16px;padding:14px 18px;font-size:15px}
 #cbtr .check b{color:var(--blue)}
 #cbtr .next{grid-column:1/-1;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
@@ -130,12 +142,13 @@ margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Montserrat,"Segoe U
 <div id="cbtr">
 <header class="band hero"><div class="in">
  <div class="top"><img src="https://raw.githubusercontent.com/steveyjones/ClickBSL/main/assets/brand/clickbsl-logo-white-800.png" alt="ClickBSL"><span class="tag">Training pack · for Sally</span></div>
- <h1>Sally, here's ClickBSL in five short sessions.</h1>
- <p>This is the system ClickBSL runs on from 4 January. You don't need to do every job in it, but as a director you'll want to know how the work flows, where to see how we're doing and where the money is. Five short sessions: a few things worth knowing, then a few things to try with pretend clients. By the end you'll be able to follow a booking from request to payment, and read the week from the Management and Finance dashboards.</p>
+ <h1>Sally, here's ClickBSL in five short sessions, with quick tests.</h1>
+ <p>This is the system ClickBSL runs on from 4 January. You don't need to do every job in it, but as a director you'll want to know how the work flows, where to see how we're doing and where the money is. Five short sessions: a few things worth knowing, a few things to try with pretend clients, then a handful of quick checks where your eye for how we work is what we need. By the end you'll be able to follow a booking from request to payment, and read the week from the Management and Finance dashboards.</p>
  <div class="btns"><a class="btn" href="#picture">Start with the big picture</a><a class="btn alt" href="#week">See the plan</a></div>
  <div class="promise">
   <div><b>1 page</b>The whole system on one screen, below. Read it first.</div>
   <div><b>5 sessions</b>About 45 minutes each, one a day or at your own pace. Stop whenever you like; ticks are saved.</div>
+  <div><b>Quick tests</b>Each session ends with short checks of a minute or two. Anything that looks wrong, tell us.</div>
   <div><b>Pretend clients</b>Practise freely. Messages are in test mode, so nothing reaches a real person.</div>
  </div>
 </div></header>
@@ -197,7 +210,7 @@ margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Montserrat,"Segoe U
 
 <section class="band" id="modules"><div class="in">
  <h2>The five sessions</h2>
- <p class="muted">Each has the same shape: why it matters, three things to know, then things to try. Finish with the "can you explain it?" check before moving on.</p>
+ <p class="muted">Each has the same shape: why it matters, three things to know, things to try, then quick tests. A test is a short check that something is right for us. If it isn't, press <b>Report this</b> and tell us what you saw.</p>
  <div class="tabs" role="tablist" id="tabs"></div>
  <div id="mod"></div>
 </div></section>
@@ -210,7 +223,7 @@ margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Montserrat,"Segoe U
    <div class="chips"><span class="chip">Alex Tester (demo)</span><span class="chip">Jo Hart (demo)</span><span class="chip">Aisha Demo</span><span class="chip">Tom Demo</span><span class="chip">Priya Demo</span></div></div>
   <div class="rule yes"><div class="k">Pretend interpreters</div>You're set up as an interpreter too, so you can book yourself and see the other side.
    <div class="chips"><span class="chip">Sally (you)</span><span class="chip">Steve Test</span><span class="chip">Sam Reid (demo)</span></div>
-   <p class="small muted" style="margin:8px 0 0">Sam's pretend documents have run out, so the system will (rightly) refuse to book Sam. That's a good thing to see.</p></div>
+   <p class="small muted" style="margin:8px 0 0">Sam's pretend documents run out on 22 December, so from 23 December the system will (rightly) refuse to book Sam. That's a good thing to see.</p></div>
   <div class="rule yes"><div class="k">You as a client</div>You're already set up as a client. On the booking form use your own name and sally@positivesigns.uk, so the booking lands in your My Bookings. Choose pay as you go or self-funded; never enter real Access to Work details.</div>
   <div class="rule no"><div class="k">Please don't</div>
    <ul style="margin:0;padding-left:18px">
@@ -336,6 +349,38 @@ const M = [
    check:'Explain the seven stops to a new starter such as Sarah, and say where you\'d look first on a Monday morning.',
    deeper:['support','app','apps','org'] },
 ];
+const T = [
+ [
+  { t:'The form on your phone', d:'Open the booking form on your phone.', e:'Everything is readable without zooming, and buttons are easy to tap.' },
+  { t:'The right services', d:'On the booking form, look at the list of support you can ask for.', e:'BSL interpreter, CSW and electronic note-taker are there, and nothing we don\'t offer.' },
+  { t:'Words a client would understand', d:'Read the first two screens of the form as if you were a Deaf client.', e:'No word you\'d need to explain. Tell us any you would.' },
+  { t:'Your booking, the right details', d:'Open My Bookings and find the booking you made.', e:'Date, time, length and type are exactly what you entered.' },
+ ],
+ [
+  { t:'Find a pretend client', d:'Press + New booking and type "demo" in the client box.', e:'The pretend clients appear straight away.' },
+  { t:'Our interpreters are all there', d:'Open the interpreter list in Bookings and skim it.', e:'Everyone who works with us is there, and no one who shouldn\'t be. Note any name missing.' },
+  { t:'Two interpreters over an hour', d:'Start a + New booking: BSL interpreter, 2 hours. Then change it to a CSW. Don\'t create it.', e:'It treats the interpreter booking as needing two people and the CSW as one. Tell us if it doesn\'t.' },
+  { t:'Easy to find', d:'Without the guide, find Help & support and Applications in Bookings.', e:'Both are easy to spot. Tell us if you had to hunt.' },
+ ],
+ [
+  { t:'What an interpreter sees', d:'In the Interpreter portal, open the test job you accepted.', e:'The client\'s name and what the job needs, but not the client\'s email, phone or what we charge.' },
+  { t:'Interpreter portal on your phone', d:'Open the Interpreter portal on your phone and look at Job offers and My schedule.', e:'Readable without zooming, and easy to tap.' },
+  { t:'Your pay statement', d:'In the Interpreter portal, open pay and find your test session.', e:'The hours match the timesheet you sent.' },
+  { t:'Expired documents stop bookings', d:'From 23 December, look for Sam Reid (demo) in the matches for any booking.', e:'Sam is greyed out because his documents have run out.' },
+ ],
+ [
+  { t:'Who owes us looks right', d:'On Finance Overview, look at the Who owes us total.', e:'Roughly what you\'d expect. Tell us if it\'s far off.' },
+  { t:'Award letter rates', d:'In Access to Work, open three clients whose award letters you know.', e:'Each hourly rate matches their award letter.' },
+  { t:'An invoice, as you asked', d:'In Invoices, open one Access to Work invoice that has been sent.', e:'It\'s laid out the way you asked for. Note anything you\'d change.' },
+  { t:'Our rates', d:'Open Rate cards & pay and read the charge-out and pay rates.', e:'They match what we charge and pay.' },
+ ],
+ [
+  { t:'The Monday minute', d:'In Management, find this week\'s bookings, the fill rate and money owed.', e:'You find all three in under a minute.' },
+  { t:'The right targets', d:'Look at the KPI targets on the weekly scorecard.', e:'They\'re the targets the directors want. Tell us any to change.' },
+  { t:'Everyone in the meeting list', d:'Add a meeting action and open the owner list.', e:'Everyone who should own actions is there. Note anyone missing, you included.' },
+  { t:'Sign in on your phone', d:'Sign out, then sign in to Management on your phone.', e:'Email, password and phone code work, and the page is readable.' },
+ ],
+];
 const G = [
  ['Access to Work (AtW)','A government grant that pays for a Deaf person\'s support at work. Most of our bookings are paid this way.'],
  ['Award letter','AtW\'s letter setting a client\'s hours, hourly rate and dates. Funding in the system follows it.'],
@@ -365,12 +410,13 @@ const K = 'cbsl-training-sally-v1';
 let st = {};
 try { st = JSON.parse(localStorage.getItem(K) || '{}') || {}; } catch (e) { st = {}; }
 const save = () => { try { localStorage.setItem(K, JSON.stringify(st)); } catch (e) {} };
-const doneIn = i => M[i].tries.filter((_, j) => st[i + '-' + j]).length;
+const total = i => M[i].tries.length + T[i].length;
+const doneIn = i => M[i].tries.filter((_, j) => st[i + '-' + j]).length + T[i].filter((_, j) => st['x' + i + '-' + j]).length;
 let cur = typeof st.cur === 'number' ? st.cur : 0;
 const $ = id => document.getElementById(id);
 const week = () => {
- $('weekbox').innerHTML = M.map((m, i) => `<button class="day${i === cur ? ' on' : ''}" data-i="${i}" type="button"><span class="d">Session ${i + 1}</span><b>${m.short}</b><span>${m.time} · ${m.stops}</span><div class="bar"><i style="width:${100 * doneIn(i) / m.tries.length}%"></i></div></button>`).join('');
- $('tabs').innerHTML = M.map((m, i) => `<button class="tab" role="tab" type="button" aria-selected="${i === cur}" data-i="${i}">${i + 1}. ${m.short} ${doneIn(i) === m.tries.length ? '<span class="tk">✓</span>' : ''}</button>`).join('');
+ $('weekbox').innerHTML = M.map((m, i) => `<button class="day${i === cur ? ' on' : ''}" data-i="${i}" type="button"><span class="d">Session ${i + 1}</span><b>${m.short}</b><span>${m.time} · ${m.stops}</span><div class="bar"><i style="width:${100 * doneIn(i) / total(i)}%"></i></div></button>`).join('');
+ $('tabs').innerHTML = M.map((m, i) => `<button class="tab" role="tab" type="button" aria-selected="${i === cur}" data-i="${i}">${i + 1}. ${m.short} ${doneIn(i) === total(i) ? '<span class="tk">✓</span>' : ''}</button>`).join('');
 };
 const show = () => {
  const m = M[cur];
@@ -380,6 +426,7 @@ const show = () => {
   <div><div class="know"><h3>Three things to know</h3><ol>${m.know.map(k => `<li><b>${k[0]}</b>${k[1]}</li>`).join('')}</ol></div>
    <div class="deeper"><b>Want more detail?</b><br>${m.deeper.map(d => `<a href="${L[d][1]}" target="_blank" rel="noopener">${L[d][0]}</a>`).join('')}</div></div>
   <div class="tries"><h3>Try it yourself</h3>${m.tries.map((x, j) => { const id = cur + '-' + j; return `<div class="sc${st[id] ? ' done' : ''}"><input type="checkbox" id="t${id}" data-id="${id}" ${st[id] ? 'checked' : ''}><label for="t${id}">${x.t}</label><div class="meta"><span>${x.w}</span><span>${x.m}</span></div><ol>${x.s.map(s => `<li>${s}</li>`).join('')}</ol><div class="exp"><b>What should happen:</b> ${x.e}</div></div>`; }).join('')}</div>
+  <div class="tests"><h3>Quick tests</h3><p>A minute or two each. Tick it if it's right. If not, press Report this.</p><div class="qt">${T[cur].map((x, j) => { const id = 'x' + cur + '-' + j; return `<div class="qc${st[id] ? ' done' : ''}"><input type="checkbox" id="t${id}" data-id="${id}" ${st[id] ? 'checked' : ''}><label for="t${id}">${x.t}</label><div class="d">${x.d}</div><div class="e"><b>Right if:</b> ${x.e}</div><button type="button" data-rep="${cur}-${j}">Report this</button></div>`; }).join('')}</div></div>
   <div class="check"><b>Can you explain it?</b> ${m.check}</div>
   <div class="next">${cur > 0 ? `<button class="btn ghost" type="button" data-go="${cur - 1}">← Session ${cur}</button>` : '<span></span>'}${cur < M.length - 1 ? `<button class="btn blue" type="button" data-go="${cur + 1}">Session ${cur + 2}: ${M[cur + 1].short} →</button>` : '<a class="btn" href="#report">Tell us how it went</a>'}</div>
  </div>`;
@@ -389,14 +436,14 @@ document.addEventListener('click', e => {
  const b = e.target.closest('#cbtr [data-i], #cbtr [data-go]'); if (!b) return;
  go(+(b.dataset.i ?? b.dataset.go), b.classList.contains('day') || b.hasAttribute('data-go'));
 });
-$('mod').addEventListener('change', e => { const id = e.target.dataset.id; if (!id) return; st[id] = e.target.checked; e.target.closest('.sc').classList.toggle('done', e.target.checked); save(); week(); });
+$('mod').addEventListener('change', e => { const id = e.target.dataset.id; if (!id) return; st[id] = e.target.checked; e.target.closest('.sc,.qc').classList.toggle('done', e.target.checked); save(); week(); });
 week(); show();
 
 const gl = q => { q = (q || '').toLowerCase(); $('gl').innerHTML = G.filter(g => !q || (g[0] + g[1]).toLowerCase().includes(q)).map(g => `<div><b>${g[0]}</b>${g[1]}</div>`).join('') || '<div>No match. Ask Sally or Steve.</div>'; };
 $('gq').addEventListener('input', e => gl(e.target.value)); gl();
 
 const sel = $('r-test');
-sel.innerHTML = '<option>Not a particular task</option>' + M.map((m, i) => `<optgroup label="Session ${i + 1}: ${m.short}">${m.tries.map(x => `<option>${i + 1}. ${x.t}</option>`).join('')}</optgroup>`).join('');
+sel.innerHTML = '<option>Not a particular task</option>' + M.map((m, i) => `<optgroup label="Session ${i + 1}: ${m.short}">${m.tries.map(x => `<option>${i + 1}. ${x.t}</option>`).join('')}${T[i].map(x => `<option>${i + 1}. Test: ${x.t}</option>`).join('')}</optgroup>`).join('');
 const v = id => $(id).value.trim();
 const build = () => `ClickBSL training: Sally\n\nWhere: ${v('r-where')}\nTask: ${v('r-test')}\nType: ${v('r-sev')}\n\nWhat I was doing:\n${v('r-did') || '–'}\n\nWhat I expected, and what happened:\n${v('r-what') || '–'}\n\nBooking reference: ${v('r-ref') || 'none'}\nWhen: ${new Date().toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`;
 const paint = () => { $('r-out').textContent = build(); };
@@ -408,6 +455,7 @@ cp.addEventListener('click', async () => {
  catch (e) { const r = document.createRange(); r.selectNodeContents($('r-out')); const s = getSelection(); s.removeAllRanges(); s.addRange(r); cp.textContent = 'Selected: press Ctrl+C'; }
  setTimeout(() => { cp.textContent = 'Copy'; }, 2500);
 });
+$('mod').addEventListener('click', e => { const b = e.target.closest('[data-rep]'); if (!b) return; const [i, j] = b.dataset.rep.split('-').map(Number); sel.value = `${i + 1}. Test: ${T[i][j].t}`; $('r-sev').value = 'Something was confusing'; $('r-did').value = T[i][j].d; $('r-what').value = 'Expected: ' + T[i][j].e + '\nWhat happened: '; paint(); $('report').scrollIntoView({ behavior: 'smooth', block: 'start' }); setTimeout(() => $('r-what').focus(), 600); });
 $('r-clear').addEventListener('click', () => { ['r-did', 'r-what', 'r-ref'].forEach(id => { $(id).value = ''; }); paint(); });
 document.querySelectorAll('#cbtr a[href^="#"]').forEach(a => a.addEventListener('click', e => { const t = document.getElementById(a.getAttribute('href').slice(1)); if (t) { e.preventDefault(); t.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }));
 }
