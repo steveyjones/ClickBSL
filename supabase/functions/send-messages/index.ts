@@ -152,6 +152,21 @@ function content(m: any, b: any, cfg: any) {
       sms = `ClickBSL: booking ${b.reference} has changed (${changed}). Now ${when}, ${where}.${link ? ` Join: ${link}` : ""}`;
       break;
     case "cancelled":
+      if (isStaff) { // a client cancelled their own booking (private.client_cancelled)
+        const d = m.detail || {}, list = (a: string[]) => (a || []).join(" and "), many = Number(d.sessions) > 1;
+        const told = d.told || [], tell = d.tell || [], offered = d.offered || [], live = cfg.messages?.mode === "live";
+        const next: string[] = [];
+        if (told.length) next.push(live ? `${list(told)} ${told.length > 1 ? "were" : "was"} booked, and we're messaging them automatically.${d.soon ? " It's short notice, so please check they've seen it." : ""}`
+          : `${list(told)} ${told.length > 1 ? "were" : "was"} booked. Messages are in test mode, so they may not have been told: please let them know.`);
+        if (tell.length) next.push(`Please tell ${list(tell)}: they had this job, but it wasn't confirmed yet, so they don't get an automatic message.`);
+        if (offered.length) next.push(`${list(offered)} had an offer they hadn't answered. They can't accept it now, but they haven't been told.`);
+        if (!next.length) next.push("Nobody was booked, so there's nobody to tell.");
+        const act = tell.length || (told.length && (d.soon || !live));
+        subject = `${act ? "Action: client" : "Client"} cancelled ${b.reference} on ${date}`;
+        lead = `${d.by || "The client"} cancelled ${many ? `${d.sessions} sessions in a series, from ${when}${d.last_date ? ` to ${ukDate(d.last_date)}` : ""}` : `the booking on ${when}`}.${d.reason ? ` Reason: "${d.reason}".` : ""}${Number(d.charge) > 0 ? ` A late cancellation charge of £${Number(d.charge).toFixed(2)} was added.` : ""} ${next.join(" ")}`;
+        sms = `ClickBSL: client cancelled ${b.reference}, ${when}.`;
+        break;
+      }
       subject = m.detail?.removed ? `Job no longer yours: ${b.reference}` : `Cancelled: ${b.reference} on ${date}`;
       lead = m.detail?.removed ? (m.detail?.changed ? `The client has changed this job (${changed}) and you're not free or covered for the new time, so you're no longer needed for it. Thank you for keeping the time free.` : m.detail?.pulled_out ? `We've taken you off this job, as you can't do it any more. Thank you for letting us know.` : `You're no longer needed for this job. Thank you for keeping the time free.`) : `This booking on ${when} has been cancelled.${!isPro && Number(b.charge_total) > 0 ? ` As it was cancelled at short notice, a late cancellation charge of £${Number(b.charge_total).toFixed(2)} applies, in line with our cancellation terms.` : ""}`;
       sms = m.detail?.removed ? (m.detail?.pulled_out ? `ClickBSL: we've taken you off job ${b.reference} on ${when}. Thank you for letting us know.` : `ClickBSL: you're no longer needed for job ${b.reference} on ${when}.`) : `ClickBSL: booking ${b.reference} on ${when} has been cancelled.`;
@@ -178,10 +193,10 @@ function content(m: any, b: any, cfg: any) {
   if (isStaff) rows.push(["Client", b.client_name || b.deaf_person_name || ""]);
   if (isPro && b.ask_for) rows.push(["Ask for", b.ask_for]);
   rows.push(["Reference", b.reference]);
-  const middle = `${m.kind === "cancelled" && !isPro ? "" : `<table role="presentation" style="width:100%;font-size:15px">${rows.map(([k, v]) => `<tr><td style="padding:6px 0;color:#5a6b86;width:100px;vertical-align:top">${k}</td><td style="padding:6px 0;font-weight:bold">${esc(v)}</td></tr>`).join("")}</table>`}
+  const middle = `${m.kind === "cancelled" && !isPro && !isStaff ? "" : `<table role="presentation" style="width:100%;font-size:15px">${rows.map(([k, v]) => `<tr><td style="padding:6px 0;color:#5a6b86;width:100px;vertical-align:top">${k}</td><td style="padding:6px 0;font-weight:bold">${esc(v)}</td></tr>`).join("")}</table>`}
     ${link && m.kind !== "cancelled" ? button(link, m.kind === "reminder" ? "Join now" : "Join the call") : ""}
     ${portal ? `<p style="margin:14px 0 0"><a href="${esc(portal)}" style="color:#004899">${isStaff ? "Open the Bookings page" : isPro ? "Open your dashboard" : "See your bookings"}</a></p>` : ""}`;
-  const html = wrap(subject, first, lead, middle, isStaff ? "Sent to the bookings team when a client changes a booking." : isPro ? "Need to change something? Reply to this message." : "Need to change something? Use Change on your bookings page, or reply to this message.");
+  const html = wrap(subject, first, lead, middle, isStaff ? "Sent to the bookings team when a client changes or cancels a booking." : isPro ? "Need to change something? Reply to this message." : "Need to change something? Use Change on your bookings page, or reply to this message.");
   return { subject, html, sms: sms.slice(0, 600), push: { title: subject, body: sms.replace(/^ClickBSL( reminder)?: /, "") } };
 }
 
