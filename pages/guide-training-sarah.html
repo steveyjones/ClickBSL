@@ -149,7 +149,7 @@ margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Montserrat,"Segoe U
  <p>Almost everything in ClickBSL is one journey. A Deaf client needs an interpreter, CSW or note-taker; we find one; they do the session; we bill whoever pays and pay the interpreter. Every screen you'll see is one stop on this loop. If you get lost, come back here and ask "which stop am I at?"</p>
  <div class="loop">
   <div class="stop"><div class="n">1</div><b>The client asks</b><span>Booking form on the website, the ClickBSL app, or by phone or email to us.</span><em>Session 1</em></div>
-  <div class="stop"><div class="n">2</div><b>It lands in Bookings</b><span>Every request gets a CBSL- reference and waits in the Unfilled queue.</span><em>Session 2</em></div>
+  <div class="stop"><div class="n">2</div><b>It lands in Bookings</b><span>Every request gets a CBSL- reference and waits under Bookings awaiting cover.</span><em>Session 2</em></div>
   <div class="stop"><div class="n">3</div><b>We find someone</b><span>The system ranks the best matches. We send offers, or assign someone directly.</span><em>Session 2</em></div>
   <div class="stop"><div class="n">4</div><b>They accept</b><span>Interpreters accept in their dashboard or the app. The booking is confirmed.</span><em>Session 3</em></div>
   <div class="stop"><div class="n">5</div><b>Session and timesheet</b><span>Afterwards the interpreter sends times and expenses. Bookings approves them.</span><em>Session 3</em></div>
@@ -266,13 +266,13 @@ const M = [
  { day:'Monday', short:'The client\'s side', time:'45 min', stops:'Stops 1 and 2',
    why:'Everything starts with a Deaf person asking for support. Seeing it as they do makes the rest of the system make sense.',
    know:[
-    ['Three ways in, one queue','Clients ask on the website booking form, in the app, or by phone or email (we enter those ourselves). All of them land in the same Unfilled queue in Bookings.'],
+    ['Three ways in, one queue','Clients ask on the website booking form, in the app, or by phone or email (we enter those ourselves). All of them land in the same list, Bookings awaiting cover, on the Bookings dashboard.'],
     ['Every request gets a reference','CBSL- followed by six characters. Use it whenever you talk about a booking.'],
     ['Clients can manage their own bookings','In My Bookings they see what\'s coming, change a booking or cancel it. Small changes keep the interpreter; bigger ones (time, place, longer) go back to the interpreter to accept again.'],
    ],
    tries:[
     { t:'Sign in for the first time', w:'Bookings', m:'5 min', s:['Follow the four sign-in steps above.','Sign out (top right) and back in with email, password and phone code.'], e:'Bookings opens with your name at the top right.' },
-    { t:'Book as a client', w:'Booking form → Bookings', m:'10 min', s:['Open the booking form (no sign-in).','Ask for a remote BSL interpreter next week, 1 hour, with your own name and work email.','Pick a booking type (e.g. Work, then Meeting) and add a one-line summary. Choose pay as you go.','In Bookings press Refresh and find it in the Unfilled queue.'], e:'A "Request sent" page with a CBSL reference, and the request waiting in the Unfilled queue. Note anything a Deaf client might find hard.' },
+    { t:'Book as a client', w:'Booking form → Bookings', m:'10 min', s:['Open the booking form (no sign-in).','Ask for a remote BSL interpreter next week, 1 hour, with your own name and work email.','Pick a booking type (e.g. Work, then Meeting) and add a one-line summary. Choose pay as you go.','In Bookings press Refresh and find it in Bookings awaiting cover.'], e:'A "Request sent" page with a CBSL reference, and the request waiting in Bookings awaiting cover. Note anything a Deaf client might find hard.' },
     { t:'See it, and change it, as the client', w:'My Bookings', m:'10 min', s:['Open My Bookings and sign in (use the staff password link).','Find your booking under Upcoming.','Change the start time by 30 minutes and save.'], e:'The change shows straight away, and Bookings shows the new time after Refresh. Keep this booking: you\'ll use it again.' },
    ],
    check:'Without looking: name the three ways a booking can arrive, and where they all end up.',
@@ -280,15 +280,15 @@ const M = [
  { day:'Tuesday', short:'Bookings: filling the work', time:'50 min', stops:'Stops 2 and 3',
    why:'This is where most of the day-to-day work happens: matching every request with the right interpreter, CSW or note-taker.',
    know:[
-    ['The system suggests, you decide','Select a booking in the Unfilled queue and the right-hand card ranks who fits best, with reasons, clashes and anyone on time off or with expired documents greyed out.'],
+    ['The system suggests, you decide','Select a booking in Bookings awaiting cover and the right-hand card ranks who fits best, with reasons, clashes and anyone on time off or with expired documents greyed out.'],
     ['Send offers, or Assign now','Send offers to a few people and the first to accept gets it. If someone has already said yes on the phone, use Assign now and note how they agreed. If plans change, press Manage on the booking to change the time, take someone off, or cancel it with a reason (and undo that if you need to). The Calendar tab shows every booking by day, week or month.'],
     ['A few rules are built in','Interpreter bookings over 1 hour need two interpreters (co-working). CSWs and note-takers work alone. Trainee interpreters (TSLI) can\'t be offered medical operations, mental health, legal or police work.'],
    ],
    tries:[
-    { t:'Take a phone booking', w:'Bookings', m:'5 min', s:['Press + New booking.','In "Client on file" type "demo" and choose Alex Tester (demo).','Remote, BSL interpreter, Work: Meeting, a one-line summary, next week, 1 hour.','Leave Assign now as "Not yet" and press Create booking.'], e:'A green message with a CBSL reference, and the booking at the top of the Unfilled queue.' },
-    { t:'Send yourself an offer and accept it', w:'Bookings → Interpreter dashboard', m:'10 min', s:['Select that booking in the Unfilled queue.','Tick yourself in the matches and press Send offers.','Open the Interpreter dashboard, press Refresh and accept it under Job offers.','Back in Bookings press Refresh.'], e:'It leaves the Unfilled queue and shows under Confirmed, next 14 days. It\'s in your schedule in the Interpreter dashboard.' },
-    { t:'Assign someone straight away', w:'Bookings', m:'5 min', s:['+ New booking for Priya Demo, in person, made-up address, next week.','Under Interpreter choose Steve Test and write how they agreed, e.g. "rang Steve, he said yes".','Create, confirm, OK.'], e:'Confirmed at once; it never appears in the Unfilled queue.' },
-    { t:'A two-interpreter booking', w:'Bookings', m:'10 min', s:['+ New booking for Jo Hart (demo), 2 hours, BSL interpreter.','Assign Steve Test now.','Find it in the Unfilled queue (it still needs a co-worker) and Assign now on yourself.'], e:'It only becomes confirmed once both are on it. Then try the same as a 2-hour CSW booking and notice it only needs one person.' },
+    { t:'Take a phone booking', w:'Bookings', m:'5 min', s:['Press + New booking.','In "Client on file" type "demo" and choose Alex Tester (demo).','Remote, BSL interpreter, Work: Meeting, a one-line summary, next week, 1 hour.','Leave Assign now as "Not yet" and press Create booking.'], e:'A green message with a CBSL reference, and the booking at the top of Bookings awaiting cover.' },
+    { t:'Send yourself an offer and accept it', w:'Bookings → Interpreter dashboard', m:'10 min', s:['Select that booking in Bookings awaiting cover.','Tick yourself in the matches and press Send offers.','Open the Interpreter dashboard, press Refresh and accept it under Job offers.','Back in Bookings press Refresh.'], e:'It leaves Bookings awaiting cover and shows under Confirmed, next 14 days. It\'s in your schedule in the Interpreter dashboard.' },
+    { t:'Assign someone straight away', w:'Bookings', m:'5 min', s:['+ New booking for Priya Demo, in person, made-up address, next week.','Under Interpreter choose Steve Test and write how they agreed, e.g. "rang Steve, he said yes".','Create, confirm, OK.'], e:'Confirmed at once; it never appears in Bookings awaiting cover.' },
+    { t:'A two-interpreter booking', w:'Bookings', m:'10 min', s:['+ New booking for Jo Hart (demo), 2 hours, BSL interpreter.','Assign Steve Test now.','Find it in Bookings awaiting cover (it still needs a co-worker) and Assign now on yourself.'], e:'It only becomes confirmed once both are on it. Then try the same as a 2-hour CSW booking and notice it only needs one person.' },
    ],
    check:'Explain to Sally when you\'d use Send offers and when you\'d use Assign now, and why a 90-minute interpreting job needs two people.',
    deeper:['bookings'] },
@@ -301,8 +301,8 @@ const M = [
    ],
    tries:[
     { t:'See the clash and time-off warnings', w:'Interpreter dashboard → Bookings', m:'10 min', s:['In the Interpreter dashboard, under Time off, block a day next week.','In Bookings, make a booking for Tom Demo on that day.','Look for yourself in the matches. Then look for Sam Reid (demo).'], e:'You\'re greyed out with "Marked unavailable"; Sam is refused because his documents have run out.' },
-    { t:'Do a session and send the timesheet', w:'Bookings → Interpreter dashboard', m:'20 min, with a wait', s:['+ New booking for Aisha Demo, remote, starting about 15 minutes from now, 15 minutes long. Assign yourself.','When it has finished, refresh the Interpreter dashboard.','Under Timesheets due, enter the times, add a pretend expense, and send.'], e:'It moves to Timesheets sent, and shows in Bookings under Timesheets in.' },
-    { t:'Send it back, then approve it', w:'Bookings', m:'5 min', s:['In Bookings find it under Timesheets in and send it back with a reason.','Correct and resend from the Interpreter dashboard.','Approve it in Bookings.'], e:'The reason shows in the Interpreter dashboard, and the session ends up approved. Only ever approve your own test sessions.' },
+    { t:'Do a session and send the timesheet', w:'Bookings → Interpreter dashboard', m:'20 min, with a wait', s:['+ New booking for Aisha Demo, remote, starting about 15 minutes from now, 15 minutes long. Assign yourself.','When it has finished, refresh the Interpreter dashboard.','Under Timesheets due, enter the times, add a pretend expense, and send.'], e:'It moves to Timesheets sent, and shows in Bookings on the Timesheets tab.' },
+    { t:'Send it back, then approve it', w:'Bookings', m:'5 min', s:['In Bookings find it on the Timesheets tab and send it back with a reason.','Correct and resend from the Interpreter dashboard.','Approve it in Bookings.'], e:'The reason shows in the Interpreter dashboard, and the session ends up approved. Only ever approve your own test sessions.' },
    ],
    check:'What three documents does every interpreter need, and what happens when one runs out?',
    deeper:['timesheets','apps'] },
@@ -330,7 +330,7 @@ const M = [
    ],
    tries:[
     { t:'Find your week in Management', w:'Management', m:'10 min', s:['Open Management and sign in.','Look at Overview and Needs attention. Find this week\'s scorecard and the meeting actions.','Check your test bookings are counted.'], e:'You can say roughly what was booked this week and what needs attention. Don\'t worry about the totals: they include old imported bookings.' },
-    { t:'Look at Help & support and applications', w:'Bookings', m:'10 min', s:['In Bookings, open Help & support. Look, but don\'t switch Go online on.','Open Interpreters, CSWs & note-takers → Applications and open one.'], e:'You can say how a client reaches us in BSL, and what the four application statuses mean.' },
+    { t:'Look at Help & support and applications', w:'Bookings', m:'10 min', s:['In Bookings, open Help & support. Look, but don\'t switch Go online on.','Open the Interpreters, CSWs & note-takers tab, press Applications and look at one.'], e:'You can say how a client reaches us in BSL, and what the four application statuses mean.' },
     { t:'Follow one booking end to end', w:'Everything', m:'20 min', s:['Using the big picture at the top, take one of your test bookings and find it at every stop it has reached.','Then cancel your remaining test bookings to tidy up.'], e:'You can explain the whole loop to Sally in five minutes. That\'s the goal of the week.' },
    ],
    check:'Explain the seven stops to Sally, and where a client would go if they needed help in BSL.',
@@ -346,7 +346,7 @@ const G = [
  ['NRCPD','The register for interpreters and other communication professionals. Their badge has an expiry date.'],
  ['DBS','Criminal record check. Must stay in date.'],
  ['Co-working','Two interpreters sharing a booking over 1 hour, taking turns.'],
- ['Unfilled queue','Bookings still waiting for someone, on the Bookings dashboard.'],
+ ['Bookings awaiting cover','Bookings still waiting for someone, on the Bookings dashboard.'],
  ['Offer','A job sent to an interpreter to accept or decline.'],
  ['Assign now','Putting someone on a booking directly, when they\'ve already agreed.'],
  ['Team note','A note on a booking that only staff can see, with who wrote it and when. Booking notes are different: the client and interpreter can see those.'],

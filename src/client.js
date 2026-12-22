@@ -28,6 +28,8 @@ function VIEW(D) {
   const act = D.funding.filter(f => ['active', 'low'].includes(f.status));
   const left = act.reduce((s, f) => s + Number(f.amount_remaining || 0), 0);
   const C = S.ui.cancel;
+  // Access to Work clients see "Access to Work budget"; anyone paying another way still sees "Funding"
+  const atw = f => f.funding_type === 'atw', allAtw = D.funding.length > 0 && D.funding.every(atw), budget = allAtw ? 'Access to Work budget' : 'Funding';
 
   const sOf = b => (D.series || []).find(s => s.id === b.series_id);
   const laterCount = b => D.bookings.filter(x => x.series_id === b.series_id && (x.series_index || 0) >= (b.series_index || 0) && !['cancelled', 'in_progress', 'completed', 'timesheet_in', 'invoiced', 'paid'].includes(x.status)).length;
@@ -42,13 +44,13 @@ function VIEW(D) {
       <div class="row"><input id="cx-reason" placeholder="Reason (optional)" style="flex:1;min-width:200px"><button class="sm mag" data-act="confirm-cancel" data-id="${b.id}">${b.series_id ? 'Cancel just this session' : 'Yes, cancel booking'}</button>${b.series_id && laterCount(b) > 1 ? `<button class="sm mag" data-act="confirm-cancel-series" data-id="${b.id}">Cancel this and the ${laterCount(b) - 1} after it</button>` : ''}<button class="sm sec" data-act="keep">Keep it</button></div>
       ${b.series_id ? `<div class="muted small" style="margin-top:6px">This is part of a repeating booking (${esc((REPEAT_LABEL[b.repeats] || '').toLowerCase())}, ${esc(seriesUntil(sOf(b)))}). Cancelling this and the later sessions stops the repeats.</div>` : ''}</div></td></tr>` : ''}`;
 
-  return viewAsBar(D.V, 'client') + `<div class="row" style="justify-content:space-between"><div><h1>Hi ${esc(D.subj.first_name || '')}</h1><div class="muted">Your ClickBSL bookings and funding</div></div>
+  return viewAsBar(D.V, 'client') + `<div class="row" style="justify-content:space-between"><div><h1>Hi ${esc(D.subj.first_name || '')}</h1><div class="muted">Your ClickBSL bookings and ${allAtw ? budget : 'funding'}</div></div>
     <div class="row" style="gap:8px"><a class="btn" href="#sup-card" style="background:#e9eef6;color:#04193f" onclick="document.getElementById('sup-card').scrollIntoView({behavior:'smooth'});return false">🤟 Help &amp; support</a>${BOOK_URL ? `<a class="btn" href="${esc(BOOK_URL)}" style="background:#E6007E">Book support</a>` : ''}</div></div>
   ${EMERGENCY_999}
   <div class="tiles">
     ${tile('Upcoming bookings', up.length, up[0] ? 'next: ' + fdate(up[0].start_date) : '')}
     ${tile('This month', hrs(monthMins), 'of support so far')}
-    ${tile('Funding left', act.length ? gbp(left) : '–', act.length ? act.length + ' active award' + (act.length > 1 ? 's' : '') : 'no funding on file', act.some(f => fundAlert(f)) ? 'a' : act.length ? 'g' : '')}
+    ${tile(budget + ' left', act.length ? gbp(left) : '–', act.length ? act.length + ' active award' + (act.length > 1 ? 's' : '') : 'no funding on file', act.some(f => fundAlert(f)) ? 'a' : act.length ? 'g' : '')}
   </div>
   ${(D.sheets || []).length ? `<div class="card" style="border-color:#E6007E"><h2>Please confirm these sessions</h2><p class="muted small">Your interpreter has sent their times. Let us know they're right.</p><table>
     ${D.sheets.map(t => { const b = D.bookings.find(x => x.id === t.booking_id) || {}; return `<tr><td><b>${when(b)}</b><div class="muted small">${esc(b.reference || '')}</div></td><td>${esc(b.interpreter_name || '')}</td><td>${t.start_time ? esc(t.start_time) + '–' + esc(t.end_time) : ''}<div class="muted small">${hmin(t.worked_minutes)}</div></td>
@@ -56,12 +58,12 @@ function VIEW(D) {
   <div class="card"><h2>Upcoming</h2>${up.length ? `<table><tr><th>When</th><th>Support</th><th>Interpreter</th><th>Status</th><th></th></tr>${up.map(b => row(b, true)).join('')}</table>` : '<div class="empty">No upcoming bookings.</div>'}</div>
   ${supportCard(D.support)}
   <div class="grid g2" style="margin-top:16px">
-    <div class="card"><h2>Funding</h2>${D.funding.length ? D.funding.map(f => { const a = fundAlert(f); return `<div style="margin-bottom:16px"><div class="row" style="justify-content:space-between"><b>${esc(label(f.funding_type) === 'Atw' ? 'Access to Work' : label(f.funding_type))}${f.atw_reference ? ' · ' + esc(f.atw_reference) : ''}</b>${badge(f.status)}</div>
+    <div class="card"><h2>${budget}</h2>${D.funding.length ? D.funding.map(f => { const a = fundAlert(f); return `<div style="margin-bottom:16px"><div class="row" style="justify-content:space-between"><b>${esc(label(f.funding_type) === 'Atw' ? 'Access to Work' : label(f.funding_type))}${f.atw_reference ? ' · ' + esc(f.atw_reference) : ''}</b>${badge(f.status)}</div>
       <div class="bar" style="margin:8px 0"><i style="width:${funded(f)}%;background:${funded(f) >= 90 ? '#d43b3b' : '#004899'}"></i></div>
       <div class="small muted">${f.award_amount ? `${gbp(f.amount_used)} used of ${gbp(f.award_amount)} · <b>${gbp(f.amount_remaining)} left</b>` : f.minutes_allowance ? `${num(f.minutes_used)} of ${num(f.minutes_allowance)} minutes used` : ''} · ends ${fdatey(f.end_date)}</div>
       ${fundHeld(f) ? `<div class="small muted">${fundHeld(f)}</div>` : ''}
-      ${a === 'overbooked' ? '<div class="msg small">Your booked sessions need more than your funding has left. We\'ll be in touch, or contact us to talk it through.</div>' : ''}
-      ${a === 'ending' ? '<div class="msg small">Your award ends soon. Start your renewal with Access to Work now so support isn\'t interrupted.</div>' : a === 'low' ? '<div class="msg small">Your funding is running low. Talk to us or Access to Work about topping it up.</div>' : ''}</div>`; }).join('') : '<div class="empty">No funding on file.</div>'}</div>
+      ${a === 'overbooked' ? '<div class="msg small">Your booked sessions need more than your ' + (atw(f) ? 'Access to Work budget' : 'funding') + ' has left. We\'ll be in touch, or contact us to talk it through.</div>' : ''}
+      ${a === 'ending' ? '<div class="msg small">Your award ends soon. Start your renewal with Access to Work now so support isn\'t interrupted.</div>' : a === 'low' ? '<div class="msg small">Your ' + (atw(f) ? 'Access to Work budget' : 'funding') + ' is running low. Talk to us or Access to Work about topping it up.</div>' : ''}</div>`; }).join('') : '<div class="empty">No funding on file.</div>'}</div>
     <div class="card"><h2>Past and cancelled</h2>${past.length ? `<table><tr><th>When</th><th>Support</th><th>Interpreter</th><th>Status</th><th></th></tr>${past.map(b => row(b, false)).join('')}</table>` : '<div class="empty">Nothing yet.</div>'}</div>
   </div>${(D.invoices || []).length ? invoicesCard(D.invoices, D.info) : ''}${contactPrefCard(D.subj)}`;
 }

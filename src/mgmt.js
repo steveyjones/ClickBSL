@@ -149,7 +149,7 @@ function overviewView(D) {
   const t0 = today(), w1 = addDays(t0, 8);
   const attention = [
     ...D.bookings.filter(b => !isFilled(b) && b.status !== 'cancelled' && startOf(b) && startOf(b) >= t0 && startOf(b) < w1)
-      .map(b => ['r', `Unfilled: ${b.reference} · ${b.client_name || ''}`, when(b)]),
+      .map(b => ['r', `Awaiting cover: ${b.reference} · ${b.client_name || ''}`, when(b)]),
     ...alerts.map(f => [fundAlert(f) === 'ending' ? 'a' : 'r', `Funding ${fundAlert(f) === 'ending' ? 'ending' : fundAlert(f)}: ${f.holder_name || f.reference}`, 'ends ' + fdatey(f.end_date)]),
     ...D.interpreters.flatMap(p => [['NRCPD', p.nrcpd_expiry], ['DBS', p.dbs_expiry], ['Insurance', p.insurance_expiry]]
       .filter(([, d]) => { const x = daysTo(d); return x == null || x <= 30; })
