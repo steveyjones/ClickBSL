@@ -1002,8 +1002,21 @@ function iedOpen(D, i) {
   if (!i) { const due = new Date(); due.setDate(due.getDate() + Number(FIN().payment_terms_days || 30)); S.ui.ied = { payer: '', email: '', po: '', notes: '', issue: todayS(), due: ymd(due), reason: '', lines: [iedNew()] }; return; }
   S.ui.ied = { id: i.id, inv: i, payer: i.payer_key, email: i.payer_email || '', po: i.po_number || '', notes: i.notes || '', issue: i.issue_date || todayS(), due: i.due_date || '', reason: '', seen: i.edited_at,
     lines: (i.lines || []).map(l => { if (l.hand) return { hand: true, date: l.date || '', text: l.text, qty: l.qty, price: l.price, unit: l.unit };
-      const orig = sessionAs(D, l, i.payer_kind); return { ledger_id: l.ledger_id, date: l.date, reference: l.reference, orig, ...orig, ...(l.edited ? { text: l.text, qty: l.qty, price: l.price, unit: l.unit } : {}) }; }) };
+      const orig = sessionAs(D, l, i.payer_kind); return { ledger_id: l.ledger_id, date: l.date, time: l.ts_start || l.start_time, reference: l.reference, orig, ...orig, ...(l.edited ? { text: l.text, qty: l.qty, price: l.price, unit: l.unit } : {}) }; }) };
+  S.ui.ied.first = S.ui.ied.lines.map(l => ({ ...l })); // as it was when opened
 }
+// By date, then start time. A typed line stays under the session it follows if they're on the same day (a split), else it goes after that day's sessions. Undated lines go last.
+function iedSort(lines) {
+  let prev = null;
+  const keyed = lines.map((l, n) => {
+    const m = String(l.time || '').match(/^(\d{1,2}):(\d{2})/);
+    const time = m ? m[1].padStart(2, '0') + m[2] : prev && prev.l.date === l.date ? prev.time : '99';
+    return prev = { l, n, date: l.date || '9999', time };
+  });
+  return keyed.sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time) || a.n - b.n).map(x => x.l);
+}
+// What save_invoice is sent for each line
+const iedPayload = lines => lines.map(l => l.ledger_id ? (iedChanged(l) ? { ledger_id: l.ledger_id, edited: true, text: l.text, qty: l.qty, price: l.price, unit: l.unit } : { ledger_id: l.ledger_id }) : { date: l.date || null, text: l.text, qty: l.qty, price: l.price, unit: l.unit });
 function iedTotals() {
   const E = S.ui.ied, sub = r2(E.lines.reduce((s, l) => s + iedAmt(l), 0)), vat = r2(sub * Number(FIN().vat_rate || 0) / 100);
   return { sub, vat, total: r2(sub + vat) };
@@ -1049,7 +1062,7 @@ function invoiceEditor(D) {
   <div class="card" style="margin-top:16px"><h2>Lines</h2>
     ${ownInv ? '' : '<p class="muted small" style="margin-top:0">Changes here only change what\'s billed. If a session\'s times were wrong, correct them on the Bookings dashboard instead (void this invoice first), so the hours and the interpreter\'s pay are right too.</p>'}
     <table><tr><th>Date</th><th>What it's for</th><th>How many</th><th></th><th>Price £</th><th style="text-align:right">Amount</th><th></th></tr>${E.lines.map(row).join('')}</table>
-    <div class="row" style="justify-content:space-between;align-items:flex-start"><div class="row" style="gap:8px"><button class="sm sec" data-act="ied-add">+ Add line</button><button class="sm ghost" data-act="ied-paste-open">Paste from a spreadsheet</button></div>
+    <div class="row" style="justify-content:space-between;align-items:flex-start"><div class="row" style="gap:8px"><button class="sm sec" data-act="ied-add">+ Add line</button>${E.lines.length > 1 ? '<button class="sm ghost" data-act="ied-sort">Sort by date</button>' : ''}<button class="sm ghost" data-act="ied-paste-open">Paste from a spreadsheet</button></div>
       <div style="text-align:right" id="ied-tot">${iedTotHtml(T)}</div></div>
     ${E.paste != null ? `<div class="msg"><b>Paste from a spreadsheet</b><div class="small">Copy these columns in this order: date, what it's for, how many, price. Leave out "how many" if it's always 1. Put "hours" after the price if the number is hours.</div>
       <textarea id="ied-paste" rows="5" style="margin-top:8px" placeholder="01/12/2026	Education Week 1 – Sam Reid	1	320.00">${esc(E.paste)}</textarea><div class="row" style="gap:8px;margin-top:8px"><button class="sm" data-act="ied-paste-go">Add these lines</button><button class="sm sec" data-act="ied-paste-close">Cancel</button></div></div>` : ''}
@@ -1100,6 +1113,7 @@ async function iedAct(act, t, D) {
     const R = P && P.kind === 'atw' ? awardRates(D, P.f) : null; if (R) E.lines.forEach(l => { if (l.price === '') l.price = R.base; }); return draw(); }
   if (act === 'ied-add') { const last = E.lines[E.lines.length - 1], P = iedPayer(D, E.payer), R = P && P.kind === 'atw' && P.f ? awardRates(D, P.f) : null, x = iedNew(); if (last && last.hand) x.unit = last.unit; if (R) x.price = R.base; E.lines.push(x); draw(); return root.querySelector(`[data-ied="${E.lines.length - 1}"] input`)?.focus(); }
   if (act === 'ied-del') { E.lines.splice(n, 1); return draw(); }
+  if (act === 'ied-sort') { const now = iedSort(E.lines), moved = now.some((l, k) => l !== E.lines[k]); E.lines = now; draw(); return flash(moved ? 'Lines sorted by date. Save the draft to keep the order.' : 'The lines are already in date order.'); }
   if (act === 'ied-undo') { Object.assign(E.lines[n], E.lines[n].orig); return draw(); }
   if (act === 'ied-split') {
     const l = E.lines[n], x = { hand: true, date: l.date, text: l.text, qty: l.qty, price: l.price, unit: l.unit };
@@ -1112,7 +1126,7 @@ async function iedAct(act, t, D) {
   }
   if (act === 'ied-add-session') {
     const r = D.ready.find(x => x.id === t.dataset.id); E.lines = E.lines.filter(l => l.ledger_id || l.text || l.date);
-    E.lines.push({ ledger_id: r.id, added: true, date: r.date, reference: r.reference, amount: r.amount, text: [svc(r.service), hmin(r.minutes), r.deaf_person].filter(Boolean).join(' · '), qty: 1, price: r.amount, unit: 'each' }); return draw();
+    E.lines.push({ ledger_id: r.id, added: true, date: r.date, time: r.start_time, reference: r.reference, amount: r.amount, text: [svc(r.service), hmin(r.minutes), r.deaf_person].filter(Boolean).join(' · '), qty: 1, price: r.amount, unit: 'each' }); return draw();
   }
   if (act === 'ied-paste-open') { E.paste = ''; draw(); return root.querySelector('#ied-paste')?.focus(); }
   if (act === 'ied-paste-close') { E.paste = null; return draw(); }
@@ -1126,9 +1140,12 @@ async function iedAct(act, t, D) {
   if (act === 'ied-save') {
     if (!E.id && !E.payer) return flash('Choose who pays.', true);
     const [pt, pid] = E.payer.split(/:(.+)/), lines = E.lines.filter(l => l.ledger_id || l.text.trim() || l.date || Number(l.price)); // a blank row isn't a line
+    // only the order changed: nobody needs to type a reason for that
+    const same = ls => iedPayload(ls).map(x => JSON.stringify(x)), was = E.id ? same(E.first) : [], now = same(lines);
+    const reason = !E.reason.trim() && E.id && was.join() !== now.join() && was.sort().join() === now.sort().join() ? 'Lines put in a different order' : E.reason;
     t.disabled = true;
-    const { data, error } = await sb.rpc('save_invoice', { p: { id: E.id || null, payer_type: pt, payer_id: E.id ? null : pid, email: E.email, po: E.po, notes: E.notes, issue_date: E.issue, due_date: E.due, reason: E.reason, seen: E.seen || null, confirm: !!t.dataset.confirm,
-      lines: lines.map(l => l.ledger_id ? (iedChanged(l) ? { ledger_id: l.ledger_id, edited: true, text: l.text, qty: l.qty, price: l.price, unit: l.unit } : { ledger_id: l.ledger_id }) : { date: l.date || null, text: l.text, qty: l.qty, price: l.price, unit: l.unit }) } });
+    const { data, error } = await sb.rpc('save_invoice', { p: { id: E.id || null, payer_type: pt, payer_id: E.id ? null : pid, email: E.email, po: E.po, notes: E.notes, issue_date: E.issue, due_date: E.due, reason, seen: E.seen || null, confirm: !!t.dataset.confirm,
+      lines: iedPayload(lines) } });
     t.disabled = false;
     if (error) return flash(error.message, true);
     if (data.warnings) { E.warnings = data.warnings; draw(); return root.querySelector('[data-confirm]')?.scrollIntoView({ block: 'center' }); }
