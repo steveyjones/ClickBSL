@@ -2,7 +2,7 @@
 //   { action: "push",      invoice_id }  create the draft invoice in the CRM (Xero picks it up from there)
 //   { action: "send",      invoice_id }  email it from the CRM (needs app_settings.finance.crm_user_id)
 //   { action: "mark_paid", invoice_id, mode?, note? }  record a manual payment on the CRM invoice (syncs to Xero)
-//   { action: "void",      invoice_id }  void locally (charges go back to "ready to invoice") and in the CRM
+//   { action: "void",      invoice_id }  void in the CRM first, then here (charges go back to "ready to invoice"); if the CRM fails, nothing changes and the user sees why
 //   { action: "refresh",   invoice_id? } read status / amount paid back from the CRM
 //   { action: "monthly_run" }            (cron, 1st of the month) put new drafts in the CRM and email finance a summary; at most once every 6 hours
 //   { action: "health_alert" }           (nightly health check) email the latest problems to finance, once per check; reads them from the database, never from the request
@@ -349,6 +349,23 @@ async function refresh(inv: any) {
   return { status: r.status, paid: r.amountPaid };
 }
 
+// The CRM copy goes first, so a failure shows on screen and nothing changes here. The CRM passes the void on to Xero.
+// It won't void a draft, so a draft (never sent, not in Xero) is deleted there instead.
+async function voidInCrm(id: string) {
+  const q = `?altId=${LOC}&altType=location`;
+  try {
+    const r = await crm("GET", `/invoices/${id}${q}`);
+    if (r.status === "void") return;
+    if (Number(r.amountPaid ?? 0) > 0) throw new Error("it has a payment recorded in the CRM");
+    if (r.status === "draft") await crm("DELETE", `/invoices/${id}${q}`);
+    else await crm("POST", `/invoices/${id}/void`, { altId: LOC, altType: "location" });
+  } catch (e) {
+    const m = (e as Error).message;
+    if (m.startsWith("CRM 404")) return; // the CRM answers "not found" once an invoice is void or deleted
+    throw new Error(`Not voided: the CRM copy couldn't be voided, so nothing was changed. Try again in a minute. (${m})`);
+  }
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   let b: any = {};
@@ -406,10 +423,11 @@ Deno.serve(async (req) => {
     }
     if (b.action === "void") {
       const inv = await one();
+      if (["paid", "part_paid"].includes(inv.status)) throw new Error("It has payments against it: use a credit note in the CRM instead");
+      if (inv.crm_invoice_id && inv.status !== "void") await voidInCrm(inv.crm_invoice_id);
       const userDb = createClient(URL_, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: req.headers.get("Authorization")! } } });
       const { error } = await userDb.rpc("void_invoice", { p_id: inv.id });
-      if (error) throw error;
-      if (inv.crm_invoice_id) await crm("POST", `/invoices/${inv.crm_invoice_id}/void`, { altId: LOC, altType: "location" }).catch((e) => console.error("crm void", e.message));
+      if (error) throw new Error(`${inv.crm_invoice_id ? "It was voided in the CRM but not here. Press Void again. " : ""}(${error.message})`);
       return json({ void: true });
     }
     if (b.action === "manager_headsup") {
