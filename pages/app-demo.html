@@ -89,7 +89,7 @@ label{display:block;font-size:13px;font-weight:700;margin:12px 0 4px}
 </div>
 <script>
 {
-const S={role:'client',tab:'home',signed:false,email:'',step:'email',minutes:300,online:false,call:null,toast:null,
+const S={role:'client',tab:'home',signed:false,email:'',step:'email',minutes:120,online:false,call:null,toast:null,
   form:{who:'me',svc:'onsite'},
   bookings:[{id:'CBSL-7A21C4',d:'Fri 4 Dec',t:'10:00',len:'2h',svc:'In person',where:'Exeter EX1 1AA',st:'Confirmed',int:'Interpreter A'},{id:'CBSL-91F0B2',d:'Tue 8 Dec',t:'14:00',len:'1h',svc:'Remote video',where:'Teams',st:'Being arranged',int:''}],
   past:[{id:'CBSL-3C77D1',d:'Mon 23 Nov',t:'09:30',len:'1.5h',svc:'In person',where:'Truro TR1 2AB',st:'Completed',int:'Interpreter C'}],
@@ -123,7 +123,7 @@ function book(){const F=S.form;return `<h2>Book support</h2><p class="mut">We'll
   ${F.who==='other'?`<label for="fn">Their name</label><input id="fn" placeholder="Full name"><label for="fc">Their email or mobile</label><input id="fc" placeholder="So we can contact them">`:''}
   <label for="su">Support</label><select id="su"><option>BSL interpreter</option><option>Communication Support Worker</option></select>
   <label>How</label><div class="seg">${[['onsite','In person'],['remote','Remote video']].map(([k,l])=>`<button class="${F.svc===k?'on':''}" data-a="svc" data-v="${k}">${l}</button>`).join('')}</div>
-  <label for="ap">Appointment</label><select id="ap"><option>Medical</option><option>Work</option><option>Education</option><option>Legal</option><option>Other</option></select>
+  <label for="ap">Appointment</label><select id="ap"><option>Medical</option><option>Work</option><option>Education</option><option>Other</option></select>
   <div class="grid2" style="margin-top:0"><div><label for="dt">Date</label><input id="dt" type="date" value="2026-12-15"></div><div><label for="tm">Time</label><input id="tm" type="time" value="10:00"></div></div>
   <label for="ln">Length</label><select id="ln"><option>1h</option><option>1.5h</option><option selected>2h</option><option>3h</option></select>
   ${F.svc==='onsite'?`<label for="ad">Address</label><input id="ad" placeholder="e.g. 1 High Street, Exeter EX1 1AA">`:`<label for="pl">Platform</label><select id="pl"><option>ClickBSL video</option><option>Teams</option><option>Zoom</option></select>`}
@@ -135,8 +135,8 @@ function bookings(){const C=S.cancel;const row=(b,can)=>`<div class="li"><div cl
   return `<h2>Your bookings</h2><div class="card"><h3 style="margin-top:0">Upcoming</h3>${S.bookings.length?S.bookings.map(b=>row(b,true)).join(''):'<p class="mut">No upcoming bookings.</p>'}</div>
   <div class="card"><h3 style="margin-top:0">Past</h3>${S.past.map(b=>row(b,false)).join('')}</div>`}
 function account(){const r=S.role;return `<h2>Account</h2><div class="card"><b>${NAMES[r]} Demo</b><div class="mut">${r==='client'?'Deaf client':'Interpreter'} · ${esc(S.email||'demo@example.com')}</div></div>
-  ${r==='client'?`<div class="card"><div class="row"><b>Home package</b><span class="pill g">Active</span></div><div style="height:9px;background:#e9eef6;border-radius:99px;margin:10px 0;overflow:hidden"><i style="display:block;height:100%;width:${Math.round(100*S.minutes/300)}%;background:#004899"></i></div><div class="mut">${S.minutes} of 300 minutes left · renews 1 Jan</div></div>`:''}
-  ${r!=='client'?`<div class="card"><b>Web portal</b><p class="mut">Full tools on a computer: offers, schedule, documents, reports.</p></div>`:''}
+  ${r==='client'?`<div class="card"><div class="row"><b>Home package</b><span class="pill g">Active</span></div><div class="mut" style="margin-top:6px">${S.minutes} minutes left · renews 1 Jan</div></div>`:''}
+  ${r!=='client'?`<div class="card"><b>Web dashboard</b><p class="mut">Full tools on a computer: offers, schedule, documents, reports.</p></div>`:''}
   <button class="btn ghost" data-a="signout">Sign out</button>`}
 function live(){return `<h2>Live calls</h2><div class="card row"><div><b>${S.online?'You are online':'You are offline'}</b><div class="mut">${S.online?'Calls will alert you':'Go online to take calls'}</div></div><button class="sw ${S.online?'on':''}" data-a="online" aria-label="Online"></button></div>
   <div class="grid2"><div class="card" style="margin:0"><div class="mut">Waiting now</div><div class="big">${S.queue.length}</div></div><div class="card" style="margin:0"><div class="mut">Taken today</div><div class="big">${S.today.length}</div></div></div>

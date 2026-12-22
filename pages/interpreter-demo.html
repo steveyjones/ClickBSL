@@ -1,4 +1,4 @@
-<!-- ClickBSL ClickBSL Interpreter Portal (demo) — paste into a CRM page as a Custom Code element. A demo with sample data: nothing is saved. -->
+<!-- ClickBSL ClickBSL Interpreter Dashboard (demo) — paste into a CRM page as a Custom Code element. A demo with sample data: nothing is saved. -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -94,7 +94,7 @@ html,body{overflow:hidden!important;overscroll-behavior:none;max-width:100%}
 const SUPABASE_URL = 'https://wkfdcfxutaqmapbdqrpg.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_H24niZwUjLOKGCUUagjOng_GumCkEU9';
 const PORTAL = 'lsp';
-const TITLE = 'ClickBSL Interpreter Portal (demo)';
+const TITLE = 'ClickBSL Interpreter Dashboard (demo)';
 const ROLES = ["interpreter"];
 const BOOK_URL = ''; // set to the public booking page URL to show a "Book support" button
 const LOGO = 'https://assets.cdn.filesafe.space/jWVYkhK8m7JctGKdVpG4/media/de763ecc-6098-461a-9899-d89da1ae49da.png';
@@ -1201,7 +1201,7 @@ ACT = async (act, t) => {
     D.live.queue = D.subj.on_demand_online ? [{ id: 'dc1', mode: 'meet', client_name: 'Client J', queued_at: new Date(Date.now() - 20000).toISOString() }] : [];
     draw(); return flash(D.subj.on_demand_online ? 'You\'re online. A demo caller is waiting in Live calls.' : 'You\'re offline.');
   }
-  if (act === 'call-take') { D.live.queue = []; draw(); return flash('In the real portal the video call opens on this page now.'); }
+  if (act === 'call-take') { D.live.queue = []; draw(); return flash('In the real dashboard the video call opens on this page now.'); }
   if (act === 'offer') {
     const o = D.offers.find(x => x.id === t.dataset.id); if (!o) return;
     D.offers = D.offers.filter(x => x !== o);
@@ -1232,7 +1232,7 @@ ACT = async (act, t) => {
     if (!expiry) return flash('Add the new expiry date.', true);
     if (expiry < new Date().toISOString().slice(0, 10)) return flash('That expiry date has already passed.', true);
     D.docs.unshift({ id: 'd' + Date.now(), kind, expiry, status: 'pending', submitted_at: new Date().toISOString() });
-    draw(); return flash('Sent. In the real portal the team checks it and updates your record.');
+    draw(); return flash('Sent. In the real dashboard the team checks it and updates your record.');
   }
   if (act === 'bank-edit') { S.ui.bankEdit = !S.ui.bankEdit; return draw(); }
   if (act === 'bank-save') return flash('Bank details can\'t be changed in the demo.', true);

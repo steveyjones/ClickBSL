@@ -42,7 +42,7 @@ ACT = async (act, t) => {
     D.live.queue = D.subj.on_demand_online ? [{ id: 'dc1', mode: 'meet', client_name: 'Client J', queued_at: new Date(Date.now() - 20000).toISOString() }] : [];
     draw(); return flash(D.subj.on_demand_online ? 'You\'re online. A demo caller is waiting in Live calls.' : 'You\'re offline.');
   }
-  if (act === 'call-take') { D.live.queue = []; draw(); return flash('In the real portal the video call opens on this page now.'); }
+  if (act === 'call-take') { D.live.queue = []; draw(); return flash('In the real dashboard the video call opens on this page now.'); }
   if (act === 'offer') {
     const o = D.offers.find(x => x.id === t.dataset.id); if (!o) return;
     D.offers = D.offers.filter(x => x !== o);
@@ -73,7 +73,7 @@ ACT = async (act, t) => {
     if (!expiry) return flash('Add the new expiry date.', true);
     if (expiry < new Date().toISOString().slice(0, 10)) return flash('That expiry date has already passed.', true);
     D.docs.unshift({ id: 'd' + Date.now(), kind, expiry, status: 'pending', submitted_at: new Date().toISOString() });
-    draw(); return flash('Sent. In the real portal the team checks it and updates your record.');
+    draw(); return flash('Sent. In the real dashboard the team checks it and updates your record.');
   }
   if (act === 'bank-edit') { S.ui.bankEdit = !S.ui.bankEdit; return draw(); }
   if (act === 'bank-save') return flash('Bank details can\'t be changed in the demo.', true);
