@@ -112,7 +112,7 @@ function VIEW(D) {
     matches = `<div class="card"><div class="row" style="justify-content:space-between"><div><h2 style="margin:0">${esc(sel.reference)} · ${esc(sel.client_name || '')}</h2>
       <div class="muted small">${when(sel)} · ${hrs(sel.duration_minutes)} · ${svc(sel.service)} · ${where(sel)} · ${who(sel)}${sel.interpreters_needed > 1 ? ' · needs ' + sel.interpreters_needed : ''}</div>
       <div class="muted small">${esc(aboutLine(sel))}${sel.preferred_interpreter ? ' · asked for ' + esc(sel.preferred_interpreter) : ''}${sel.interpreter_preference && !['any', 'specific'].includes(sel.interpreter_preference) ? ' · ' + esc(sel.interpreter_preference) + ' interpreter' : ''}${sel.funding_type ? ' · funding: ' + esc(label(sel.funding_type)) : ''}</div></div>
-      <button class="mag" data-act="send-offers" ${Object.values(S.ui.pick).some(Boolean) ? '' : 'disabled'}>Send offers</button></div>
+      <div class="row" style="gap:8px"><button class="sec" data-act="mb-open" data-id="${sel.id}">Manage booking</button><button class="mag" data-act="send-offers" ${Object.values(S.ui.pick).some(Boolean) ? '' : 'disabled'}>Send offers</button></div></div>
       ${sel.notes ? `<div class="msg small">${esc(sel.notes)}</div>` : ''}
       ${serPanel(sel, D)}
       ${(() => { const f = D.funding.find(x => x.id === sel.funding_id) || D.funding.find(x => x.holder_id && x.holder_id === sel.client_id && ['active', 'low'].includes(x.status)); return f && fundAvail(f) != null && fundAvail(f) < 0 ? `<div class="msg small" style="border-color:#d43b3b">Funding ${esc(f.reference)} is overbooked: upcoming sessions need more than is left (${f.award_amount != null ? gbp(f.amount_remaining) + ' left, ' + gbp(f.amount_reserved) + ' held' : num(f.minutes_remaining) + ' min left, ' + num(f.minutes_reserved) + ' held'}). Check with the client before confirming.</div>` : ''; })()}
@@ -128,13 +128,15 @@ function VIEW(D) {
         <td>${m.blocked ? '<span class="b r">No</span>' : `<b>${m.score}</b>`}</td>
         <td class="small">${esc(m.blocked || m.reasons.join(' · '))}</td>
         <td class="small">${E[m.p.id] ? `${E[m.p.id].internal_cost > 0 ? 'Employed · cost ' + gbp2(E[m.p.id].internal_cost) : gbp2(E[m.p.id].pay)}<div><span class="b ${E[m.p.id].margin == null ? '' : E[m.p.id].margin < 0 ? 'r' : E[m.p.id].margin < minM ? 'a' : 'g'}">${E[m.p.id].margin == null ? '–' : E[m.p.id].margin + '%'}</span>${E[m.p.id].margin != null && E[m.p.id].margin < 0 ? ' below cost' : E[m.p.id].margin != null && E[m.p.id].margin < minM ? ' below target' : ''}</div>` : m.blocked ? '' : '<span class="muted">…</span>'}</td>
-        <td style="white-space:nowrap">${m.offer ? badge(m.offer.status) + ' ' : ''}${!m.blocked && (!m.offer || m.offer.status === 'sent') ? `<button class="sm sec" data-act="assign" data-id="${m.p.id}" title="They've agreed (e.g. by phone): book them now, no offer needed">Assign now</button>${sel.series_id ? ` <button class="sm sec" data-act="ser-assign" data-id="${m.p.id}" title="Book them on this session and every later one in the series that still needs someone">Assign to series</button>` : ''}` : ''}</td></tr>`).join('')}</table>`
+        <td style="white-space:nowrap">${m.offer && !onJob(sel, m.p.id) ? offerBadge(m.offer) + ' ' : ''}${m.offer && m.offer.status === 'sent' ? `<button class="sm sec" data-act="mb-offer-remove" data-id="${m.offer.id}" title="Take this offer back: they can't accept it any more">Remove offer</button> ` : m.offer && !m.blocked ? `<button class="sm sec" data-act="mb-reoffer" data-id="${m.p.id}" title="Send them this offer again">Offer again</button> ` : ''}${!m.blocked ? `<button class="sm sec" data-act="assign" data-id="${m.p.id}" title="They've agreed (e.g. by phone): book them now, no offer needed">Assign now</button>${sel.series_id ? ` <button class="sm sec" data-act="ser-assign" data-id="${m.p.id}" title="Book them on this session and every later one in the series that still needs someone">Assign to series</button>` : ''}` : ''}</td></tr>`).join('')}</table>`
       : '<div class="empty">No interpreters on file yet. Add people with the interpreter role in Supabase.</div>'}
       <p class="muted small">Offers are recorded here and shown in the interpreter's portal. The first to accept gets the job. If someone has already agreed (for example on the phone), use <b>Assign now</b> to book them straight away${sel.series_id ? ', or <b>Assign to series</b> to book them for this and every later session' : ''}.</p></div>`;
   }
 
   return `<div class="row" style="justify-content:space-between"><div><h1>Bookings</h1><div class="muted">${now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</div></div>
-    <button class="mag" data-act="nb-open">${S.ui.nb ? 'Close new booking' : '+ New booking'}</button></div>
+    <div class="row" style="gap:8px"><input id="mb-q" data-change="mb-find" type="search" placeholder="Find a booking: reference, client or interpreter" aria-label="Find a booking" value="${esc(S.ui.mbq || '')}" style="width:330px;max-width:100%"><button class="sec" data-act="mb-find">Find</button>
+    <button class="mag" data-act="nb-open">${S.ui.nb ? 'Close new booking' : '+ New booking'}</button></div></div>
+  ${mbFound(D)}
   ${S.ui.nb ? nbCard(D) : ''}
   ${proposalsCard(D)}
   <div class="tiles">
@@ -145,6 +147,7 @@ function VIEW(D) {
     ${tile('Timesheets in', sheets.length, 'ready to approve')}
     ${tile('Help & support', D.sup ? D.sup.open.length + D.sup.feedback.filter(r => r.status === 'new').length : 0, 'client messages, calls and feedback', D.sup && D.sup.open.some(r => r.status === 'waiting') ? 'r' : D.sup && D.sup.open.length ? 'a' : 'g')}
   </div>
+  ${mbCard(D)}
   ${supportStaffCard(D)}
   ${changesCard(D)}
   <div class="grid" style="grid-template-columns:minmax(320px,1fr) 2fr">
@@ -169,8 +172,8 @@ function VIEW(D) {
           <div class="row" style="margin-top:6px"><button class="sm sec" data-act="ts-link" data-id="${t.id}">Copy client confirm link</button><button class="sm sec" data-act="ts-reject" data-id="${t.id}">Send back</button>${t.status === 'disputed' ? `<button class="sm" data-act="ts-resolve" data-id="${t.id}">Mark resolved</button>` : ''}</div></div>`; }).join('') : `<div class="small muted">Sent before itemised timesheets: ${hrs(b.actual_minutes)} worked.</div>`}
       </div>`; }).join('') + `<p class="muted small">Approving posts the client charge and interpreter pay to the ledger and takes the charge off the client's funding. Rates: ${esc(rc.version || 'rate card')}.</p>` : '<div class="empty">No timesheets waiting.</div>'}</div>
   </div>
-  <div class="card" style="margin-top:16px"><h2>Confirmed, next 14 days</h2>${upcoming.length ? `<table><tr><th>When</th><th>Client</th><th>Interpreter</th><th>Type</th><th>Where</th><th>Status</th></tr>
-    ${upcoming.map(b => `<tr><td><b>${when(b)}</b><div class="muted small">${esc(b.reference)}</div></td><td>${esc(b.client_name || '')}</td><td>${esc(b.interpreter_name || '')}${b.coworker_name ? '<div class="muted small">+ ' + esc(b.coworker_name) + '</div>' : ''}</td><td>${svc(b.service)}</td><td>${where(b)}</td><td>${badge(b.status)}</td></tr>`).join('')}</table>` : '<div class="empty">Nothing confirmed in the next 14 days.</div>'}</div>  ${seriesCard(D)}${paymentsCard(D)}${messagesCard(D)}
+  <div class="card" style="margin-top:16px"><h2>Confirmed, next 14 days</h2>${upcoming.length ? `<table><tr><th>When</th><th>Client</th><th>Interpreter</th><th>Type</th><th>Where</th><th>Status</th><th></th></tr>
+    ${upcoming.map(b => `<tr><td><b>${when(b)}</b><div class="muted small">${esc(b.reference)}</div></td><td>${esc(b.client_name || '')}</td><td>${esc(b.interpreter_name || '')}${b.coworker_name ? '<div class="muted small">+ ' + esc(b.coworker_name) + '</div>' : ''}</td><td>${svc(b.service)}</td><td>${where(b)}</td><td>${badge(b.status)}</td><td style="text-align:right"><button class="sm sec" data-act="mb-open" data-id="${b.id}">Manage</button></td></tr>`).join('')}</table>` : '<div class="empty">Nothing confirmed in the next 14 days.</div>'}</div>  ${seriesCard(D)}${paymentsCard(D)}${messagesCard(D)}
   <div class="card" style="margin-top:16px"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Interpreters, CSWs &amp; note-takers</h2><div class="row"><button class="sm sec" data-act="apps-open">${S.ui.appsOpen ? 'Hide applications' : 'Applications'}${appsNew() ? ` <span style="display:inline-block;min-width:18px;padding:1px 7px;margin-left:4px;border-radius:10px;background:#E6007E;color:#fff;font-size:12px;font-weight:700">${appsNew()} new</span>` : ''}</button><button class="sm" data-act="team-new">${S.ui.teamNew ? 'Close' : 'Add interpreter, CSW or note-taker'}</button></div></div>
     ${docsCard(D)}${S.ui.appsOpen ? appsCard() : ''}
     ${S.ui.teamNew ? `${S.ui.editId ? `<h3 style="margin:14px 0 0">Editing ${esc([S.ui.pre.first_name, S.ui.pre.last_name].filter(Boolean).join(' '))}</h3>` : appPicker()}<div class="grid g3" style="margin:14px 0">
@@ -282,6 +285,8 @@ async function ACT(act, t) {
   if (act === 'chg-seen') { await q(sb.from('booking_changes').update({ seen_at: new Date().toISOString(), seen_by: S.me?.id || null }).eq('id', t.dataset.id)); await load(); return flash('Marked as seen.'); }
   if (S.ui.nb && act !== 'nb-open') nbKeep();
   if (act.startsWith('nb-') || act === 'assign') return NB_ACT(act, t);
+  if (S.ui.mb) mbKeep();
+  if (act.startsWith('mb-')) return MB_ACT(act, t);
   if (act.startsWith('ser-')) return SER_ACT(act, t);
   if (act.startsWith('pq-')) return PQ_ACT(act, t);
   if (act === 'msg-retry') { const m = (D0().messages || []).find(x => x.id === t.dataset.id); if (m && m.status === 'held' && !confirm(`Send this held message to ${m.to_name || m.to_email || m.to_phone || 'this person'} for real? Test mode held it, so it will reach a real inbox or phone.`)) return; const { error } = await sb.rpc('message_retry', { p_id: t.dataset.id }); if (error) return flash(error.message, true); await load(); return flash('Queued: it goes within 2 minutes.'); }
@@ -872,14 +877,7 @@ async function SER_ACT(act, t) {
     if (error) return flash(error.message, true);
     S.ui.serEdit = null; await load(); return flash(`Changed ${data.changed} session${data.changed === 1 ? '' : 's'}.`);
   }
-  if (act === 'ser-cancel') {
-    const later = D.bookings.filter(x => x.series_id === b.series_id && (x.series_index || 0) >= (b.series_index || 0) && !SER_DONE.includes(x.status) && x.status !== 'in_progress');
-    const reason = prompt(`Cancel ${later.length} session${later.length === 1 ? '' : 's'} (${b.reference} on ${fdate(b.start_date)} and every later one) and stop the series?\n\nThe client gets one cancellation message. Sessions within the late-cancellation window with an interpreter booked are charged as usual.\n\nReason (kept on the record):`, '');
-    if (reason === null) return;
-    const { data, error } = await sb.rpc('cancel_series', { p_booking: id, p_reason: reason || 'Series cancelled by the bookings team' });
-    if (error) return flash(error.message, true);
-    S.ui.serEdit = null; await load(); return flash(`${data.cancelled} session${data.cancelled === 1 ? '' : 's'} cancelled${data.late ? `, ${data.late} with a late-cancellation charge` : ''}. The series has stopped.`);
-  }
+  if (act === 'ser-cancel') { mbOpen(id, 'cancel', { scope: 'rest' }); return; }
   if (act === 'ser-open') { S.ui.sel = id; S.ui.pick = {}; draw(); root.querySelector('.card .sel')?.scrollIntoView({ block: 'center' }); return; }
   if (act === 'ser-assign') {
     const sb0 = D.bookings.find(x => x.id === S.ui.sel), m = sb0 && rank(sb0, D).find(x => x.p.id === id);
@@ -942,4 +940,145 @@ async function PQ_ACT(act, t) {
   await load();
   if (data.status === 'failed') return flash(`${x.reference} couldn't be booked: ${data.error}`, true);
   return flash(data.status === 'booked' ? `${x.reference} booked: ${(data.booking_ids || []).length} booking(s) are in the Unfilled queue.` : `${x.reference} updated.`);
+}
+
+// ---- manage one booking: cancel (and undo), take someone off, take back an offer (supabase/migrations/staff_cancel_swap.sql) ----
+const MB_CLOSED = ['timesheet_in', 'completed', 'invoiced', 'paid'];
+const CANCEL_WHY = [['client', 'The client cancelled, or didn\'t turn up'], ['no_cover', 'We can\'t cover it (interpreter pulled out, no replacement)'], ['office', 'Our decision or a booking mistake']];
+const LOG_WHY = { client: 'client cancelled', no_cover: 'couldn\'t cover it', office: 'our decision or a mistake', pulled_out: 'they pulled out', swapped: 'we changed who is doing it' };
+const onJob = (b, id) => !!id && (b.interpreter_id === id || b.coworker_id === id);
+const offerBadge = o => o.status === 'withdrawn' ? '<span class="b">Taken back</span>' : o.status === 'accepted' ? '<span class="b">Was booked</span>' : badge(o.status);
+const gbp2d = v => '£' + Number(v || 0).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const mbv = id => { const M = S.ui.mb; return (M && M.vals && M.vals[id]) || ''; };
+function mbKeep() { const M = S.ui.mb; if (!M) return; root.querySelectorAll('#mb-card [id^="mb-"]').forEach(x => { if ('value' in x && x.tagName !== 'BUTTON') M.vals[x.id] = x.type === 'checkbox' ? (x.checked ? '1' : '') : x.value; }); }
+function mbOpen(id, mode, vals) {
+  S.ui.mb = { id, mode: mode || null, vals: {}, log: null, terms: null };
+  if (vals && vals.scope) S.ui.mb.vals['mb-scope'] = vals.scope;
+  mbLoad(id); draw();
+  root.querySelector('#mb-card')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+}
+async function mbLoad(id) {
+  const [log, terms] = await Promise.all([
+    sb.from('booking_log').select('*').eq('booking_id', id).order('at', { ascending: false }).limit(50).then(r => r.data || [], () => []),
+    sb.rpc('staff_cancel_preview', { p_booking: id }).then(r => r.error ? { failed: true } : r.data || {}, () => ({ failed: true }))]);
+  const M = S.ui.mb; if (!M || M.id !== id) return;
+  mbKeep(); const first = !M.terms; M.log = log; M.terms = terms; if (first && mbv('mb-why')) mbDefaults(); draw();
+}
+// ticks follow the reason until someone changes them
+function mbDefaults() {
+  const M = S.ui.mb, why = mbv('mb-why');
+  M.vals['mb-charge'] = why === 'client' ? '1' : '';
+  M.vals['mb-payall'] = why === 'client' || why === 'office' ? '1' : '';
+  ((M.terms && M.terms.pay) || []).forEach(p => { M.vals['mb-pay-' + p.id] = M.vals['mb-payall']; });
+}
+function mbFound(D) {
+  const s = (S.ui.mbq || '').trim().toLowerCase(); if (!s) return '';
+  const all = D.bookings.filter(b => [b.reference, b.client_name, b.deaf_person_name, b.organisation, b.interpreter_name, b.coworker_name].some(v => String(v || '').toLowerCase().includes(s)));
+  const now = Date.now(), list = all.sort((a, b) => { const x = startOf(a), y = startOf(b), fx = !x || x >= now, fy = !y || y >= now; return fx !== fy ? (fx ? -1 : 1) : fx ? (x || 0) - (y || 0) : y - x; }).slice(0, 25);
+  return `<div class="card" style="margin-top:14px"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Bookings matching "${esc(S.ui.mbq)}"</h2><button class="sm sec" data-act="mb-find-clear">Close</button></div>
+    ${list.length ? `<table style="margin-top:8px"><tr><th>When</th><th>Client</th><th>Interpreter</th><th>Status</th><th></th></tr>${list.map(b => `<tr><td><b>${when(b)}</b><div class="muted small">${esc(b.reference)}</div></td><td>${esc(b.client_name || b.deaf_person_name || '–')}<div class="muted small">${esc(b.organisation || '')}</div></td><td>${esc(b.interpreter_name || '–')}${b.coworker_name ? '<div class="muted small">+ ' + esc(b.coworker_name) + '</div>' : ''}</td><td>${badge(b.status)}</td><td style="text-align:right"><button class="sm sec" data-act="mb-open" data-id="${b.id}">Manage</button></td></tr>`).join('')}</table>
+      ${all.length > list.length ? `<p class="muted small">Showing 25 of ${all.length}, coming up first. Type more to narrow it down.</p>` : ''}` : '<div class="empty">Nothing found. Try the reference, or part of a name.</div>'}</div>`;
+}
+function mbLogLine(l) {
+  const d = l.detail || {}, why = l.reason ? ' (' + (LOG_WHY[l.reason] || l.reason) + ')' : '';
+  const what = l.action === 'cancelled' ? 'Cancelled' + (d.series ? ' with the rest of the series' : '') + why + (Number(d.charge) ? ' · charge ' + gbp2d(d.charge) : '') + (Number(d.pay) ? ' · pay ' + gbp2d(d.pay) : '')
+    : l.action === 'restored' ? 'Put back' + (d.kept ? ' with ' + (d.people || []).join(' and ') : ', needs an interpreter')
+    : l.action === 'offer_removed' ? 'Took back the offer to ' + d.person
+    : l.action === 'offered_again' ? 'Offered again to ' + d.person
+    : l.action === 'person_removed' ? d.person + ' taken off' + why + (Number(d.pay) ? ' · paid ' + gbp2d(d.pay) : '') : label(l.action);
+  return `<tr><td class="small" style="white-space:nowrap">${new Date(l.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</td><td class="small">${esc(what)}${l.note ? `<div class="muted">${esc(l.note)}</div>` : ''}</td><td class="small">${esc(l.by_name || '')}</td></tr>`;
+}
+function mbCard(D) {
+  const M = S.ui.mb; if (!M) return '';
+  const b = D.bookings.find(x => x.id === M.id); if (!b) return '';
+  const past = startOf(b) && startOf(b) <= new Date(), over = endOf(b) && endOf(b) <= new Date(), closed = MB_CLOSED.includes(b.status), T = M.terms;
+  const people = [[b.interpreter_id, b.interpreter_name], [b.coworker_id, b.coworker_name]].filter(x => x[0]);
+  const offers = D.offers.filter(o => o.booking_id === b.id && o.status === 'sent');
+  const pn = id => { const p = D.interpreters.find(x => x.id === id); return p ? [p.first_name, p.last_name].filter(Boolean).join(' ') : 'Someone'; };
+  const chk = (id, text) => `<label class="small" style="display:block;margin-top:6px"><input type="checkbox" id="${id}" ${mbv(id) ? 'checked' : ''}> ${text}</label>`;
+  const box = inner => `<div class="msg" style="margin-top:12px">${inner.replace(/class="sec"/g, 'class="sec" style="background:#fff"')}</div>`;
+  let form = '';
+  if (M.mode === 'cancel') {
+    const why = mbv('mb-why'), rest = mbv('mb-scope') === 'rest' && b.series_id;
+    form = box(`<b>Cancel ${esc(b.reference)}</b>
+      <div class="row" style="margin-top:8px;gap:10px"><label class="small" style="max-width:100%">Why?<br><select id="mb-why" style="max-width:100%" data-change="mb-why"><option value="">Choose…</option>${CANCEL_WHY.map(([v, l]) => `<option value="${v}" ${why === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
+        ${b.series_id ? `<label class="small" style="max-width:100%">Which sessions?<br><select id="mb-scope" style="max-width:100%" data-change="mb-redraw"><option value="one">Just this one</option><option value="rest" ${rest ? 'selected' : ''}>This and every later one (stops the series)</option></select></label>` : ''}</div>
+      ${!why ? '' : !T ? '<p class="small muted">Checking charges…</p>' : T.failed ? '<p class="small" style="margin:8px 0 0">We couldn\'t check the charges for this booking. Close it and open it again before cancelling.</p>'
+        : rest ? `<div style="margin-top:6px">${chk('mb-charge', 'Charge the client for any session inside the late-cancellation window')}${chk('mb-payall', 'Pay the interpreter for those sessions')}</div>`
+        : T.late && (Number(T.charge) || T.pay.length) ? `<div style="margin-top:6px" class="small">${past ? 'The start time has passed' : `This is inside the ${T.hours}-hour late-cancellation window`}, so you choose:</div>
+          ${Number(T.charge) ? chk('mb-charge', `Charge the client ${gbp2d(T.charge)}`) : ''}${T.pay.map(p => chk('mb-pay-' + p.id, `Pay ${esc(p.name)} ${gbp2d(p.amount)}`)).join('')}`
+        : '<p class="small" style="margin:8px 0 0">No late-cancellation charge or pay applies.</p>'}
+      <label class="small" style="display:block;margin-top:8px">Note for the team (clients and interpreters don't see this)<br><input id="mb-note" value="${esc(mbv('mb-note'))}" maxlength="1000" style="width:100%;max-width:620px"></label>
+      <p class="small muted" style="margin:8px 0">${past && !rest ? 'The session time has passed, so no messages are sent.' : `The client${people.length ? ' and ' + people.map(p => esc(p[1])).join(' and ') + ' get' : ' gets'} a cancellation message.${offers.length ? ' Open offers are taken back.' : ''}`}</p>
+      <div class="row" style="gap:8px"><button class="mag" data-act="mb-cancel-go" ${why && T && !T.failed && !M.busy ? '' : 'disabled'}>${rest ? 'Cancel these sessions' : 'Cancel this booking'}</button><button class="sec" data-act="mb-mode">Keep the booking</button></div>`);
+  } else if (M.mode === 'remove') {
+    const who1 = people.find(p => p[0] === M.person), pay = who1 && T && T.late ? (T.pay || []).find(p => p.id === M.person) : null;
+    if (who1) form = box(`<b>Take ${esc(who1[1])} off ${esc(b.reference)}</b>
+      <div style="margin-top:8px"><label class="small">Why?<br><select id="mb-rwhy" style="max-width:100%"><option value="">Choose…</option><option value="pulled_out" ${mbv('mb-rwhy') === 'pulled_out' ? 'selected' : ''}>They can't do it any more</option><option value="swapped" ${mbv('mb-rwhy') === 'swapped' ? 'selected' : ''}>We want someone else</option></select></label></div>
+      ${pay ? chk('mb-rpay', `Pay them ${gbp2d(pay.amount)} for the short notice`) : ''}
+      ${chk('mb-tell', 'Tell the client now that we\'re finding someone else')}
+      <label class="small" style="display:block;margin-top:8px">Note for the team (clients and interpreters don't see this)<br><input id="mb-note" value="${esc(mbv('mb-note'))}" maxlength="1000" style="width:100%;max-width:620px"></label>
+      <p class="small muted" style="margin:8px 0">${esc(who1[1])} gets a message that they're off this job. The booking goes back to the Unfilled queue, where you can send offers or use <b>Assign now</b>. The client is told as soon as someone new is booked.</p>
+      <div class="row" style="gap:8px"><button class="mag" data-act="mb-remove-go" ${M.busy ? 'disabled' : ''}>Take them off</button><button class="sec" data-act="mb-mode">Keep them</button></div>`);
+  } else if (M.mode === 'undo') {
+    const names = people.map(p => esc(p[1])).join(' and ');
+    form = box(`<b>Put ${esc(b.reference)} back</b>
+      <p class="small" style="margin:6px 0">${Number(b.charge_total) || Number(b.interpreter_fee) ? 'Its late-cancellation charge and pay are removed. ' : ''}${past ? (people.length ? `The session time has passed, so it goes back with ${names} and they can send their timesheet. No messages are sent.` : 'The session time has passed and nobody was booked, so it can\'t be put back.')
+        : people.length ? `${names} ${people.length > 1 ? 'were' : 'was'} told it was cancelled, so check they can still do it. Everyone gets a new message.` : 'It goes back to the Unfilled queue, and the client gets a message.'}</p>
+      <div class="row" style="gap:8px">${people.length ? `<button class="mag" data-act="mb-undo-go" data-keep="1" ${M.busy ? 'disabled' : ''}>Put back with ${names}</button>` : ''}${past ? '' : `<button class="${people.length ? 'sec' : 'mag'}" data-act="mb-undo-go" ${M.busy ? 'disabled' : ''}>${people.length ? 'Put back, find someone else' : 'Put back'}</button>`}<button class="sec" data-act="mb-mode">Leave it cancelled</button></div>`);
+  }
+  const canRemove = ['requested', 'offered', 'unfilled', 'confirmed'].includes(b.status) && !over;
+  return `<div class="card" id="mb-card" style="margin:16px 0;scroll-margin-top:70px;border-color:#004899">
+    <div class="row" style="justify-content:space-between;align-items:flex-start"><div><h2 style="margin:0">${esc(b.reference)} · ${esc(b.client_name || b.deaf_person_name || '')} ${badge(b.status)}</h2>
+      <div class="muted small">${when(b)} · ${hrs(b.duration_minutes)} · ${svc(b.service)} · ${where(b)} · ${who(b)}${b.organisation ? ' · ' + esc(b.organisation) : ''}</div><div class="muted small">${esc(aboutLine(b))}</div></div>
+      <button class="sm sec" data-act="mb-close">Close</button></div>
+    ${b.status === 'cancelled' ? `<div class="small" style="margin-top:8px">Cancelled ${b.cancelled_at ? new Date(b.cancelled_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' }) : ''}${b.cancellation_reason ? ': ' + esc(b.cancellation_reason) : ''}${Number(b.charge_total) ? ` · late-cancellation charge ${gbp2d(b.charge_total)}` : ''}</div>` : ''}
+    <table style="margin-top:10px">${people.map(([id, nm]) => `<tr><td><b>${esc(nm || pn(id))}</b> <span class="b ${b.status === 'cancelled' ? '' : 'g'}">${b.status === 'cancelled' ? 'Was booked' : 'Booked'}</span></td><td style="text-align:right">${canRemove ? `<button class="sm sec" data-act="mb-mode" data-mode="remove" data-id="${id}">Take off this booking</button>` : ''}</td></tr>`).join('')}
+      ${offers.map(o => `<tr><td>${esc(pn(o.interpreter_id))} <span class="b bl">Offer sent</span></td><td style="text-align:right"><button class="sm sec" data-act="mb-offer-remove" data-id="${o.id}">Remove offer</button></td></tr>`).join('')}
+      ${!people.length && !offers.length ? '<tr><td class="muted small">Nobody booked and no open offers.</td></tr>' : ''}</table>
+    ${form || `<div class="row" style="margin-top:12px;gap:8px">${b.status === 'cancelled' ? '<button data-act="mb-mode" data-mode="undo">Undo the cancellation</button>' : closed ? `<span class="small muted">${b.status === 'timesheet_in' ? 'The timesheet is in, so this can\'t be cancelled. Send the timesheet back first if it didn\'t go ahead.' : 'This session is finished. Corrections go through Finance → Adjustments.'}</span>` : '<button class="sec" data-act="mb-mode" data-mode="cancel">Cancel booking</button>'}${OPEN(b) && !past ? `<button class="sec" data-act="mb-fill" data-id="${b.id}">Find someone</button>` : ''}</div>`}
+    ${M.log && M.log.length ? `<h3 style="font-size:13px;margin:16px 0 0">History</h3><table>${M.log.map(mbLogLine).join('')}</table>` : ''}</div>`;
+}
+async function MB_ACT(act, t) {
+  const D = D0(), M = S.ui.mb, b = M && D.bookings.find(x => x.id === M.id);
+  if (act === 'mb-find') { S.ui.mbq = (root.querySelector('#mb-q')?.value || '').trim(); return draw(); }
+  if (act === 'mb-find-clear') { S.ui.mbq = ''; return draw(); }
+  if (act === 'mb-open') return mbOpen(t.dataset.id);
+  if (act === 'mb-close') { S.ui.mb = null; return draw(); }
+  if (act === 'mb-fill') { S.ui.mb = null; S.ui.sel = t.dataset.id; S.ui.pick = {}; draw(); root.querySelector('.card .sel')?.scrollIntoView({ block: 'center' }); return; }
+  if (act === 'mb-offer-remove') {
+    const { data, error } = await sb.rpc('staff_remove_offer', { p_offer: t.dataset.id });
+    if (error) { flash(error.message, true); return load(); }
+    await load(); if (S.ui.mb) mbLoad(S.ui.mb.id);
+    return flash(`Offer to ${data} taken back. They can't accept it any more.`);
+  }
+  if (act === 'mb-reoffer') {
+    const { data, error } = await sb.rpc('staff_reoffer', { p_booking: S.ui.sel, p_person: t.dataset.id });
+    if (error) return flash(error.message, true);
+    delete S.ui.pick[t.dataset.id]; await load(); return flash(`Offered again to ${data}.`);
+  }
+  if (!b) return;
+  if (act === 'mb-mode') { M.mode = t.dataset.mode || null; M.person = t.dataset.id || null; if (!M.mode) M.vals = {}; return draw(); }
+  if (act === 'mb-redraw') return draw();
+  if (act === 'mb-why') { mbDefaults(); return draw(); }
+  const run = async (fn, args) => { M.busy = true; draw(); const r = await sb.rpc(fn, args); M.busy = false; if (r.error) { draw(); flash(r.error.message, true); return null; } M.mode = null; M.vals = {}; return r.data; };
+  if (act === 'mb-cancel-go') {
+    const why = mbv('mb-why'), rest = mbv('mb-scope') === 'rest' && !!b.series_id; if (!why) return flash('Choose why it is being cancelled.', true);
+    const p = { reason: why, note: mbv('mb-note'), scope: rest ? 'rest' : 'one', charge: !!mbv('mb-charge'), pay: rest ? !!mbv('mb-payall') : ((M.terms && M.terms.pay) || []).filter(x => mbv('mb-pay-' + x.id)).map(x => x.id) };
+    const r = await run('staff_cancel_booking', { p_booking: b.id, p }); if (!r) return;
+    S.ui.serEdit = null; await load(); mbLoad(b.id);
+    return flash(`${r.cancelled === 1 ? b.reference + ' is' : r.cancelled + ' sessions are'} cancelled.${Number(r.charge) ? ` Client charged ${gbp2d(r.charge)}.` : ' No charge to the client.'}${Number(r.pay) ? ` Interpreter pay ${gbp2d(r.pay)}.` : ''}`);
+  }
+  if (act === 'mb-remove-go') {
+    const why = mbv('mb-rwhy'), person = M.person; if (!why) return flash('Choose why they are coming off.', true);
+    const r = await run('staff_remove_person', { p_booking: b.id, p_person: person, p: { reason: why, note: mbv('mb-note'), pay: !!mbv('mb-rpay'), tell_client: !!mbv('mb-tell') } }); if (!r) return;
+    S.ui.sel = b.id; S.ui.pick = {}; await load(); mbLoad(b.id);
+    return flash(`${r.name} is off ${b.reference}.${Number(r.pay) ? ` They'll be paid ${gbp2d(r.pay)}.` : ''} It's in the Unfilled queue: choose Find someone.`);
+  }
+  if (act === 'mb-undo-go') {
+    const r = await run('staff_undo_cancel', { p_booking: b.id, p_keep: !!t.dataset.keep }); if (!r) return;
+    if (r.status !== 'confirmed') S.ui.sel = b.id;
+    await load(); mbLoad(b.id);
+    return flash(`${b.reference} is back${r.status === 'confirmed' ? ' and confirmed' : ' in the Unfilled queue'}.`);
+  }
 }

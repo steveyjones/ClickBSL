@@ -101,6 +101,12 @@ function content(m: any, b: any, cfg: any) {
   let subject = "", lead = "", sms = "";
   switch (m.kind) {
     case "requested":
+      if (m.detail?.reinstated) { // staff undid a cancellation and nobody is booked yet
+        subject = `Your booking is back on: ${b.reference}`;
+        lead = `Your booking for a ${pro} on ${when} was cancelled, but it's now back on. We'll confirm as soon as your ${pro} is booked.`;
+        sms = `ClickBSL: your booking for a ${pro} on ${when} (ref ${b.reference}) is back on. We'll confirm once your ${pro} is booked.`;
+        break;
+      }
       subject = `We've got your booking request (${b.reference})`;
       lead = `We've got your request for a ${pro} on ${when}. We'll confirm as soon as your ${pro} is booked.`;
       sms = `ClickBSL: we've got your request for a ${pro} on ${when} (ref ${b.reference}). We'll confirm once it's booked.`;
@@ -108,8 +114,8 @@ function content(m: any, b: any, cfg: any) {
     case "confirmed":
       if (isPro) { // an interpreter / CSW put straight on a job by the bookings team (Assign now)
         subject = `Job confirmed: ${date}`;
-        lead = `You're booked for this job with ${who} on ${when}. Thank you.`;
-        sms = `ClickBSL: you're booked for job ${b.reference} with ${who}, ${when}, ${where}.${link ? ` Join: ${link}` : ""}${b.ask_for ? ` Ask for ${b.ask_for}.` : ""}`;
+        lead = `${m.detail?.reinstated ? "This job was cancelled, but it's now back on. " : ""}You're booked for this job with ${who} on ${when}. Thank you.`;
+        sms = `ClickBSL: ${m.detail?.reinstated ? "a cancelled job is back on. You" : "you"}'re booked for job ${b.reference} with ${who}, ${when}, ${where}.${link ? ` Join: ${link}` : ""}${b.ask_for ? ` Ask for ${b.ask_for}.` : ""}`;
         break;
       }
       subject = `Booked: your ${pro} on ${date}`;
@@ -127,6 +133,12 @@ function content(m: any, b: any, cfg: any) {
         sms = `ClickBSL: ${b.reference} changed by the client (${changed}).`;
         break;
       }
+      if (m.detail?.finding) { // staff took the interpreter off; someone new isn't booked yet
+        subject = `Change to your booking: ${b.reference}`;
+        lead = `The ${pro} booked for ${when} can't do it now. We're finding you someone else and will confirm as soon as they're booked. Your booking still stands.`;
+        sms = `ClickBSL: the ${pro} for your booking on ${when} (ref ${b.reference}) has changed. We're finding someone else and will confirm soon.`;
+        break;
+      }
       if (m.detail?.reconfirm) {
         subject = isPro ? `Job changed, please accept again: ${b.reference}` : `Booking changed: ${b.reference}`;
         lead = isPro ? `The client has changed this job (${changed}). The new details are below. If you can still do it, please accept it again in your dashboard.`
@@ -141,8 +153,8 @@ function content(m: any, b: any, cfg: any) {
       break;
     case "cancelled":
       subject = m.detail?.removed ? `Job no longer yours: ${b.reference}` : `Cancelled: ${b.reference} on ${date}`;
-      lead = m.detail?.removed ? (m.detail?.changed ? `The client has changed this job (${changed}) and you're not free or covered for the new time, so you're no longer needed for it. Thank you for keeping the time free.` : `You're no longer needed for this job. Thank you for keeping the time free.`) : `This booking on ${when} has been cancelled.${!isPro && Number(b.charge_total) > 0 ? ` As it was cancelled at short notice, a late cancellation charge of £${Number(b.charge_total).toFixed(2)} applies, in line with our cancellation terms.` : ""}`;
-      sms = m.detail?.removed ? `ClickBSL: you're no longer needed for job ${b.reference} on ${when}.` : `ClickBSL: booking ${b.reference} on ${when} has been cancelled.`;
+      lead = m.detail?.removed ? (m.detail?.changed ? `The client has changed this job (${changed}) and you're not free or covered for the new time, so you're no longer needed for it. Thank you for keeping the time free.` : m.detail?.pulled_out ? `We've taken you off this job, as you can't do it any more. Thank you for letting us know.` : `You're no longer needed for this job. Thank you for keeping the time free.`) : `This booking on ${when} has been cancelled.${!isPro && Number(b.charge_total) > 0 ? ` As it was cancelled at short notice, a late cancellation charge of £${Number(b.charge_total).toFixed(2)} applies, in line with our cancellation terms.` : ""}`;
+      sms = m.detail?.removed ? (m.detail?.pulled_out ? `ClickBSL: we've taken you off job ${b.reference} on ${when}. Thank you for letting us know.` : `ClickBSL: you're no longer needed for job ${b.reference} on ${when}.`) : `ClickBSL: booking ${b.reference} on ${when} has been cancelled.`;
       break;
     default: { // reminder
       const mins = m.minutes_before ?? (m.hours_before ?? 0) * 60;
