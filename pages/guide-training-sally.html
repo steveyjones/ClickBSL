@@ -231,6 +231,7 @@ margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Montserrat,"Segoe U
     <li>Change <b>Sending</b> under Booking messages away from Test, or press <b>Send anyway</b> on a held message.</li>
     <li>Approve real timesheets, or edit real clients, interpreters or funding.</li>
     <li>Use "new caller" with a real person's email or phone.</li>
+    <li>Change the time or price, take someone off, or cancel a booking under <b>Manage</b> unless it's for a pretend client. Those buttons work on real bookings too.</li>
     <li>Switch on <b>Go online for BSL video calls</b> in Bookings, or <b>On-demand</b> in the Interpreter dashboard: real clients could call you. Practise live calls in the demo instead.</li>
     <li>In <b>Finance</b>, press anything that creates, sends, records, approves or saves. Finance is real money: look only.</li>
    </ul></div>
@@ -293,7 +294,7 @@ const M = [
    why:'This is where most of the day-to-day work happens: matching every request with the right interpreter, CSW or note-taker.',
    know:[
     ['The system suggests, you decide','Select a booking in the Unfilled queue and the right-hand card ranks who fits best, with reasons, clashes and anyone on time off or with expired documents greyed out.'],
-    ['Send offers, or Assign now','Send offers to a few people and the first to accept gets it. If someone has already said yes on the phone, use Assign now and note how they agreed.'],
+    ['Send offers, or Assign now','Send offers to a few people and the first to accept gets it. If someone has already said yes on the phone, use Assign now and note how they agreed. If plans change, press Manage on the booking to change the time, take someone off, or cancel it with a reason (and undo that if you need to). The Calendar tab shows every booking by day, week or month.'],
     ['A few rules are built in','Interpreter bookings over 1 hour need two interpreters (co-working). CSWs and note-takers work alone. Trainee interpreters (TSLI) can\'t be offered medical operations, mental health, legal or police work.'],
    ],
    tries:[
@@ -309,7 +310,7 @@ const M = [
    know:[
     ['Their own dashboard (and the app)','Interpreters see job offers, their schedule, timesheets due, time off, pay statements and documents.'],
     ['Documents must stay in date','NRCPD badge, DBS and insurance. The system reminds them at 60, 30, 7 and 0 days, and won\'t book anyone whose documents have run out.'],
-    ['The timesheet is what everything is paid from','After a session they send actual times and expenses. Bookings approves it (or sends it back with a reason). Approving prices the session for both the client and the interpreter.'],
+    ['The timesheet is what everything is paid from','After a session they send actual times and expenses. Bookings approves it (or sends it back with a reason). Approving prices the session for both the client and the interpreter. If the times turn out wrong, Bookings can correct them until the session is invoiced or in a pay run.'],
    ],
    tries:[
     { t:'See the clash and time-off warnings', w:'Interpreter dashboard → Bookings', m:'10 min', s:['In the Interpreter dashboard, under Time off, block a day next week.','In Bookings, make a booking for Tom Demo on that day.','Look for yourself in the matches. Then look for Sam Reid (demo).'], e:'You\'re greyed out with "Marked unavailable"; Sam is refused because his documents have run out.' },
@@ -324,7 +325,7 @@ const M = [
    know:[
     ['Who pays decides the invoice','Organisations, Access to Work, contracts or the client. Draft invoices are made on the 1st of the month (Access to Work on the 1st and 15th) and checked in Finance before they\'re sent from the CRM.'],
     ['Access to Work follows the award letter','Each client\'s award sets the hours and the hourly rate, including any out-of-hours rate, as you asked. The system warns when an award is running low or due for renewal.'],
-    ['Interpreters are paid by self-billing','We make their pay statement from approved timesheets, so they don\'t send us invoices. Margins are checked against the rate card when work is offered. Payments are recorded in Finance, never only in Xero.'],
+    ['Interpreters are paid by self-billing','We make their pay statement from approved timesheets, so they don\'t send us invoices. Margins are checked against the rate card when work is offered. Invoices are marked paid or void in Finance only; the CRM and Xero follow. An agreed one-off price goes on the booking itself, and only people with Finance access can set it.'],
    ],
    tries:[
     { t:'See what we\'re owed', w:'Finance', m:'15 min', s:['Open Finance and sign in.','On Overview look at Who owes us.','Open Access to Work and look at To chase. Check a few clients you know against Positive Signs\' own records.'], e:'The amounts and statuses match what you know. Note any invoice shown as unpaid that has been paid, or the other way round.' },
@@ -395,6 +396,8 @@ const G = [
  ['Unfilled queue','Bookings still waiting for someone, on the Bookings dashboard.'],
  ['Offer','A job sent to an interpreter to accept or decline.'],
  ['Assign now','Putting someone on a booking directly, when they\'ve already agreed.'],
+ ['Team note','A note on a booking that only staff can see, with who wrote it and when. Booking notes are different: the client and interpreter can see those.'],
+ ['One-off price','A price agreed for one booking instead of the usual rate. Needs Finance access and a reason. The client price can\'t change on Access to Work bookings.'],
  ['Timesheet','What an interpreter sends after a session: actual times, mileage and expenses.'],
  ['Self-billing','We make the interpreter\'s invoice for them from approved timesheets.'],
  ['Rate card','Our charge-out and pay rates for each service.'],
@@ -406,7 +409,7 @@ const G = [
  ['Xero','The accounts software. Invoices flow into it from the CRM.'],
  ['ClickBSL','Who we are. From 4 January all our interpreting, CSW and note-taking work runs as ClickBSL.'],
  ['Positive Signs (PS)','The name the work ran under before ClickBSL. You\'ll still see it on older records, invoices and emails.'],
- ['Late cancellation','Cancelling close to the session. It can still be charged.'],
+ ['Late cancellation','Cancelling close to the session. If the client cancels, it can still be charged. If we can\'t cover the booking, the client isn\'t charged.'],
 ];
 const K = 'cbsl-training-sally-v1';
 let st = {};
