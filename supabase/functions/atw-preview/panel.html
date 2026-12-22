@@ -1,0 +1,102 @@
+<style>
+#rv{position:fixed;inset:0;z-index:2147483000;overflow-y:auto;background:#f3f6fb;font-family:Montserrat,system-ui,sans-serif;color:#04193f;font-size:14px;line-height:1.45}
+#rv .top{position:sticky;top:0;z-index:5;background:#fff;border-bottom:3px solid #E6007E;padding:14px 28px;display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+#rv h1{font-size:19px;margin:0}#rv .wrap{max-width:1100px;margin:0 auto;padding:20px 24px 80px}
+#rv .card{background:#fff;border-radius:14px;box-shadow:0 2px 10px rgba(4,25,63,.06);padding:16px 20px;margin:0 0 12px}
+#rv .row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}#rv .grow{flex:1}
+#rv .b{display:inline-block;padding:2px 9px;border-radius:99px;font-size:11px;font-weight:700;background:#e9eef6}
+#rv .b.ok{background:#d9f5e5;color:#0c6b3a}#rv .b.warn{background:#fff1d6;color:#8a5a00}#rv .b.bad{background:#fde2e2;color:#9b1f1f}
+#rv button{font:inherit;font-weight:700;border:0;border-radius:10px;padding:8px 14px;cursor:pointer;background:#04193f;color:#fff}
+#rv button.sec{background:#e9eef6;color:#04193f}#rv button.mag{background:#E6007E}#rv button:disabled{opacity:.5;cursor:default}
+#rv a{color:#E6007E;font-weight:700}
+#rv table{width:100%;border-collapse:collapse;margin:10px 0}#rv th{text-align:left;font-size:12px;color:#5a6a85;padding:6px 4px}
+#rv td{padding:4px}#rv input{font:inherit;padding:6px 8px;border:1px solid #cfd8e6;border-radius:8px;width:100%;box-sizing:border-box}
+#rv input.n{width:90px;text-align:right}#rv .amt{text-align:right;white-space:nowrap;width:100px}
+#rv .muted{color:#5a6a85;font-size:12px}#rv .msg{margin-top:8px;font-weight:600}
+#rv .tot{font-weight:700}#rv .changed{color:#9b1f1f}
+</style>
+<div id="rv">
+  <div class="top"><h1>Access to Work invoices – review the new layout</h1><span class="grow"></span><label class="muted">I am <select id="rv-by" style="font:inherit;padding:6px 8px;border:1px solid #cfd8e6;border-radius:8px"><option value="">choose…</option><option>Sally</option><option>Sabrina</option><option>George</option><option>Steve</option></select></label><span id="rv-sum" class="muted"></span></div>
+  <div class="wrap">
+    <div class="card">
+      <p style="margin:0 0 6px"><b>What this is.</b> A one-off check of the Access to Work invoices already sent this month, in the simpler layout: one line per booking, hours × hourly rate, no times, no remote/on-site, and the cancellation policy at the bottom.</p>
+      <p style="margin:0 0 6px">For each invoice: open the <b>preview</b> to see exactly how it will look. Change any line here if needed and press <b>Save changes</b> (this only changes the preview). When it's right, press <b>Approve &amp; update live invoice</b> (Sally or Sabrina; choose your name at the top). The client's existing link then shows the new version, with the same invoice number. Nobody is emailed.</p>
+      <p class="muted" style="margin:0">You can change hours or rates. If the total changes, approving changes the amount the client owes on the same invoice, and you'll be asked to confirm the old and new totals first.</p>
+    </div>
+    <div id="rv-list"><div class="card">Loading…</div></div>
+  </div>
+</div>
+<script>
+(function () {
+  var FN = 'https://wkfdcfxutaqmapbdqrpg.supabase.co/functions/v1/atw-preview';
+  var KEY = (location.hash.match(/k=([^&]+)/) || [])[1] || '';
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+  var gbp = function (n) { return '£' + Number(n).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
+  var DATA = [];
+  async function call(body) {
+    var r = await fetch(FN, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-preview-key': KEY }, body: JSON.stringify(body) });
+    var j = await r.json().catch(function () { return {}; });
+    if (!r.ok || j.error) throw new Error(j.error || ('Error ' + r.status));
+    return j;
+  }
+  function sumOf(items) { return Math.round(items.reduce(function (s, it) { return s + Number(it.amount) * Number(it.qty); }, 0) * 100) / 100; }
+  function card(inv, i) {
+    var st = inv.approved ? '<span class="b ok">Approved ' + esc(inv.approved) + '</span>' : '<span class="b warn">To check</span>';
+    var rows = inv.items.map(function (it, k) {
+      return '<tr><td><input data-i="' + i + '" data-k="' + k + '" data-f="name" value="' + esc(it.name) + '"></td>' +
+        '<td><input class="n" data-i="' + i + '" data-k="' + k + '" data-f="qty" value="' + esc(it.qty) + '"></td>' +
+        '<td><input class="n" data-i="' + i + '" data-k="' + k + '" data-f="amount" value="' + esc(it.amount) + '"></td>' +
+        '<td class="amt" id="rv-a-' + i + '-' + k + '">' + gbp(it.qty * it.amount) + '</td></tr>';
+    }).join('');
+    return '<div class="card" id="rv-c-' + i + '"><div class="row"><b>' + esc(inv.payer) + '</b><span class="muted">INV-' + esc(inv.number) + '</span>' + st +
+      '<span class="grow"></span><a href="https://pages.clickbsl.com/invoice/' + esc(inv.preview) + '" target="_blank">Preview (new layout)</a>' +
+      '<a href="https://pages.clickbsl.com/invoice/' + esc(inv.live) + '" target="_blank">Current invoice</a></div>' +
+      '<table><thead><tr><th>Line</th><th style="text-align:right">Hours / qty</th><th style="text-align:right">Rate £</th><th style="text-align:right">Amount</th></tr></thead><tbody>' + rows + '</tbody></table>' +
+      '<div class="row"><span class="tot" id="rv-t-' + i + '">Total ' + gbp(sumOf(inv.items)) + '</span><span class="muted">(sent total ' + gbp(inv.total_live) + ')</span><span class="grow"></span>' +
+      '<button class="sec" data-save="' + i + '">Save changes</button><button class="mag" data-ok="' + i + '">Approve &amp; update live invoice</button></div>' +
+      '<div class="msg" id="rv-m-' + i + '"></div></div>';
+  }
+  function render() {
+    var done = DATA.filter(function (d) { return d.approved; }).length;
+    document.getElementById('rv-sum').textContent = done + ' of ' + DATA.length + ' approved';
+    document.getElementById('rv-list').innerHTML = DATA.map(card).join('') || '<div class="card">Nothing to review.</div>';
+  }
+  function retotal(i) {
+    var inv = DATA[i], t = sumOf(inv.items), el = document.getElementById('rv-t-' + i);
+    el.textContent = 'Total ' + gbp(t) + (Math.abs(t - inv.total_live) > 0.005 ? ' – differs from the sent total' : '');
+    el.className = 'tot' + (Math.abs(t - inv.total_live) > 0.005 ? ' changed' : '');
+  }
+  function msg(i, t, bad) { var m = document.getElementById('rv-m-' + i); m.textContent = t; m.style.color = bad ? '#9b1f1f' : '#0c6b3a'; }
+  document.addEventListener('input', function (e) {
+    var d = e.target.dataset; if (d.i == null) return;
+    var it = DATA[d.i].items[d.k]; it[d.f] = d.f === 'name' ? e.target.value : Number(e.target.value);
+    document.getElementById('rv-a-' + d.i + '-' + d.k).textContent = gbp(Number(it.qty) * Number(it.amount));
+    DATA[d.i].dirty = true; retotal(d.i);
+  });
+  document.addEventListener('click', async function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    var i = b.dataset.save != null ? b.dataset.save : b.dataset.ok; if (i == null) return;
+    var inv = DATA[i]; b.disabled = true;
+    try {
+      if (b.dataset.save != null || inv.dirty) {
+        msg(i, 'Saving…'); var u = await call({ action: 'update', id: inv.preview, items: inv.items }); inv.dirty = false;
+        msg(i, 'Preview saved (total ' + gbp(u.total) + '). Open the preview to check it.');
+      }
+      if (b.dataset.ok != null) {
+        var by = document.getElementById('rv-by').value;
+        if (!by) { msg(i, 'Choose your name at the top first.', true); b.disabled = false; return; }
+        var nt = sumOf(inv.items), ch = Math.abs(nt - inv.total_live) > 0.005;
+        if (!confirm('Update the live invoice INV-' + inv.number + ' for ' + inv.payer + ' to this version?' + (ch ? '\n\nThe total will change from ' + gbp(inv.total_live) + ' to ' + gbp(nt) + ' (' + (nt > inv.total_live ? '+' : '-') + gbp(Math.abs(nt - inv.total_live)) + ').' : '\n\nThe total stays ' + gbp(nt) + '.') + '\n\nThe client\'s link will show it straight away. Nobody is emailed.')) { b.disabled = false; return; }
+        msg(i, 'Updating the live invoice…'); var r = await call({ action: 'approve', id: inv.preview, by: by });
+        inv.approved = r.approved; inv.total_live = Number(r.total); render(); msg(i, 'Done. The live invoice now shows the new layout' + (Math.abs(Number(r.total) - r.was) > 0.005 ? ', total ' + gbp(r.total) + ' (was ' + gbp(r.was) + ').' : '.'));
+      }
+    } catch (err) { msg(i, err.message, true); }
+    b.disabled = false;
+  });
+  (async function () {
+    if (!KEY) { document.getElementById('rv-list').innerHTML = '<div class="card">This link is missing its key. Please use the full link you were sent.</div>'; return; }
+    try { DATA = (await call({ action: 'review_list' })).invoices; render(); }
+    catch (err) { document.getElementById('rv-list').innerHTML = '<div class="card">Couldn\'t load the invoices: ' + esc(err.message) + '</div>'; }
+  })();
+})();
+</script>
