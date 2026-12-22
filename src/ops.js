@@ -172,7 +172,7 @@ function VIEW(D) {
           ${(t.expenses || []).length ? '<div>' + t.expenses.map(e => esc(label(e.kind)) + ' ' + gbp2(e.amount) + (e.receipt_path && D.receiptUrls[e.receipt_path] ? ` <a href="${esc(D.receiptUrls[e.receipt_path])}" target="_blank" rel="noopener">receipt</a>` : e.receipt_path ? '' : ' <span class="muted">(no receipt)</span>')).join(' · ') + '</div>' : ''}
           <div>Client <b>${gbp2(qt.charge)}</b> · Interpreter <b>${gbp2(qt.payout)}</b>${qt.charge ? ` · margin ${gbp2(qt.charge - qt.payout)}` : ''}</div>
           ${t.notes ? `<div class="muted">Note: ${esc(t.notes)}</div>` : ''}${t.client_note ? `<div class="muted">Client: ${esc(t.client_note)}</div>` : ''}
-          <div class="row" style="margin-top:6px"><button class="sm sec" data-act="ts-link" data-id="${t.id}">Copy client confirm link</button><button class="sm sec" data-act="ts-reject" data-id="${t.id}">Send back</button>${t.status === 'disputed' ? `<button class="sm" data-act="ts-resolve" data-id="${t.id}">Mark resolved</button>` : ''}</div></div>`; }).join('') : `<div class="small muted">Sent before itemised timesheets: ${hrs(b.actual_minutes)} worked.</div>`}
+          <div class="row" style="margin-top:6px"><button class="sm sec" data-act="ts-link" data-id="${t.id}">Copy client confirm link</button><button class="sm sec" data-act="ts-reject" data-id="${t.id}">Send back</button><button class="sm sec" data-act="mb-open" data-id="${b.id}" data-mode="worked">Change times</button>${t.status === 'disputed' ? `<button class="sm" data-act="ts-resolve" data-id="${t.id}">Mark resolved</button>` : ''}</div></div>`; }).join('') : `<div class="small muted">Sent before itemised timesheets: ${hrs(b.actual_minutes)} worked.</div>`}
       </div>`; }).join('') + `<p class="muted small">Approving posts the client charge and interpreter pay to the ledger and takes the charge off the client's funding. Rates: ${esc(rc.version || 'rate card')}.</p>` : '<div class="empty">No timesheets waiting.</div>'}</div>
   </div>
   <div class="card" style="margin-top:16px"><h2>Confirmed, next 14 days</h2>${upcoming.length ? `<table><tr><th>When</th><th>Client</th><th>Interpreter</th><th>Type</th><th>Where</th><th>Status</th><th></th></tr>
@@ -977,13 +977,15 @@ function mbOpen(id, mode, vals) {
   root.querySelector('#mb-card')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
 }
 async function mbLoad(id) {
-  const [log, terms, ledger, est] = await Promise.all([
+  const [log, terms, ledger, est, prices, sheets] = await Promise.all([
     sb.from('booking_log').select('*').eq('booking_id', id).order('at', { ascending: false }).limit(50).then(r => r.data || [], () => []),
     sb.rpc('staff_cancel_preview', { p_booking: id }).then(r => r.error ? { failed: true } : r.data || {}, () => ({ failed: true })),
     sb.from('ledger_entries').select('entry_type,amount,status,description,person_id').eq('booking_id', id).neq('status', 'void').order('created_at').then(r => r.data || [], () => []),
-    sb.rpc('booking_estimate', { p_booking: id }).then(r => Array.isArray(r.data) ? r.data : [], () => [])]);
+    sb.rpc('booking_estimate', { p_booking: id }).then(r => Array.isArray(r.data) ? r.data : [], () => []),
+    sb.from('booking_prices').select('*').eq('booking_id', id).then(r => r.data || [], () => []),
+    sb.from('timesheets').select('id,interpreter_id,start_time,end_time,break_minutes,worked_minutes,status').eq('booking_id', id).neq('status', 'rejected').order('submitted_at').then(r => r.data || [], () => [])]);
   const M = S.ui.mb; if (!M || M.id !== id) return;
-  mbKeep(); const first = !M.terms; Object.assign(M, { log, terms, ledger, est }); if (first && mbv('mb-why')) mbDefaults(); draw();
+  mbKeep(); const first = !M.terms; Object.assign(M, { log, terms, ledger, est, prices, sheets }); if (first && mbv('mb-why')) mbDefaults(); draw();
 }
 // ticks follow the reason until someone changes them
 function mbDefaults() {
@@ -1006,7 +1008,10 @@ function mbLogLine(l) {
     : l.action === 'restored' ? 'Put back' + (d.kept ? ' with ' + (d.people || []).join(' and ') : ', needs an interpreter')
     : l.action === 'offer_removed' ? 'Took back the offer to ' + d.person
     : l.action === 'offered_again' ? 'Offered again to ' + d.person
-    : l.action === 'person_removed' ? d.person + ' taken off' + why + (Number(d.pay) ? ' · paid ' + gbp2d(d.pay) : '') : label(l.action);
+    : l.action === 'person_removed' ? d.person + ' taken off' + why + (Number(d.pay) ? ' · paid ' + gbp2d(d.pay) : '')
+    : l.action === 'time_changed' ? `Moved from ${d.from} to ${d.to}` + ((d.asked || []).length ? ' · asked ' + d.asked.join(' and ') + ' to accept again' : '')
+    : l.action === 'worked_changed' ? `${d.person || 'Interpreter'}'s worked time changed from ${d.from} to ${d.to} · charge ${gbp2d(d.charge)} · pay ${gbp2d(d.pay)}`
+    : l.action === 'price_set' ? `${d.side === 'pay' ? 'Pay for ' + (d.person || 'interpreter') : 'Client price'} ${d.amount == null ? 'put back to the normal rate' : 'set to ' + gbp2d(d.amount)}${d.was != null ? ' (was ' + gbp2d(d.was) + ')' : ''}` : label(l.action);
   return `<tr><td class="small" style="white-space:nowrap">${new Date(l.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</td><td class="small">${esc(what)}${l.note ? `<div class="muted">${esc(l.note)}</div>` : ''}</td><td class="small">${esc(l.by_name || '')}</td></tr>`;
 }
 function mbCard(D) {
@@ -1049,8 +1054,14 @@ function mbCard(D) {
         : people.length ? `${names} ${people.length > 1 ? 'were' : 'was'} told it was cancelled, so check they can still do it. Everyone gets a new message.` : 'It goes back to the Unfilled queue, and the client gets a message.'}</p>
       <div class="row" style="gap:8px">${people.length ? `<button class="mag" data-act="mb-undo-go" data-keep="1" ${M.busy ? 'disabled' : ''}>Put back with ${names}</button>` : ''}${past ? '' : `<button class="${people.length ? 'sec' : 'mag'}" data-act="mb-undo-go" ${M.busy ? 'disabled' : ''}>${people.length ? 'Put back, find someone else' : 'Put back'}</button>`}<button class="sec" data-act="mb-mode">Leave it cancelled</button></div>`);
   }
+  if (M.mode === 'time') form = box(mbTimeForm(b, people, offers, chk));
+  if (M.mode === 'worked') form = box(mbWorkedForm(b, M, pn));
+  if (M.mode === 'price') form = box(mbPriceForm(b, D, M, people, offers, pn));
   const hist = (M.log || []).filter(l => l.action !== 'note');
   const canRemove = ['requested', 'offered', 'unfilled', 'confirmed'].includes(b.status) && !over;
+  const more = (canRemove && !past && b.service !== 'on_demand' ? '<button class="sec" data-act="mb-mode" data-mode="time">Change date or time</button>' : '')
+    + (['timesheet_in', 'completed'].includes(b.status) && (M.sheets || []).length ? '<button class="sec" data-act="mb-mode" data-mode="worked">Change worked times</button>' : '')
+    + (isFin() && !['cancelled', 'invoiced', 'paid'].includes(b.status) ? '<button class="sec" data-act="mb-mode" data-mode="price">Change price</button>' : '');
   return `<div class="card" id="mb-card" style="margin:16px 0;scroll-margin-top:70px;border-color:#004899">
     <div class="row" style="justify-content:space-between;align-items:flex-start"><div><h2 style="margin:0">${esc(b.reference)} · ${esc(b.client_name || b.deaf_person_name || '')} ${badge(b.status)}</h2>
       <div class="muted small">${when(b)} · ${hmin(b.duration_minutes)} · ${svc(b.service)} · ${where(b)} · ${who(b)}${b.organisation ? ' · ' + esc(b.organisation) : ''}</div><div class="muted small">${esc(aboutLine(b))}</div></div>
@@ -1059,9 +1070,53 @@ function mbCard(D) {
     <table style="margin-top:10px">${people.map(([id, nm]) => `<tr><td><b>${esc(nm || pn(id))}</b> <span class="b ${b.status === 'cancelled' ? '' : 'g'}">${b.status === 'cancelled' ? 'Was booked' : 'Booked'}</span></td><td style="text-align:right">${canRemove ? `<button class="sm sec" data-act="mb-mode" data-mode="remove" data-id="${id}">Take off this booking</button>` : ''}</td></tr>`).join('')}
       ${offers.map(o => `<tr><td>${esc(pn(o.interpreter_id))} <span class="b bl">Offer sent</span></td><td style="text-align:right"><button class="sm sec" data-act="mb-offer-remove" data-id="${o.id}">Remove offer</button></td></tr>`).join('')}
       ${!people.length && !offers.length ? '<tr><td class="muted small">Nobody booked and no open offers.</td></tr>' : ''}</table>
-    ${form || `<div class="row" style="margin-top:12px;gap:8px">${b.status === 'cancelled' ? '<button data-act="mb-mode" data-mode="undo">Undo the cancellation</button>' : closed ? `<span class="small muted">${b.status === 'timesheet_in' ? 'The timesheet is in, so this can\'t be cancelled. Send the timesheet back first if it didn\'t go ahead.' : 'This session is finished. Corrections go through Finance → Adjustments.'}</span>` : '<button class="sec" data-act="mb-mode" data-mode="cancel">Cancel booking</button>'}${OPEN(b) && !past ? `<button class="sec" data-act="mb-fill" data-id="${b.id}">Find someone</button>` : ''}<button class="sec" data-act="nb-copy" data-id="${b.id}">Copy this booking</button></div>`}
+    ${form || `<div class="row" style="margin-top:12px;gap:8px">${b.status === 'cancelled' ? '<button data-act="mb-mode" data-mode="undo">Undo the cancellation</button>' : closed ? `<span class="small muted">${b.status === 'timesheet_in' ? 'The timesheet is in, so this can\'t be cancelled. Send the timesheet back first if it didn\'t go ahead.' : b.status === 'completed' ? 'This session is approved. Times and prices can change until it\'s invoiced or in a pay run. After that, use Finance → Adjustments.' : 'This session is invoiced. Corrections go through Finance → Adjustments.'}</span>` : '<button class="sec" data-act="mb-mode" data-mode="cancel">Cancel booking</button>'}${OPEN(b) && !past ? `<button class="sec" data-act="mb-fill" data-id="${b.id}">Find someone</button>` : ''}${more}<button class="sec" data-act="nb-copy" data-id="${b.id}">Copy this booking</button></div>`}
     ${mbDetails(b, D)}${mbNotes(M)}
     ${hist.length ? `<h3 style="font-size:13px;margin:16px 0 0">History</h3><table>${hist.map(mbLogLine).join('')}</table>` : ''}</div>`;
+}
+// ---- Changing times and one-off prices (supabase/migrations/times_prices.sql) ----
+const isFin = () => (S.me?.roles || []).some(x => ['finance', 'admin'].includes(x));
+const mbVal = (id, d) => { const M = S.ui.mb; return M.vals && M.vals[id] != null ? M.vals[id] : d == null ? '' : d; };
+const mbNote = hint => `<label class="small" style="display:block;margin-top:8px">${hint}<br><input id="mb-note" value="${esc(mbv('mb-note'))}" maxlength="500" style="width:100%;max-width:620px"></label>`;
+function mbTimeForm(b, people, offers, chk) {
+  const names = people.map(p => esc(p[1])).join(' and '), len = Number(mbVal('mb-len', b.duration_minutes || 60));
+  const lens = NB_LEN.some(x => x[0] === b.duration_minutes) ? NB_LEN : [...NB_LEN, [b.duration_minutes, hmin(b.duration_minutes)]].sort((x, y) => x[0] - y[0]);
+  return `<b>Change the date or time of ${esc(b.reference)}</b>
+    <div class="row" style="margin-top:8px;gap:10px"><label class="small">Date<br><input id="mb-date" type="date" value="${esc(mbVal('mb-date', b.start_date))}"></label><label class="small">Start time<br><input id="mb-start" type="time" value="${esc(mbVal('mb-start', String(b.start_time || '').padStart(5, '0')))}"></label>
+      <label class="small">Length<br><select id="mb-len" data-change="mb-redraw">${lens.map(([v, l]) => `<option value="${v}" ${len === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label></div>
+    ${len > 60 && b.support_type === 'interpreter' && (b.interpreters_needed || 1) < 2 ? '<p class="small" style="margin:8px 0 0">Over an hour usually needs two interpreters. This booking is set up for one.</p>' : ''}
+    ${people.length ? `<div style="margin-top:4px">${chk('mb-keep', `${names} ${people.length > 1 ? 'have' : 'has'} already agreed to the new time`)}</div>` : ''}
+    ${mbNote('Note for the team (clients and interpreters don\'t see this)')}
+    <p class="small muted" style="margin:8px 0">${people.length ? (mbv('mb-keep') ? `The booking stays confirmed, and the client and ${names} get a message with the new time.` : `${names} ${people.length > 1 ? 'are' : 'is'} asked to accept again, and the booking isn't confirmed until they do. The client is told we're checking.`) : 'The client gets a message with the new time.'}${offers.length ? ' Open offers go out again with the new time.' : ''}${b.series_id ? ' Only this session moves, not the rest of the series.' : ''}</p>
+    <div class="row" style="gap:8px"><button class="mag" data-act="mb-time-go" ${S.ui.mb.busy ? 'disabled' : ''}>Save the new time</button><button class="sec" data-act="mb-mode">Leave it as it is</button></div>`;
+}
+// what the form starts with: the times on the timesheet, or the booked start plus the minutes worked
+function mbWorked(b, t) {
+  const m = calMins(b) ?? 540, end = (m + t.worked_minutes + (t.break_minutes || 0)) % 1440, hh = x => String(Math.floor(x / 60)).padStart(2, '0') + ':' + String(x % 60).padStart(2, '0');
+  return [t.start_time || hh(m), t.end_time || hh(end), t.break_minutes || 0];
+}
+function mbWorkedForm(b, M, pn) {
+  const list = M.sheets || [], t = list.find(x => x.id === mbVal('mb-ts', '')) || list[0]; if (!t) return '<span class="small muted">Loading…</span>';
+  const [s, e, brk] = mbWorked(b, t);
+  return `<b>Change the worked times for ${esc(b.reference)}</b>
+    <div class="row" style="margin-top:8px;gap:10px">${list.length > 1 ? `<label class="small">Whose?<br><select id="mb-ts" data-change="mb-ts">${list.map(x => `<option value="${x.id}" ${x.id === t.id ? 'selected' : ''}>${esc(pn(x.interpreter_id))}</option>`).join('')}</select></label>` : ''}
+      <label class="small">Started<br><input id="mb-ws" type="time" value="${esc(mbVal('mb-ws', s))}"></label><label class="small">Finished<br><input id="mb-we" type="time" value="${esc(mbVal('mb-we', e))}"></label><label class="small">Break (minutes)<br><input id="mb-wb" type="number" min="0" step="5" value="${esc(mbVal('mb-wb', brk))}" style="width:110px"></label></div>
+    ${mbNote('Why? For the team, for example "stayed 30 minutes longer"')}
+    <p class="small muted" style="margin:8px 0">${list.length > 1 ? 'Each interpreter\'s times are changed separately. ' : ''}The charge and the pay are worked out again.${b.status === 'completed' ? ' The ledger is corrected too.' : t.status === 'confirmed' ? ' The client had confirmed the old times, so they\'ll need to confirm these.' : ''} Nobody gets a message, so let the interpreter know.</p>
+    <div class="row" style="gap:8px"><button class="mag" data-act="mb-worked-go" data-id="${t.id}" ${M.busy ? 'disabled' : ''}>Save the worked times</button><button class="sec" data-act="mb-mode">Leave them as they are</button></div>`;
+}
+function mbPriceForm(b, D, M, people, offers, pn) {
+  const f = D.funding.find(x => x.id === b.funding_id) || D.funding.find(x => x.holder_id && x.holder_id === b.client_id && ['active', 'low'].includes(x.status)), atw = b.funding_type === 'atw' || (f && f.funding_type === 'atw');
+  const ids = [...new Set([...people.map(p => p[0]), ...offers.map(o => o.interpreter_id)])].filter(id => (D.interpreters.find(x => x.id === id) || {}).employment !== 'employed');
+  const opts = [...(atw ? [] : [['charge', 'What the client pays']]), ...ids.map(id => ['pay:' + id, 'What ' + pn(id) + ' is paid'])], cur = opts.some(o => o[0] === mbv('mb-pw')) ? mbv('mb-pw') : (opts[0] || [''])[0];
+  const now = (M.prices || []).find(x => cur === (x.side === 'pay' ? 'pay:' + x.person_id : 'charge'));
+  if (!opts.length) return `<b>Change the price of ${esc(b.reference)}</b><p class="small" style="margin:8px 0">${atw ? 'Access to Work bookings are always charged at the award letter rate, and nobody is booked yet whose pay could change.' : 'There\'s nothing to change yet.'}</p><button class="sec" data-act="mb-mode">Close</button>`;
+  return `<b>Agree a one-off price for ${esc(b.reference)}</b>
+    <div class="row" style="margin-top:8px;gap:10px"><label class="small" style="max-width:100%">Which price?<br><select id="mb-pw" data-change="mb-pw" style="max-width:100%">${opts.map(([v, l]) => `<option value="${v}" ${v === cur ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
+      <label class="small">Total for the session (£)<br><input id="mb-pa" type="number" min="0" step="0.01" value="${esc(mbVal('mb-pa', now ? now.amount : ''))}" style="width:150px"></label></div>
+    ${mbNote('Reason (needed, only staff see it)')}
+    <p class="small muted" style="margin:8px 0">This replaces the normal rate for this booking only, whatever time is worked. ${cur === 'charge' && (b.interpreters_needed || 1) > 1 ? 'It covers all the interpreters together. ' : ''}Mileage, travel and expenses are still added.${atw ? ' The client\'s price can\'t change, because Access to Work is always charged at the award letter rate.' : ''}</p>
+    <div class="row" style="gap:8px"><button class="mag" data-act="mb-price-go" data-id="${cur}" ${M.busy ? 'disabled' : ''}>Save this price</button>${now ? `<button class="sec" data-act="mb-price-go" data-id="${cur}" data-off="1" ${M.busy ? 'disabled' : ''}>Go back to the normal rate</button>` : ''}<button class="sec" data-act="mb-mode">Leave it as it is</button></div>`;
 }
 // who, where and what it costs: actual ledger lines once there are any, otherwise the rate card estimate
 function mbDetails(b, D) {
@@ -1074,7 +1129,7 @@ function mbDetails(b, D) {
   const money = L.length ? L.map(l => row(KIND[l.entry_type] || label(l.entry_type), `${l.entry_type === 'minutes_used' ? '' : `<b>${gbp2d(l.amount)}</b> `}${esc(l.description || pn(l.person_id))} <span class="b">${esc(label(l.status))}</span>`)).join('')
     : b.status === 'cancelled' ? row('Charge', 'Nothing charged')
     : !M.est ? row('Charge', '<span class="muted">Loading…</span>')
-    : e0 ? row('Charge', `<b>${gbp2d(e0.charge * n)}</b> estimate${n > 1 ? ` (${gbp2d(e0.charge)} for each of ${n})` : ''} <span class="muted">${esc(e0.customer_card || '')}${e0.premium ? ', ' + esc(e0.premium) + ' premium' : ''}</span>`)
+    : e0 ? row('Charge', `<b>${gbp2d(((M.prices || []).find(x => x.side === 'charge') || { amount: e0.charge * n }).amount)}</b> estimate${n > 1 ? ` (${gbp2d(e0.charge)} for each of ${n})` : ''} <span class="muted">${esc(e0.customer_card || '')}${e0.premium ? ', ' + esc(e0.premium) + ' premium' : ''}</span>`)
       + E.filter(x => x.person_id).map(x => row('Pay', `<b>${gbp2d(Number(x.internal_cost) > 0 ? x.internal_cost : x.pay)}</b> estimate, ${esc(pn(x.person_id))}${Number(x.internal_cost) > 0 ? ' (employed: cost, not pay)' : ''}`)).join('') : row('Charge', 'Not available');
   const free = f ? fundAvail(f) : null, left = free == null ? '' : ` · ${f.award_amount != null ? gbp2d(free) : num(free) + ' min'} free`;
   return `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px 24px;margin-top:14px"><div><h3 style="font-size:13px;margin:0">Details</h3><table>
@@ -1082,6 +1137,7 @@ function mbDetails(b, D) {
       ${row('Address', b.service === 'onsite' ? esc([b.address, b.town, b.postcode].filter(Boolean).join(', ')) : '')}${row('Ask for', esc(b.ask_for || ''))}${row('Link', b.service === 'onsite' ? '' : link)}
       ${row('Booking notes', b.notes ? `${esc(b.notes)}<div class="muted">Not private: the client and interpreter can see booking notes.</div>` : '')}</table></div>
     <div><h3 style="font-size:13px;margin:0">Billing</h3><table>${money}
+      ${(M.prices || []).map(x => row(x.side === 'pay' ? 'Agreed pay' : 'Agreed price', `<b>${gbp2d(x.amount)}</b>${x.side === 'pay' ? ' for ' + esc(pn(x.person_id)) : ''} <span class="muted">instead of the normal rate. ${esc(x.reason)} (${esc(x.set_by_name || 'Staff')}, ${noteAt(x.set_at)})</span>`)).join('')}
       ${row('Paid by', f ? `${esc(f.reference)} · ${esc(label(f.funding_type))}${left}` : esc(b.funding_type ? label(b.funding_type) : 'No funding linked'))}${row('PO number', esc(b.po_number || ''))}</table></div></div>`;
 }
 const noteAt = d => new Date(d).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
@@ -1096,7 +1152,7 @@ async function MB_ACT(act, t) {
   const D = D0(), M = S.ui.mb, b = M && D.bookings.find(x => x.id === M.id);
   if (act === 'mb-find') { S.ui.mbq = (root.querySelector('#mb-q')?.value || '').trim(); return draw(); }
   if (act === 'mb-find-clear') { S.ui.mbq = ''; return draw(); }
-  if (act === 'mb-open') return mbOpen(t.dataset.id);
+  if (act === 'mb-open') return mbOpen(t.dataset.id, t.dataset.mode);
   if (act === 'mb-close') { S.ui.mb = null; return draw(); }
   if (act === 'mb-fill') { S.ui.mb = null; S.ui.tab = ''; S.ui.sel = t.dataset.id; S.ui.pick = {}; draw(); root.querySelector('.card .sel')?.scrollIntoView({ block: 'center' }); return; }
   if (act === 'mb-offer-remove') {
@@ -1135,6 +1191,29 @@ async function MB_ACT(act, t) {
     const r = await run('staff_remove_person', { p_booking: b.id, p_person: person, p: { reason: why, note: mbv('mb-note'), pay: why === 'swapped' && !!mbv('mb-rpay'), tell_client: !!mbv('mb-tell') } }); if (!r) return;
     S.ui.sel = b.id; S.ui.pick = {}; await load(); mbLoad(b.id);
     return flash(`${r.name} is off ${b.reference}.${Number(r.pay) ? ` They'll be paid ${gbp2d(r.pay)}.` : ''} It's in the Unfilled queue: choose Find someone.`);
+  }
+  if (act === 'mb-ts') { ['mb-ws', 'mb-we', 'mb-wb'].forEach(k => delete M.vals[k]); return draw(); }
+  if (act === 'mb-pw') { delete M.vals['mb-pa']; return draw(); }
+  if (act === 'mb-time-go') {
+    if (!mbv('mb-date') || !mbv('mb-start')) return flash('Choose a date and a start time.', true);
+    const r = await run('staff_change_time', { p_booking: b.id, p: { start_date: mbv('mb-date'), start_time: mbv('mb-start'), duration_minutes: Number(mbv('mb-len')), keep: !!mbv('mb-keep'), note: mbv('mb-note') } }); if (!r) return;
+    if (S.ui.est) delete S.ui.est[b.id];
+    await load(); mbLoad(b.id);
+    return flash(`${b.reference} moved.${r.asked.length ? ` ${r.asked.join(' and ')} asked to accept again.` : ''}${r.resent ? ` ${r.resent} open offer${r.resent > 1 ? 's' : ''} sent again.` : ''}${r.dropped.length ? ` The offer to ${r.dropped.join(' and ')} couldn't go out again, so check it.` : ''}`);
+  }
+  if (act === 'mb-worked-go') {
+    const r = await run('staff_change_worked', { p_ts: t.dataset.id, p: { start_time: mbv('mb-ws'), end_time: mbv('mb-we'), break_minutes: mbv('mb-wb') || '0', note: mbv('mb-note') } }); if (!r) return;
+    await load(); mbLoad(b.id);
+    return flash(`Now ${hmin(r.worked)} worked and ${hmin(r.billed)} billed: charge ${gbp2d(r.charge)}, pay ${gbp2d(r.pay)}.`);
+  }
+  if (act === 'mb-price-go') {
+    const [side, person] = t.dataset.id.split(':'), off = !!t.dataset.off, amount = mbv('mb-pa');
+    if (!off && amount === '') return flash('Enter the total for the session.', true);
+    if (!off && mbv('mb-note').trim().length < 5) return flash('Give a reason: it goes in the history.', true);
+    const r = await run('staff_set_price', { p_booking: b.id, p: { side, person: person || null, amount: off ? null : amount, reason: mbv('mb-note') } }); if (r === null && S.ui.mb.mode) return;
+    if (S.ui.est) delete S.ui.est[b.id];
+    await load(); mbLoad(b.id);
+    return flash(off ? 'Back to the normal rate.' : 'One-off price saved.');
   }
   if (act === 'mb-undo-go') {
     const r = await run('staff_undo_cancel', { p_booking: b.id, p_keep: !!t.dataset.keep }); if (!r) return;

@@ -141,7 +141,7 @@ function content(m: any, b: any, cfg: any) {
       }
       if (m.detail?.reconfirm) {
         subject = isPro ? `Job changed, please accept again: ${b.reference}` : `Booking changed: ${b.reference}`;
-        lead = isPro ? `The client has changed this job (${changed}). The new details are below. If you can still do it, please accept it again in your dashboard.`
+        lead = isPro ? `${m.detail?.staff ? "This job has changed" : "The client has changed this job"} (${changed}). The new details are below. If you can still do it, please accept it again in your dashboard.`
           : `Your booking has changed (${changed}). We're checking your ${pro} can do the new details and will confirm again shortly.`;
         sms = isPro ? `ClickBSL: job ${b.reference} has changed (${changed}), now ${when}, ${where}. Please accept again in your dashboard if you can still do it.`
           : `ClickBSL: booking ${b.reference} changed (${changed}), now ${when}. We'll confirm your ${pro} again shortly.`;
