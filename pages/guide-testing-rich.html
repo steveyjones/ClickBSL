@@ -152,7 +152,7 @@
     </div>
     <div class="quiet">This is the real system with real client details, so please treat everything you see as confidential and only create or change the pretend records below. Please keep the testing between you and Steve for now.</div>
    </div>
-   <div class="stage" aria-label="Drawing of the Bookings dashboard and the interpreter portal on a phone">
+   <div class="stage" aria-label="Drawing of the Bookings dashboard and the interpreter dashboard on a phone">
     <div class="win">
      <div class="bar"><i></i><i></i><i></i><b>ClickBSL Bookings</b><span>Rich · Sign out</span></div>
      <div class="body">
@@ -207,8 +207,8 @@
  </div>
  <div class="later">From then on: <span>Email + password</span> <em>then</em> <span>6-digit code from your authenticator app</span></div>
  <div class="tips">
-  <div class="tip"><b>One account, every view</b>The same email, password and authenticator code work for Bookings, Management, the Interpreter portal and My Bookings. The booking form needs no sign-in at all.</div>
-  <div class="tip"><b>Interpreter portal and My Bookings open differently</b>They start on "Enter your email". Press <i>ClickBSL staff: sign in with your password</i> underneath instead.</div>
+  <div class="tip"><b>One account, every view</b>The same email, password and authenticator code work for Bookings, Management, the Interpreter dashboard and My Bookings. The booking form needs no sign-in at all.</div>
+  <div class="tip"><b>Interpreter dashboard and My Bookings open differently</b>They start on "Enter your email". Press <i>ClickBSL staff: sign in with your password</i> underneath instead.</div>
   <div class="tip"><b>Forgotten your password?</b>Use <i>Email me a sign-in code instead</i> again, then set a new one.</div>
   <div class="tip"><b>The address looks unfamiliar</b>The pages run on link.clickmovements.com for now. That's expected; it moves to a ClickBSL address later.</div>
  </div>
@@ -230,6 +230,7 @@
     <li>Press <b>Send anyway</b> on a held message. It would reach a real person.</li>
     <li>Record payments, approve real timesheets or edit real clients, interpreters or funding.</li>
     <li>Use "new caller" with a real person's email or phone.</li>
+    <li>Change the time or price, take someone off, or cancel a booking under <b>Manage</b> unless it's for a pretend client. Those buttons work on real bookings too.</li>
    </ul></div>
   <div class="rule"><div class="k" style="color:var(--blue)">Why no emails arrive</div>Messages are in test mode, so confirmations to pretend clients and to you are held, not sent. You'll see them listed as "held" under Booking messages. That's correct, not a bug.</div>
    <div class="rule"><div class="k" style="color:var(--blue)">Finance is for later</div>This round covers every view except Finance. You may see finance figures and a Directors tab, but please leave Finance testing for now.</div>
@@ -245,11 +246,13 @@
     <li><b>Unfilled queue:</b> pick a booking and the right-hand card ranks interpreters, with reasons and any clashes.</li>
     <li><b>Send offers</b> to a few interpreters, or <b>Assign now</b> if someone has already said yes.</li>
     <li><b>+ New booking</b> for requests that come in by phone or email.</li>
+    <li><b>Calendar</b> and <b>Team notes</b> tabs: see bookings by day, week or month, and every note colleagues have left. Only staff see team notes.</li>
+    <li><b>Manage</b> on any booking: change the time, take an interpreter off, copy it, cancel it with a reason, or undo a cancellation.</li>
     <li><b>Timesheets in:</b> check times and expenses, then approve or send back.</li>
     <li>Also: funding alerts, confirmed for the next 14 days, the interpreter list and booking messages.</li>
    </ul>
    <div class="ft"><a href="https://link.clickmovements.com/preview/RbgpmRzXmhmXUh2GkwZO">Open Bookings</a><a href="https://link.clickmovements.com/preview/tyuXWevGAmfzjHZ92jxe">How bookings work</a></div></div>
-  <div class="d d3"><div class="hd"><h3>Interpreter portal</h3><p>What interpreters see, as you</p></div>
+  <div class="d d3"><div class="hd"><h3>Interpreter dashboard</h3><p>What interpreters see, as you</p></div>
    <ul>
     <li><b>Job offers:</b> accept or decline what Bookings sent you.</li>
     <li><b>My schedule:</b> your confirmed sessions.</li>
@@ -257,7 +260,7 @@
     <li><b>Time off</b> and the on-demand switch, which stop you being offered work.</li>
     <li>Also: pay and self-billing, and your documents (look, but please don't upload anything yet).</li>
    </ul>
-   <div class="ft"><a href="https://link.clickmovements.com/preview/Uc1D7coytoPoHMfVHOMF">Open Interpreter portal</a><a href="https://link.clickmovements.com/preview/Za9l8wGb0Pd9ropsDmvu">How timesheets work</a></div></div>
+   <div class="ft"><a href="https://link.clickmovements.com/preview/Uc1D7coytoPoHMfVHOMF">Open Interpreter dashboard</a><a href="https://link.clickmovements.com/preview/Za9l8wGb0Pd9ropsDmvu">How timesheets work</a></div></div>
   <div class="d d4"><div class="hd"><h3>Booking form and My Bookings</h3><p>What clients see</p></div>
    <ul>
     <li><b>Booking form:</b> the public form clients use to ask for an interpreter, CSW or note-taker. No sign-in needed.</li>
@@ -279,9 +282,9 @@
 </div></section>
 
 <section class="band" id="scenarios" style="background:var(--mist)"><div class="in">
- <h2>Twelve things to try</h2>
+ <h2>Sixteen things to try</h2>
  <p>Work through them in order if you can; each builds on the last. Tick them off here as you go (the ticks stay in this browser). If a step doesn't match what's written, stop and note it in the report below.</p>
- <div class="prog"><b id="pc">0 of 12</b><div class="track"><i id="pb"></i></div></div>
+ <div class="prog"><b id="pc">0 of 16</b><div class="track"><i id="pb"></i></div></div>
  <div class="scen" id="scen"></div>
 </div></section>
 
@@ -299,7 +302,7 @@
   </div>
   <div>
    <form id="rf">
-    <label>Dashboard<select id="r-where"><option>Bookings</option><option>Interpreter portal</option><option>Management</option><option>Signing in</option><option>Something else</option></select></label>
+    <label>Dashboard<select id="r-where"><option>Bookings</option><option>Interpreter dashboard</option><option>Management</option><option>Signing in</option><option>Something else</option></select></label>
     <label>Which test (if any)<select id="r-test"></select></label>
     <label>How much did it get in the way?<select id="r-sev"><option>Stopped me completely</option><option>Got round it, but it was confusing</option><option>Small thing or an idea</option></select></label>
     <label>What I was doing<textarea id="r-did" placeholder="e.g. Assigning myself to a booking for Priya Demo"></textarea></label>
@@ -318,19 +321,22 @@
 <script>
 {
 const S = [
- { t: 'Sign in for the first time', w: 'Bookings', m: '5 min', s: ['Follow the four sign-in steps above.', 'Sign out (top right), then sign back in with your email, password and phone code.', 'Open the Interpreter portal and Management in new tabs and sign in to each.'], e: 'All three open with your name at the top right. Note anything in the sign-in that was unclear.' },
+ { t: 'Sign in for the first time', w: 'Bookings', m: '5 min', s: ['Follow the four sign-in steps above.', 'Sign out (top right), then sign back in with your email, password and phone code.', 'Open the Interpreter dashboard and Management in new tabs and sign in to each.'], e: 'All three open with your name at the top right. Note anything in the sign-in that was unclear.' },
  { t: 'Book as a client with the booking form', w: 'Booking form → Bookings', m: '5 min', s: ['Open the booking form (no sign-in).', 'Ask for a remote BSL interpreter next week, using your own name and rich@studio1a.uk.', 'Pick what kind of booking it is (for example Work, then Meeting) and add a one-line summary.', 'Choose pay as you go or self-funded, check the summary and send it.', 'In Bookings press Refresh and find it in the Unfilled queue.'], e: 'A "Request sent" page with a reference, and the request waiting in the Unfilled queue under your name. Note anything in the form that a Deaf client might find hard.' },
  { t: 'Take a phone booking and leave it unfilled', w: 'Bookings', m: '5 min', s: ['Press + New booking.', 'In "Client on file" type "demo" and choose Alex Tester (demo).', 'Remote, BSL interpreter, Type: Work, What kind: Meeting, a one-line summary, a date next week, 1 hour.', 'Leave "Assign now" as "Not yet" and press Create booking.'], e: 'A green message gives a CBSL reference, and the booking sits at the top of the Unfilled queue showing "Work: Meeting" and your summary. Try one more with Support set to Electronic note-taker and see who is offered.' },
- { t: 'Send yourself an offer and accept it', w: 'Bookings → Interpreter portal', m: '5 min', s: ['In the Unfilled queue select that booking.', 'On the right, tick yourself and press Send offers.', 'In the Interpreter portal press Refresh. Accept the job under Job offers.', 'Back in Bookings press Refresh.'], e: 'The job moves into My schedule, and in Bookings it leaves the Unfilled queue and shows under Confirmed, next 14 days.' },
+ { t: 'Send yourself an offer and accept it', w: 'Bookings → Interpreter dashboard', m: '5 min', s: ['In the Unfilled queue select that booking.', 'On the right, tick yourself and press Send offers.', 'In the Interpreter dashboard press Refresh. Accept the job under Job offers.', 'Back in Bookings press Refresh.'], e: 'The job shows the client\'s name, but not their email, phone or what we charge. It moves into My schedule, and in Bookings it leaves the Unfilled queue and shows under Confirmed, next 14 days.' },
  { t: 'Book someone straight away (Assign now)', w: 'Bookings', m: '4 min', s: ['+ New booking for Priya Demo, in person, with a made-up address, a weekday next week.', 'Under Interpreter choose Steve Test and write how they agreed, e.g. "rang Steve, he said yes".', 'Press Create and confirm, then OK.'], e: 'The booking is confirmed straight away and never appears in the Unfilled queue.' },
- { t: 'A co-worked job for two interpreters', w: 'Bookings', m: '5 min', s: ['+ New booking for Jo Hart (demo), "Two (co-worked)", 2 hours.', 'Assign Steve Test now as the lead.', 'Select it in the Unfilled queue (it still needs a co-worker) and use Assign now on yourself.'], e: 'Once both are on it, it is confirmed. It shows in your Interpreter portal schedule.' },
- { t: 'Check the clash and time-off warnings', w: 'Interpreter portal → Bookings', m: '5 min', s: ['In the Interpreter portal, under Time off, block a day next week and save.', 'In Bookings make a new booking for Tom Demo on that day.', 'Look for yourself in the matches. Then try a booking that overlaps one you already have.'], e: 'You should be greyed out with "Marked unavailable" or "Already booked (CBSL-…)", and the system won\'t let you be assigned.' },
- { t: 'Do a session and send the timesheet', w: 'Bookings → Interpreter portal', m: '15 min, with a wait', s: ['+ New booking for Aisha Demo, remote, starting about 20 minutes from now, 15 minutes long. Assign yourself.', 'Once that time has passed, refresh the Interpreter portal.', 'Under Timesheets due, enter the times, add a pretend expense if you like, and press Send timesheet.'], e: 'The timesheet moves to Timesheets sent, and appears in Bookings under Timesheets in.' },
- { t: 'Approve, or send back, a timesheet', w: 'Bookings', m: '3 min', s: ['In Bookings, find your timesheet under Timesheets in.', 'Try sending it back with a reason first, then correct and resend it from the Interpreter portal.', 'Approve it in Bookings.'], e: 'The reason shows in the Interpreter portal when it is sent back, and the booking ends up approved. Only approve timesheets for your test bookings.' },
- { t: 'Check, then cancel, as the client', w: 'My Bookings → Bookings', m: '5 min', s: ['Open My Bookings and sign in (use the staff password link).', 'Find the booking you made with the form under Upcoming.', 'If you put an interpreter on it in Bookings, check their name shows here. Then press Cancel, add a reason and confirm.', 'Refresh Bookings and check it has gone from the queue.'], e: 'It moves to Past and cancelled for you, and leaves the Unfilled queue in Bookings. This is also the way to tidy up your own test bookings.' },
+ { t: 'A co-worked job for two interpreters', w: 'Bookings', m: '5 min', s: ['+ New booking for Jo Hart (demo), "Two (co-worked)", 2 hours.', 'Assign Steve Test now as the lead.', 'Select it in the Unfilled queue (it still needs a co-worker) and use Assign now on yourself.'], e: 'Once both are on it, it is confirmed. It shows in your Interpreter dashboard schedule.' },
+ { t: 'Check the clash and time-off warnings', w: 'Interpreter dashboard → Bookings', m: '5 min', s: ['In the Interpreter dashboard, under Time off, block a day next week and save.', 'In Bookings make a new booking for Tom Demo on that day.', 'Look for yourself in the matches. Then try a booking that overlaps one you already have.'], e: 'You should be greyed out with "Marked unavailable" or "Already booked (CBSL-…)", and the system won\'t let you be assigned.' },
+ { t: 'Do a session and send the timesheet', w: 'Bookings → Interpreter dashboard', m: '15 min, with a wait', s: ['+ New booking for Aisha Demo, remote, starting about 20 minutes from now, 15 minutes long. Assign yourself.', 'Once that time has passed, refresh the Interpreter dashboard.', 'Under Timesheets due, enter the times, add a pretend expense if you like, and press Send timesheet.'], e: 'The timesheet moves to Timesheets sent, and appears in Bookings under Timesheets in.' },
+ { t: 'Approve, or send back, a timesheet', w: 'Bookings', m: '3 min', s: ['In Bookings, find your timesheet under Timesheets in.', 'Try sending it back with a reason first, then correct and resend it from the Interpreter dashboard.', 'Approve it in Bookings.'], e: 'The reason shows in the Interpreter dashboard when it is sent back, and the booking ends up approved. Only approve timesheets for your test bookings.' },
+ { t: 'Check, then cancel, as the client', w: 'My Bookings → Bookings', m: '5 min', s: ['Open My Bookings and sign in (use the staff password link).', 'Find the booking you made with the form under Upcoming.', 'If you put an interpreter on it in Bookings, check their name shows here. Then press Cancel, add a reason and confirm.', 'Refresh Bookings and check it has gone from the queue.'], e: 'It moves to Past and cancelled for you, and leaves the Unfilled queue in Bookings. You can tidy up your other test bookings here, or in Bookings with Manage, then Cancel booking.' },
  { t: 'See your tests in Management', w: 'Management', m: '5 min', s: ['Press Refresh on Management.', 'Look at Bookings by status and Needs attention.', 'Add a meeting action for yourself with a due date, and save a short meeting note.', 'Open Weekly scorecard and KPI targets and see whether they make sense to you.'], e: 'Your test bookings are counted, and your action and note are saved. Tell us which numbers you would actually use each week.' },
- { t: 'Try it on your phone', w: 'Interpreter portal', m: '5 min', s: ['Open the Interpreter portal link on your phone and sign in.', 'Check Job offers, My schedule and the timesheet form.', 'Open Bookings on the phone too, just to see how it looks.'], e: 'Everything is readable without zooming. Tell us anything that is hard to tap or read.' },
- { t: 'Change a booking, as the client', w: 'My Bookings → Bookings → Interpreter portal', m: '10 min', s: ['Make a booking with the form for next week, then in Bookings put yourself on it with Assign now.', 'In My Bookings, press Change on it. First change only the notes and save: you should stay on it as the interpreter.', 'Press Change again and move it to a different time. Save.', 'Refresh Bookings: it shows under Changed by clients and in the Unfilled queue with a Changed by client tag. Press Got it.', 'Refresh the Interpreter portal: the job is back under Job offers at the new time. Accept it.', 'Try a booking that starts within 48 hours too: only the link, who to ask for and notes can be changed.'], e: 'Small changes keep the interpreter. A new time sends the job back to the interpreter to accept, and once accepted it is Confirmed again in My Bookings. Messages only go to test addresses for now, so you may not receive them.' }
+ { t: 'Try it on your phone', w: 'Interpreter dashboard', m: '5 min', s: ['Open the Interpreter dashboard link on your phone and sign in.', 'Check Job offers, My schedule and the timesheet form.', 'Open Bookings on the phone too, just to see how it looks.'], e: 'Everything is readable without zooming. Tell us anything that is hard to tap or read.' },
+ { t: 'Change a booking, as the client', w: 'My Bookings → Bookings → Interpreter dashboard', m: '10 min', s: ['Make a booking with the form for next week, then in Bookings put yourself on it with Assign now.', 'In My Bookings, press Change on it. First change only the notes and save: you should stay on it as the interpreter.', 'Press Change again and move it to a different time. Save.', 'Refresh Bookings: it shows under Changed by clients and in the Unfilled queue with a Changed by client tag. Press Got it.', 'Refresh the Interpreter dashboard: the job is back under Job offers at the new time. Accept it.', 'Try a booking that starts within 48 hours too: only the link, who to ask for and notes can be changed.'], e: 'Small changes keep the interpreter. A new time sends the job back to the interpreter to accept, and once accepted it is Confirmed again in My Bookings. Messages only go to test addresses for now, so you may not receive them.' },
+  { t: 'Calendar, team notes and a copy', w: 'Bookings', m: '5 min', s: ['Press Calendar and switch between Day, Week and Month. Filter by a client, then by an interpreter.', 'Open one of your Alex Tester (demo) bookings and add a team note.', 'Press Copy this booking, choose a date in January and create it.', 'Open the Team notes tab.'], e: 'The copy has the same details but no interpreter, and shows on the calendar on its new date. Your note is listed with your name, and is on the first booking only.' },
+  { t: 'Change your mind: move, swap, cancel and undo', w: 'Bookings', m: '10 min', s: ['Use the copy you just made. Press Find someone and use Assign now on Steve Test.', 'Find it again, press Manage, then Change date or time. Move it by an hour and tick that Steve Test has agreed.', 'Press Take off this booking next to Steve Test, and choose a reason.', 'Press Cancel booking, choose "Our decision or a booking mistake" and confirm. Then press Undo the cancellation.', 'Cancel it once more to tidy up.'], e: 'Each step shows in the History at the bottom, with your name. Taking Steve Test off puts the booking back in the Unfilled queue. Were the choices and amounts clear?' },
+  { t: 'Correct the worked times', w: 'Bookings', m: '5 min', s: ['Find your Aisha Demo session from the timesheet test and press Manage.', 'Press Change worked times, make the finish 30 minutes later and say why.'], e: 'The charge and the pay are worked out again, and the change shows in the History. Nobody gets a message about it. Only do this on your own test session.' },
 ];
 const K = 'cbsl-tester-ticks';
 let done = {};
