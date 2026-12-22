@@ -30,7 +30,7 @@ export default function Home() {
     if (!person) return;
     const [f, b] = await Promise.all([
       supabase.from('funding_accounts').select('id,funding_type,minutes_remaining,amount_remaining,status,services_allowed').eq('holder_id', person.id),
-      supabase.from('bookings').select('id,reference,service,status,starts_at,start_date,start_time,interpreter_name')
+      supabase.from('my_bookings').select('id,reference,service,status,starts_at,start_date,start_time,interpreter_name')
         .or(`client_id.eq.${person.id},booker_id.eq.${person.id}`).gte('starts_at', new Date().toISOString())
         .not('status', 'eq', 'cancelled').order('starts_at').limit(1),
     ]);

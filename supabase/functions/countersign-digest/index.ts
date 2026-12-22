@@ -23,7 +23,14 @@ async function crm(method: string, path: string, body?: unknown, version = "2021
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const plural = (n: number) => `${n} client${n === 1 ? "" : "s"} signed`;
 
+// Only our own database jobs may run this: private.call_fn sends the key. Anyone can hold the site's public key, so that isn't enough.
+async function fromOurDatabase(req: Request): Promise<boolean> {
+  const { data, error } = await db.rpc("job_key_ok", { p_key: req.headers.get("x-job-key") ?? "" });
+  return !error && data === true;
+}
+
 async function handle(req: Request) {
+  if (!(await fromOurDatabase(req))) return new Response(JSON.stringify({ error: "not allowed" }), { status: 403, headers: { "Content-Type": "application/json" } });
   let dry = false;
   try { dry = !!(await req.json())?.dry; } catch { /* no body */ }
   const docs: any[] = [];

@@ -36,7 +36,7 @@ export default function Amend() {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    supabase.from('bookings').select('*').eq('id', id).maybeSingle().then(({ data }) => {
+    supabase.from('my_bookings').select('*').eq('id', id).maybeSingle().then(({ data }) => {
       if (!data) return;
       const x = data as B;
       setB(x);

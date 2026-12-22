@@ -803,7 +803,7 @@ async function LOAD() {
   if (!staff && !S.me.org_admin) return { staff, orgs, org: null, notAdmin: true };
   const [orgRows, bookings, team, funding] = await Promise.all([
     q(sb.from('organisations').select('*').eq('id', orgId)),
-    q(sb.from('bookings').select('*').eq('organisation_id', orgId).order('starts_at', { ascending: false })),
+    q(sb.from('my_bookings').select('*').eq('organisation_id', orgId).order('starts_at', { ascending: false })),
     q(sb.from('people').select('id,first_name,last_name,email,phone,roles,org_admin').eq('organisation_id', orgId).order('first_name')),
     q(sb.from('funding_accounts').select('*').eq('organisation_id', orgId).order('end_date', { ascending: false })),
   ]);
@@ -979,7 +979,7 @@ async function ACT(act, t) {
     if (error) return flash(error.message, true);
     let extra = '';
     if (rpt !== 'once') {
-      const { data: row } = await sb.from('bookings').select('id').eq('reference', data).maybeSingle();
+      const { data: row } = await sb.from('my_bookings').select('id').eq('reference', data).maybeSingle();
       const sr = row ? await sb.rpc('start_series', { p_booking: row.id, p_repeats: rpt, p_until: rCount ? null : rUntil, p_count: rCount }) : { error: { message: 'booking not found' } };
       extra = sr.error ? ` It couldn't be set to repeat (${sr.error.message}): please contact us to set that up.` : ` It repeats: ${sr.data.sessions} sessions are booked${sr.data.status === 'active' ? ' so far, and more are added as the weeks go by' : ''}.`;
     }

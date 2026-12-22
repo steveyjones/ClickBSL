@@ -38,7 +38,14 @@ async function listDocs(since?: string) {
 const signerOf = (d: any) => (d.recipients ?? []).find((r: any) => r.entityName === "contacts" && r.role === "signer");
 const lc = (s?: string | null) => (s ?? "").trim().toLowerCase();
 
+// Only our own database jobs may run this: private.call_fn sends the key. Anyone can hold the site's public key, so that isn't enough.
+async function fromOurDatabase(req: Request): Promise<boolean> {
+  const { data, error } = await db.rpc("job_key_ok", { p_key: req.headers.get("x-job-key") ?? "" });
+  return !error && data === true;
+}
+
 async function handle(req: Request) {
+  if (!(await fromOurDatabase(req))) return new Response(JSON.stringify({ error: "not allowed" }), { status: 403, headers: { "Content-Type": "application/json" } });
   let body: any = {};
   try { body = await req.json(); } catch { /* cron sends {} */ }
 

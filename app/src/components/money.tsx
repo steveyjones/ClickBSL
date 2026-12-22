@@ -44,7 +44,7 @@ export function InterpreterMoney({ personId, authId }: { personId: string; authI
       supabase.from('people').select('nrcpd_expiry,dbs_expiry,insurance_expiry,self_bill_agreed_at,professions').eq('id', personId).single(),
       supabase.from('compliance_documents').select('id,kind,expiry,status,note,submitted_at').eq('person_id', personId).order('submitted_at', { ascending: false }).limit(6),
       supabase.from('pay_statements').select('id,statement_no,total,status,issued_at,paid_at').eq('interpreter_id', personId).in('status', ['issued', 'paid']).order('issued_at', { ascending: false }).limit(12),
-      supabase.from('timesheets').select('id,status,worked_minutes,quote,submitted_at,booking:bookings(reference,start_date)').eq('interpreter_id', personId).order('submitted_at', { ascending: false }).limit(10),
+      supabase.from('timesheets').select('id,status,worked_minutes,quote,submitted_at,booking:my_bookings(reference,start_date)').eq('interpreter_id', personId).order('submitted_at', { ascending: false }).limit(10),
     ]);
     setMe(p.data); setDocs(d.data ?? []);
     if (p.data && !((p.data.professions ?? ['interpreter']).includes('interpreter'))) setKind((k) => (k === 'nrcpd' ? 'dbs' : k)); setStmts(st.data ?? []); setSheets(ts.data ?? []);

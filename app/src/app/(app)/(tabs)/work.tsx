@@ -27,9 +27,9 @@ export default function Work() {
     const [o, j, d] = await Promise.all([
       // offers come through my_offers(): the job details without the client's contact details
       supabase.rpc('my_offers'),
-      supabase.from('bookings').select(BOOKING_COLS).or(`interpreter_id.eq.${person.id},coworker_id.eq.${person.id}`)
+      supabase.from('my_bookings').select(BOOKING_COLS).or(`interpreter_id.eq.${person.id},coworker_id.eq.${person.id}`)
         .gte('starts_at', nowIso).in('status', ['confirmed', 'in_progress']).order('starts_at').limit(50),
-      supabase.from('bookings').select(BOOKING_COLS).eq('interpreter_id', person.id)
+      supabase.from('my_bookings').select(BOOKING_COLS).eq('interpreter_id', person.id)
         .lt('starts_at', nowIso).in('status', ['confirmed', 'in_progress']).order('starts_at').limit(50),
     ]);
     setOffers(o.data ?? []); setJobs(j.data ?? []); setDue(d.data ?? []);

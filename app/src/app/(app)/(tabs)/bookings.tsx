@@ -32,7 +32,7 @@ export default function Bookings() {
 
   const load = useCallback(async () => {
     if (!person) return;
-    const { data } = await supabase.from('bookings')
+    const { data } = await supabase.from('my_bookings')
       .select('id,reference,service,status,starts_at,start_date,start_time,duration_minutes,interpreter_name,town,platform,series_id,series_index,repeats')
       .or(`client_id.eq.${person.id},booker_id.eq.${person.id}`).order('starts_at', { ascending: false }).limit(100);
     setRows((data as B[]) ?? []);

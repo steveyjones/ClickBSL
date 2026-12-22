@@ -4,7 +4,7 @@ async function LOAD() {
   if (!V.subject) return { V, subj: null, bookings: [], funding: [] };
   const me = V.subject.id;
   const [bookings, funding] = await Promise.all([
-    q(sb.from('bookings').select('*').or(`client_id.eq.${me},booker_id.eq.${me}`).order('starts_at', { ascending: false })),
+    q(sb.from('my_bookings').select('*').or(`client_id.eq.${me},booker_id.eq.${me}`).order('starts_at', { ascending: false })),
     q(sb.from('funding_accounts').select('*').eq('holder_id', me).order('end_date', { ascending: false })),
   ]);
   const ids = bookings.map(b => b.id);

@@ -354,8 +354,11 @@ Deno.serve(async (req) => {
   let b: any = {};
   try { b = await req.json(); } catch (_) { /* empty */ }
   try {
-    // refresh (reads the CRM) and monthly_run (cron; rate-limited, only acts on existing drafts) don't need a user; everything else needs finance/admin
-    if (!["refresh", "monthly_run", "health_alert", "atw_run", "atw_relayout"].includes(b.action)) {
+    // The database's own jobs (private.call_fn sends x-job-key) can run these without a user; refresh is open because it only
+    // reads the CRM and returns counts. Everything else, and anyone without the key, needs finance/admin.
+    const jobKey = req.headers.get("x-job-key");
+    const isJob = !!jobKey && (await db.rpc("job_key_ok", { p_key: jobKey })).data === true;
+    if (b.action !== "refresh" && !(isJob && ["monthly_run", "health_alert", "atw_run", "atw_relayout"].includes(b.action))) {
       const jwt = (req.headers.get("Authorization") ?? "").replace("Bearer ", "");
       const { data: u } = await db.auth.getUser(jwt);
       if (!u?.user) return json({ error: "Please sign in again." }, 401);
