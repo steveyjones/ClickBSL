@@ -11,9 +11,9 @@ begin
     (cl, cl, '{client}', 'Cl', 't-hide-cl@example.invalid', org, false), (pro, pro, '{interpreter}', 'Pro', 't-hide-pro@example.invalid', null, false),
     (cow, cow, '{interpreter}', 'Cow', 't-hide-cow@example.invalid', null, false), (adm, adm, '{booker}', 'Adm', 't-hide-adm@example.invalid', org, true),
     (stf, stf, '{ops}', 'Stf', 't-hide-stf@example.invalid', null, false), (oth, oth, '{client,interpreter}', 'Oth', 't-hide-oth@example.invalid', null, false);
-  insert into bookings (reference, source, status, service, support_type, appointment_type, start_date, start_time, client_id, organisation_id, client_name, client_email, client_phone,
+  insert into bookings (reference, source, status, service, support_type, appointment_type, start_date, start_time, duration_minutes, client_id, organisation_id, client_name, client_email, client_phone,
       invoice_email, charge_total, interpreter_id, coworker_id, interpreter_email)
-    values ('T-HIDE-1', 'app', 'confirmed', 'remote', 'interpreter', 'other', current_date + 1, '10:00', cl, org, 'Cl', 't-hide-cl@example.invalid', '+447700900000',
+    values ('T-HIDE-1', 'app', 'confirmed', 'remote', 'interpreter', 'other', current_date + 1, '10:00', 60, cl, org, 'Cl', 't-hide-cl@example.invalid', '+447700900000',
       't-hide-inv@example.invalid', 99, pro, cow, 't-hide-pro@example.invalid') returning id into bid;
   foreach u in array array[pro, cow, cl, adm, stf, oth] loop
     perform set_config('request.jwt.claims', json_build_object('sub', u, 'role', 'authenticated', 'aal', 'aal2')::text, true);
