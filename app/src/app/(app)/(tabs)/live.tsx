@@ -26,7 +26,7 @@ export default function Live() {
     if (!person) return;
     const today = new Date(); today.setHours(0, 0, 0, 0);
     const [q, m] = await Promise.all([
-      supabase.from('calls').select('id,mode,support_type,client_name,queued_at,status,started_at,billed_minutes,note,dial_number,dial_label').eq('status', 'waiting').order('queued_at'),
+      supabase.from('calls').select('id,mode,support_type,client_name,queued_at,status,started_at,billed_minutes,note,dial_label').eq('status', 'waiting').order('queued_at'),
       supabase.from('calls').select('id,mode,client_name,queued_at,status,started_at,billed_minutes,note,dial_number,dial_label')
         .eq('interpreter_id', person.id).gte('queued_at', today.toISOString()).order('queued_at', { ascending: false }),
     ]);
@@ -97,8 +97,8 @@ export default function Live() {
             <Text style={st.name}>{c.client_name || 'Client'}</Text>
             <Pill text={isVrs(c) ? 'VRS PHONE CALL' : `${c.support_type === 'csw' ? 'CSW · ' : ''}${MODE_LABEL[c.mode] ?? c.mode} · video only`} color={isVrs(c) ? C.pink : C.blue} />
           </Row>
-          {isVrs(c) ? <Text style={st.ring}>📞 Ring {dialWho(c)}</Text> : null}
-          {isVrs(c) ? <P muted style={{ marginTop: 2 }}>You ring this number from ClickBSL and speak to them by voice, while you sign to the client on video.</P> : null}
+          {isVrs(c) ? <Text style={st.ring}>📞 Ring {c.dial_label || 'a phone number'}</Text> : null}
+          {isVrs(c) ? <P muted style={{ marginTop: 2 }}>You see the number once you take the call. You ring it from ClickBSL and speak to them by voice, while you sign to the client on video.</P> : null}
           <P muted style={{ marginTop: 4 }}>Waiting {Math.floor(waitFor(c.queued_at) / 60)}m {waitFor(c.queued_at) % 60}s{c.note ? ` · ${c.note}` : ''}</P>
           <Button title={isVrs(c) ? 'Take VRS call' : 'Take this call'} big busy={busy === c.id} disabled={!!active} onPress={() => take(c)} style={{ marginTop: 12 }} />
         </Card>

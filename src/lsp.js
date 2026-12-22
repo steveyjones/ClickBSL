@@ -8,10 +8,14 @@ async function LOAD() {
     q(sb.from('my_bookings').select('*').or(`interpreter_id.eq.${me},coworker_id.eq.${me}`).neq('status', 'cancelled').order('starts_at')),
     q(sb.from('availability').select('*').eq('interpreter_id', me).gte('ends_at', new Date().toISOString()).order('starts_at')),
     q(sb.from('people').select('*').eq('id', me).single()),
-    q(sb.from('timesheets').select('id,booking_id,interpreter_id,start_time,end_time,break_minutes,worked_minutes,miles,travel_minutes,notes,status,client_confirmed_at,client_note,submitted_at,decided_at,decided_by,reject_reason,quote, expenses:timesheet_expenses(*), booking:my_bookings(reference,start_date,start_time,service,client_name,deaf_person_name)').eq('interpreter_id', me).order('submitted_at', { ascending: false }).limit(50)),
+    q(sb.from('timesheets').select('id,booking_id,interpreter_id,start_time,end_time,break_minutes,worked_minutes,miles,travel_minutes,notes,status,client_confirmed_at,client_note,submitted_at,decided_at,decided_by,reject_reason, expenses:timesheet_expenses(*), booking:my_bookings(reference,start_date,start_time,service,client_name,deaf_person_name)').eq('interpreter_id', me).order('submitted_at', { ascending: false }).limit(50)),
     q(sb.from('compliance_documents').select('id,kind,number,expiry,status,note,submitted_at,decided_at').eq('person_id', me).order('submitted_at', { ascending: false }).limit(10)),
     q(sb.from('pay_statements').select('*').eq('interpreter_id', me).in('status', ['issued', 'paid']).order('issued_at', { ascending: false }).limit(24)),
   ]);
+  if (sheets.length) {
+    const own = await q(sb.from('my_timesheet_pay').select('timesheet_id,payout').in('timesheet_id', sheets.map(t => t.id)));
+    sheets.forEach(t => { const p = own.find(o => o.timesheet_id === t.id); t.quote = p ? { payout: p.payout } : null; });
+  }
   const { data: pay } = await sb.rpc('my_offer_pay');
   const offerPay = Object.fromEntries((pay || []).map(r => [r.offer_id, r]));
   // bank details are only ever shown to the person themselves, masked (staff viewing as someone see nothing)
@@ -28,7 +32,7 @@ async function liveCalls(me) {
   if (!me) return { queue: [], active: null };
   const can = PROFS(me);
   const [q, a] = await Promise.all([
-    sb.from('calls').select('id,mode,support_type,client_name,queued_at,note,dial_number,dial_label').eq('status', 'waiting').order('queued_at'),
+    sb.from('calls').select('id,mode,support_type,client_name,queued_at,note,dial_label').eq('status', 'waiting').order('queued_at'),
     sb.from('calls').select('id,mode,client_name,started_at,dial_number,dial_label,dial_status,dial_error,dial_test,dial_answered_at').eq('status', 'active').eq('interpreter_id', me.id).limit(1),
   ]);
   return { queue: (q.data || []).filter(c => can.includes(c.support_type || 'interpreter')), active: (a.data || [])[0] || null };
@@ -36,6 +40,8 @@ async function liveCalls(me) {
 // VRS = a Call (the client's "ring a phone number" service). The number may come later, signed on video.
 const isVrs = c => !!(c && (c.mode === 'call' || c.dial_number));
 const dialWho = c => c.dial_number ? (c.dial_label ? c.dial_label + ', ' : '') + prettyNumber(c.dial_number) : (c.dial_label ? c.dial_label + ' (ask the client for the number)' : 'the number the client gives you');
+// While a call waits, only who they're ringing is shown; the number appears once an interpreter takes it.
+const queueWho = c => c.dial_label || 'a phone number';
 const VRS_PILL = '<span style="display:inline-block;background:#E6007E;color:#fff;font-weight:800;font-size:12px;letter-spacing:.04em;border-radius:999px;padding:3px 10px;vertical-align:middle">VRS PHONE CALL</span>';
 const ago = iso => { const s = Math.max(0, Math.round((Date.now() - new Date(iso)) / 1000)); return s < 60 ? s + 's' : Math.floor(s / 60) + 'm ' + (s % 60) + 's'; };
 function liveCard(D) {
@@ -43,7 +49,7 @@ function liveCard(D) {
   if (!me.on_demand_online && !L.active) return `<div class="card" id="lsp-live" style="margin-bottom:16px"><h2>Live calls</h2><p class="muted small" style="margin:0">Switch <b>On-demand</b> to Online (top right) to see Deaf people waiting for an interpreter and take calls here, with video in your browser. Keep this page open while you're online: you'll hear a chime when someone is waiting.</p></div>`;
   return `<div class="card" id="lsp-live" style="margin-bottom:16px;border:2px solid ${L.queue.length ? '#E6007E' : '#e2e8f2'}"><h2>Live calls</h2>
     ${L.active ? `<div class="msg" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><b style="flex:1">${isVrs(L.active) ? `${VRS_PILL} You're on a phone call for ${esc(L.active.client_name || 'a client')}${' to ' + esc(dialWho(L.active))}` : `You're on a call with ${esc(L.active.client_name || 'a client')} (${esc(CALL_MODE[L.active.mode] || L.active.mode)})`}</b><button class="sm" data-act="call-open" data-id="${L.active.id}">Return to call</button></div>` : ''}
-    ${L.queue.length ? `<table>${L.queue.map(c => isVrs(c) ? `<tr style="background:#fff0f7"><td style="border-left:4px solid #E6007E"><div>${VRS_PILL} <b>Phone call</b></div><div style="font-weight:700;margin-top:4px">📞 Ring ${esc(dialWho(c))}</div><div class="muted small">For ${esc(c.client_name || 'a client')}. You'll ring this number from ClickBSL and speak to them by voice, while you sign to the client on video.${c.note ? ' · ' + esc(c.note) : ''}</div></td><td><span class="b a">Waiting ${ago(c.queued_at)}</span></td>
+    ${L.queue.length ? `<table>${L.queue.map(c => isVrs(c) ? `<tr style="background:#fff0f7"><td style="border-left:4px solid #E6007E"><div>${VRS_PILL} <b>Phone call</b></div><div style="font-weight:700;margin-top:4px">📞 Ring ${esc(queueWho(c))}</div><div class="muted small">For ${esc(c.client_name || 'a client')}. You'll see the number once you take the call. You ring it from ClickBSL and speak to them by voice, while you sign to the client on video.${c.note ? ' · ' + esc(c.note) : ''}</div></td><td><span class="b a">Waiting ${ago(c.queued_at)}</span></td>
       <td style="text-align:right"><button data-act="call-take" data-id="${c.id}" ${L.active ? 'disabled' : ''}>Take VRS call</button></td></tr>`
       : `<tr><td><b>${esc(CALL_MODE[c.mode] || c.mode)}</b> <span class="muted small">(video only)</span><div class="muted small">${esc(c.client_name || 'A client')}${c.note ? ' · ' + esc(c.note) : ''}</div></td><td><span class="b a">Waiting ${ago(c.queued_at)}</span></td>
       <td style="text-align:right"><button data-act="call-take" data-id="${c.id}" ${L.active ? 'disabled' : ''}>Take this call</button></td></tr>`).join('')}</table>

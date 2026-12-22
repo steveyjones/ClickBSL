@@ -7,7 +7,7 @@ async function LOAD() {
     q(sb.from('people').select('*').contains('roles', ['interpreter'])),
     q(sb.from('booking_offers').select('*')),
     q(sb.from('availability').select('*').gte('ends_at', new Date().toISOString())),
-    q(sb.from('timesheets').select('id,booking_id,interpreter_id,start_time,end_time,break_minutes,worked_minutes,miles,travel_minutes,notes,status,client_confirmed_at,client_note,submitted_at,decided_at,decided_by,reject_reason,quote, expenses:timesheet_expenses(*)').in('status', ['submitted', 'confirmed', 'disputed']).order('submitted_at')),
+    q(sb.from('timesheets').select('id,booking_id,interpreter_id,start_time,end_time,break_minutes,worked_minutes,miles,travel_minutes,notes,status,client_confirmed_at,client_note,submitted_at,decided_at,decided_by,reject_reason, expenses:timesheet_expenses(*)').in('status', ['submitted', 'confirmed', 'disputed']).order('submitted_at')),
     q(sb.from('app_settings').select('key, value')),
     q(sb.from('payment_events').select('*').order('received_at', { ascending: false }).limit(10)),
     q(sb.from('compliance_documents').select('*').eq('status', 'pending').order('submitted_at')),
@@ -15,6 +15,11 @@ async function LOAD() {
   const series = await sb.from('booking_series').select('*').order('first_date', { ascending: false }).limit(500).then(r => r.data || [], () => []);
   const proposals = await sb.from('proposals').select('*').order('created_at', { ascending: false }).limit(200).then(r => r.data || [], () => []);
   const messages = await sb.from('messages').select('id,booking_id,role,kind,hours_before,minutes_before,detail,to_name,to_email,to_phone,send_at,status,sent_via,error,sent_at').gte('created_at', new Date(Date.now() - 14 * 864e5).toISOString()).order('send_at', { ascending: false }).limit(300).then(r => r.data || [], () => []);
+  // Charge and pay figures are staff only (timesheet_quotes), so they come separately from the timesheet.
+  if (sheets.length) {
+    const figs = await q(sb.from('timesheet_quotes').select('timesheet_id,quote').in('timesheet_id', sheets.map(t => t.id)));
+    sheets.forEach(t => { t.quote = (figs.find(f => f.timesheet_id === t.id) || {}).quote; });
+  }
   const paths = sheets.flatMap(t => (t.expenses || []).map(e => e.receipt_path).filter(Boolean));
   let urls = {};
   if (paths.length) { const { data } = await sb.storage.from('receipts').createSignedUrls(paths, 3600); (data || []).forEach(u => { if (u.signedUrl) urls[u.path] = u.signedUrl; }); }

@@ -25,7 +25,8 @@ begin
   exception when others then r := r || 'ok: ' || sqlerrm || E'\n'; end;
   c1 := request_call('call', null, 'interpreter', '020 7946 0123', 'My GP');
   select * into x from calls where id = c1;
-  r := r || 'call queued with ' || x.dial_number || ' / ' || x.dial_label || ' funding ok=' || (x.funding_id = fid) || E'\n';
+  -- The number is kept off the call until an interpreter takes it (privacy_gaps_2026_12_22.sql).
+  r := r || 'call queued with number hidden=' || (x.dial_number is null) || ' / ' || x.dial_label || ' funding ok=' || (x.funding_id = fid) || E'\n';
 
   perform set_config('request.jwt.claims', json_build_object('sub', u2, 'role','authenticated')::text, true);
   perform accept_call(c1);

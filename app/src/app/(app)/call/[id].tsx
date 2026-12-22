@@ -90,7 +90,7 @@ export default function CallScreen() {
         <View style={st.center}>
           <View style={st.pulse}><Text style={st.pulseGlyph}>✋</Text></View>
           <Text style={st.big}>Finding your interpreter</Text>
-          {call.dial_number ? <Text style={st.sub}>They’ll ring {call.dial_label || prettyNumber(call.dial_number)} for you</Text> : null}
+          {call.dial_label ? <Text style={st.sub}>They’ll ring {call.dial_label} for you</Text> : null}
           <Text style={st.sub}>{mode} · waiting {fmt(elapsed)}</Text>
           <Text style={[st.sub, { marginTop: 18, maxWidth: 300 }]}>
             {elapsed > 180 ? 'Our interpreters are busy right now. Please keep waiting, or cancel and book a time instead.' : 'Interpreters have been alerted. This usually takes under a minute.'}
