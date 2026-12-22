@@ -102,7 +102,7 @@ create trigger t_calls_reveal_number before update of status on public.calls
 -- ---------- 3. booking notes ----------
 create function private.notes_for_worker(p_notes text) returns text
 language sql immutable set search_path to '' as $$
-  select case when s ~* 'PS charged' then null else nullif(btrim(s), '') end
+  select case when s ~* 'PS charged' then null else nullif(btrim(s, E' \n\r\t'), '') end
   from (select regexp_replace(p_notes,
     '[^\n.]*INV-\d+(-[A-Z])?\. PS charged £[\d,]+(\.\d+)?\.?( [\d.]+ hr session billed as [\d.]+ hr \(PS [^)]*\)\.?)?', '', 'g') s) x $$;
 revoke all on function private.notes_for_worker(text) from public, anon;
@@ -119,3 +119,4 @@ select pg_temp.patch('public.my_offers(uuid)', $q$'notes', b.notes$q$, $q$'notes
 -- Booking changes can be read by the interpreter on the job too.
 select pg_temp.patch('public.amend_booking(uuid, jsonb)', $q$'notes', b.notes$q$, $q$'notes', private.notes_for_worker(b.notes)$q$);
 select pg_temp.patch('public.amend_booking(uuid, jsonb)', $q$'notes', nb.notes$q$, $q$'notes', private.notes_for_worker(nb.notes)$q$);
+notify pgrst, 'reload schema';

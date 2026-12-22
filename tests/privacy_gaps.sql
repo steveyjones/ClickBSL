@@ -41,7 +41,7 @@ begin
   end loop;
   select count(*) into n from bookings where notes ~ 'PS charged' and private.notes_for_worker(notes) is not null and reference <> 'T-GAP-1';
   o := o || E'\ninfo real imported notes with other text left for workers: ' || n;
-  select count(*) into n from bookings where notes !~ 'PS charged' and private.notes_for_worker(notes) is distinct from nullif(btrim(notes), '');
+  select count(*) into n from bookings where notes !~ 'PS charged' and private.notes_for_worker(notes) is distinct from nullif(btrim(notes, E' \n\r\t'), '');
   o := o || case when n = 0 then E'\nok' else E'\nFAIL' end || ' ordinary notes unchanged';
 
   -- approve, invoice, pay run
@@ -50,7 +50,7 @@ begin
   perform approve_timesheet(bid);
   select quote into k from timesheet_quotes where timesheet_id = tid;
   o := o || case when (select status from timesheets where id = tid) = 'approved' and (k->>'charge')::numeric > 0 and (k->>'payout')::numeric > 0 then E'\nok' else E'\nFAIL' end || ' approve: charge ' || (k->>'charge') || ' pay ' || (k->>'payout');
-  insert into invoices (payer_key, payer_kind, payer_name, status) values ('t-gap', 'person', 'T', 'draft') returning id into inv;
+  insert into invoices (payer_key, payer_kind, payer_name, status, period_start, period_end) values ('t-gap', 'person', 'T', 'draft', current_date - 1, current_date - 1) returning id into inv;
   update ledger_entries set invoice_id = inv, status = 'invoiced' where booking_id = bid and entry_type = 'charge';
   perform private.rebuild_invoice_lines(inv);
   select lines->0 into j from invoices where id = inv;
@@ -83,6 +83,7 @@ begin
     execute 'reset role';
     o := o || case when (u = cow and j is null) or (u <> cow and j->>'dial_number' = '+442079460123') then E'\nok' else E'\nFAIL' end || ' after accepting: ' || (select first_name from people where id = u);
   end loop;
+  perform set_config('request.jwt.claims', json_build_object('sub', pro, 'role', 'authenticated')::text, true);
   perform end_call(c1);
   perform set_config('request.jwt.claims', json_build_object('sub', cl, 'role', 'authenticated')::text, true);
   c2 := request_call('call', null, 'interpreter', '020 7946 0123', null);
