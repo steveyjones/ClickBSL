@@ -97,8 +97,9 @@ function VIEW(D) {
   const sel = unfilled.find(b => b.id === S.ui.sel);
   S.ui.pick = S.ui.pick || {};
 
+  const tab = S.ui.tab || '';
   let matches = '';
-  if (sel) {
+  if (sel && !tab) {
     const r = rank(sel, D);
     // expected charge, pay and margin per candidate (from their rate card and pay card); fetched once per booking
     S.ui.est = S.ui.est || {};
@@ -136,8 +137,10 @@ function VIEW(D) {
   return `<div class="row" style="justify-content:space-between"><div><h1>Bookings</h1><div class="muted">${now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</div></div>
     <div class="row" style="gap:8px"><input id="mb-q" data-change="mb-find" type="search" placeholder="Find a booking: reference, client or interpreter" aria-label="Find a booking" value="${esc(S.ui.mbq || '')}" style="width:330px;max-width:100%"><button class="sec" data-act="mb-find">Find</button>
     <button class="mag" data-act="nb-open">${S.ui.nb ? 'Close new booking' : '+ New booking'}</button></div></div>
+  <div class="seg" role="tablist" style="margin-top:12px">${[['', 'To do'], ['cal', 'Calendar'], ['notes', 'Team notes']].map(([k, l]) => `<button role="tab" aria-selected="${tab === k}" class="${tab === k ? 'on' : ''}" data-act="cal-tab" data-id="${k}">${l}</button>`).join('')}</div>
   ${mbFound(D)}
   ${S.ui.nb ? nbCard(D) : ''}
+  ${tab ? `<div id="sup-alert">${D.sup ? supAlertHtml(D.sup.open.filter(x => x.kind === 'live_call' && x.status === 'waiting'), D.sup) : ''}</div>${mbCard(D)}${tab === 'cal' ? calCard(D) : notesCard(D)}` : `
   ${proposalsCard(D)}
   <div class="tiles">
     ${tile('New requests', requests.length, 'waiting to be worked', requests.length ? 'a' : 'g')}
@@ -190,7 +193,7 @@ function VIEW(D) {
       <div><button data-act="team-save">${S.ui.editId ? 'Save changes' : 'Save'}</button></div>${S.ui.editId ? rtwSection() : '<p class="muted small" style="grid-column:1/-1;margin:0">Save them first, then use <b>Edit</b> on their row to record their right-to-work check.</p>'}</div>` : ''}
     ${D.interpreters.length ? `<table><tr><th>Name</th><th>Works as</th><th>Services</th><th>NRCPD</th><th>DBS</th><th>Insurance</th><th>Right to work</th><th>On demand</th><th></th></tr>
       ${D.interpreters.map(p => { const c = d => { const [r, t] = docRag(d); return `<span class="b ${r}">${esc(t)}</span>`; }; return `<tr><td><b>${esc([p.first_name, p.last_name].filter(Boolean).join(' '))}</b><div class="muted small">${esc(p.email || '')}${p.base_postcode ? ' · ' + esc(p.base_postcode) : ''}</div></td><td class="small"><b>${profLabel(p)}</b>${PROFS(p).includes('csw') && p.csw_level ? `<div class="muted small">${esc(p.csw_level)}</div>` : ''}</td><td class="small">${(p.services || []).map(svc).join(', ')}</td><td>${PROFS(p).includes('interpreter') ? c(p.nrcpd_expiry) : '<span class="muted small">n/a</span>'}</td><td>${c(p.dbs_expiry)}</td><td>${c(p.insurance_expiry)}</td><td>${rtwCell(p)}</td><td>${p.on_demand_online ? '<span class="b g">Online</span>' : '<span class="b">Offline</span>'}</td><td style="text-align:right"><button class="sm sec" data-act="team-edit" data-id="${p.id}">Edit</button></td></tr>`; }).join('')}</table>` : '<div class="empty">No interpreters or CSWs yet. Add the first one above.</div>'}
-    <p class="muted small">Interpreters and CSWs sign in to their portal with the email saved here. Offers only go to people set up for the booking's type (interpreter, CSW or note-taker); NRCPD is only needed for interpreting. A TSLI (trainee) isn't offered operations, mental health, legal or police work. Changes here update the CRM contact, and dates changed in the CRM come across within 10 minutes.</p></div>`;
+    <p class="muted small">Interpreters and CSWs sign in to their portal with the email saved here. Offers only go to people set up for the booking's type (interpreter, CSW or note-taker); NRCPD is only needed for interpreting. A TSLI (trainee) isn't offered operations, mental health, legal or police work. Changes here update the CRM contact, and dates changed in the CRM come across within 10 minutes.</p></div>`}`;
 }
 
 const DOC_LABEL = { nrcpd: 'NRCPD registration', dbs: 'DBS certificate', insurance: 'Insurance certificate', rtw: 'Right to work (renewed)', rsli: 'New NRCPD badge: now an RSLI' };
@@ -287,6 +290,7 @@ async function ACT(act, t) {
   if (act.startsWith('nb-') || act === 'assign') return NB_ACT(act, t);
   if (S.ui.mb) mbKeep();
   if (act.startsWith('mb-')) return MB_ACT(act, t);
+  if (act.startsWith('cal-')) return CAL_ACT(act, t);
   if (act.startsWith('ser-')) return SER_ACT(act, t);
   if (act.startsWith('pq-')) return PQ_ACT(act, t);
   if (act === 'msg-retry') { const m = (D0().messages || []).find(x => x.id === t.dataset.id); if (m && m.status === 'held' && !confirm(`Send this held message to ${m.to_name || m.to_email || m.to_phone || 'this person'} for real? Test mode held it, so it will reach a real inbox or phone.`)) return; const { error } = await sb.rpc('message_retry', { p_id: t.dataset.id }); if (error) return flash(error.message, true); await load(); return flash('Queued: it goes within 2 minutes.'); }
@@ -553,7 +557,7 @@ function nbDraft() {
     duration_minutes: Number(nv('nb-len') || 60), interpreter_preference: nv('nb-pref') || 'any', preferred_interpreter: null };
 }
 function nbCard(D) {
-  const N = S.ui.nb;
+  const N = S.ui.nb, span2 = window.innerWidth < 700 ? '1/-1' : 'span 2'; // a phone has one column
   if (N.clients === 'loading') return '<div class="card" id="nb-card" style="margin-top:16px"><p class="muted">Loading clients…</p></div>';
   const c = nbClient(), b = nbDraft(), f3 = 'display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));margin:8px 0 14px';
   const sel = (id, opts, cur) => `<select id="${id}" data-change="nb-recalc">${opts.map(([v, l]) => `<option value="${v}" ${String(cur) === String(v) ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
@@ -563,8 +567,9 @@ function nbCard(D) {
   const whoOpts = [['', 'Not yet: leave it in the Unfilled queue to send offers']].concat(r.map(m => [m.p.id, `${m.name}${m.blocked ? ' (' + m.blocked + ')' : ' · score ' + m.score}`, m.blocked]));
   const cur = nv('nb-who');
   return `<div class="card" id="nb-card" style="margin-top:16px">
-    <div class="row" style="justify-content:space-between"><h2 style="margin:0">New booking</h2><button class="sm sec" data-act="nb-close">Cancel</button></div>
+    <div class="row" style="justify-content:space-between"><h2 style="margin:0">${N.copy ? 'Copy of ' + esc(N.copy.reference) : 'New booking'}</h2><button class="sm sec" data-act="nb-close">Cancel</button></div>
     <p class="muted small" style="margin:4px 0 0">For bookings taken by phone or email. It gets a CBSL reference, goes to the CRM, and the client gets the usual messages.</p>
+    ${N.copy ? `<div class="msg small">Everything is copied except the date, time, interpreter and team notes${N.copy.interpreter_name ? `. Last time: ${esc([N.copy.interpreter_name, N.copy.coworker_name].filter(Boolean).join(' and '))}` : ''}. Check the details, then add the new date and time.</div>` : ''}
     <h3 style="font-size:14px;margin:14px 0 0">Who is it for?</h3>
     <div style="${f3}">
       <label class="small" style="grid-column:1/-1">Client on file<br><input id="nb-client" list="nb-clients" data-change="nb-recalc" placeholder="Start typing a name or email, or leave empty for a new caller" value="${esc(nv('nb-client'))}" style="width:100%;max-width:560px">
@@ -584,14 +589,14 @@ function nbCard(D) {
       <label class="small">Where<br>${sel('nb-service', [['remote', 'Remote (video)'], ['onsite', 'In person']], b.service)}</label>
       <label class="small">Type<br>${sel('nb-appt', APPTS.map(v => [v, label(v)]), b.appointment_type)}</label>
       <label class="small">What kind<br>${sel('nb-purpose', [['', 'Choose…']].concat(PURPOSES[b.appointment_type] || PURPOSES.other), b.booking_purpose || '')}</label>
-      <label class="small" style="grid-column:span 2">Summary (one line)<br><input id="nb-summary" maxlength="200" placeholder="e.g. Team meeting about the new rota" value="${esc(nv('nb-summary'))}" style="width:100%"></label>
+      <label class="small" style="grid-column:${span2}">Summary (one line)<br><input id="nb-summary" maxlength="200" placeholder="e.g. Team meeting about the new rota" value="${esc(nv('nb-summary'))}" style="width:100%"></label>
       <label class="small">Date<br><input id="nb-date" type="date" data-change="nb-recalc" value="${esc(nv('nb-date'))}"></label>
       <label class="small">Start time<br><input id="nb-time" type="time" step="300" data-change="nb-recalc" value="${esc(nv('nb-time'))}"></label>
-      <label class="small">Length<br>${sel('nb-len', NB_LEN, b.duration_minutes)}</label>
+      <label class="small">Length<br>${sel('nb-len', NB_LEN.some(x => x[0] === b.duration_minutes) ? NB_LEN : [...NB_LEN, [b.duration_minutes, hmin(b.duration_minutes)]].sort((x, y) => x[0] - y[0]), b.duration_minutes)}</label>
       <label class="small">Interpreters needed<br>${sel('nb-needed', [[1, 'One'], [2, 'Two (co-worked)']], nv('nb-needed') || (b.support_type === 'interpreter' && Number(b.duration_minutes) > 60 ? 2 : 1))}</label>
       <label class="small">Preference<br>${sel('nb-pref', [['any', 'No preference'], ['female', 'Female'], ['male', 'Male']], b.interpreter_preference)}</label>
       ${b.service === 'onsite' ? `<input id="nb-address" placeholder="Address" value="${esc(nv('nb-address'))}"><input id="nb-town" placeholder="Town" value="${esc(nv('nb-town'))}"><input id="nb-postcode" placeholder="Postcode" value="${esc(nv('nb-postcode'))}"><input id="nb-askfor" placeholder="Ask for (on arrival)" value="${esc(nv('nb-askfor'))}">`
-        : `<label class="small">Platform<br>${sel('nb-platform', [['clickbsl_video', 'ClickBSL video'], ['zoom', 'Zoom'], ['teams', 'Microsoft Teams'], ['google_meet', 'Google Meet'], ['phone', 'Phone call']], nv('nb-platform') || 'clickbsl_video')}</label><label class="small" style="grid-column:span 2">Meeting link (if they have one)<br><input id="nb-link" value="${esc(nv('nb-link'))}" style="width:100%"></label>`}
+        : `<label class="small">Platform<br>${sel('nb-platform', [['clickbsl_video', 'ClickBSL video'], ['zoom', 'Zoom'], ['teams', 'Microsoft Teams'], ['google_meet', 'Google Meet'], ['phone', 'Phone call']], nv('nb-platform') || 'clickbsl_video')}</label><label class="small" style="grid-column:${span2}">Meeting link (if they have one)<br><input id="nb-link" value="${esc(nv('nb-link'))}" style="width:100%"></label>`}
       <label class="small" style="grid-column:1/-1">Notes for the team and interpreter<br><textarea id="nb-notes">${esc(nv('nb-notes'))}</textarea></label>
       <label class="small">Repeats<br>${sel('nb-repeat', [['once', 'Just this once'], ['weekly', 'Every week'], ['fortnightly', 'Every two weeks'], ['monthly', 'Every month']], nv('nb-repeat') || 'once')}</label>
       ${(nv('nb-repeat') || 'once') !== 'once' ? `<label class="small">Until<br>${sel('nb-until', [['count', 'A number of sessions'], ['date', 'A date'], ['ongoing', 'Until cancelled']], nv('nb-until') || 'count')}</label>
@@ -626,6 +631,20 @@ async function NB_ACT(act, t) {
     S.ui.nb.clients = error ? [] : data || [];
     if (error) flash("Couldn't load clients: " + error.message, true);
     draw(); root.querySelector('#nb-client')?.focus(); return;
+  }
+  if (act === 'nb-copy') {
+    const b = D0().bookings.find(x => x.id === t.dataset.id); if (!b) return;
+    S.ui.nb = null; S.ui.mb = null; await NB_ACT('nb-open'); if (!S.ui.nb) return;
+    const N = S.ui.nb, c = (N.clients || []).find(p => p.id === b.client_id), [first, ...last] = String(b.client_name || '').split(' ');
+    // imported bookings carry old billing notes, which mustn't be copied into notes the interpreter sees
+    const notes = /PS charged|Imported from/i.test(b.notes || '') ? '' : b.notes;
+    const fund = c && D0().funding.find(x => x.id === b.funding_id && ['active', 'low'].includes(x.status));
+    N.copy = b;
+    N.vals = Object.fromEntries(Object.entries({ client: c ? nbKey(c) : '', first: c ? '' : first, last: c ? '' : last.join(' '), email: c ? '' : b.client_email, phone: c ? '' : b.client_phone, org: c ? '' : b.organisation,
+      funding: fund ? fund.id : '', deaf: b.deaf_person_name, po: b.po_number, support: b.support_type, service: b.service === 'onsite' ? 'onsite' : 'remote', appt: APPTS.includes(b.appointment_type) ? b.appointment_type : 'other', purpose: b.booking_purpose, summary: b.summary,
+      len: b.duration_minutes || 60, needed: b.interpreters_needed || 1, pref: ['female', 'male'].includes(b.interpreter_preference) ? b.interpreter_preference : 'any',
+      address: b.address, town: b.town, postcode: b.postcode, askfor: b.ask_for, platform: b.platform, link: b.meeting_link, notes }).map(([k, v]) => ['nb-' + k, v == null ? '' : String(v)]));
+    draw(); root.querySelector('#nb-card')?.scrollIntoView({ block: 'start' }); root.querySelector('#nb-date')?.focus({ preventScroll: true }); return;
   }
   if (act === 'nb-close') { S.ui.nb = null; return draw(); }
   if (act === 'nb-recalc') {
@@ -665,7 +684,7 @@ async function NB_ACT(act, t) {
         }
       }
     }
-    if (data.status !== 'confirmed') S.ui.sel = data.id;
+    if (data.status !== 'confirmed') { S.ui.sel = data.id; S.ui.tab = ''; }
     await load();
     if (data.assign_error) return flash(`${data.reference} created, but ${whoName || 'the interpreter'} couldn't be assigned: ${data.assign_error}. It's in the Unfilled queue.${serMsg}`, true);
     return flash((data.status === 'confirmed' ? `${data.reference} booked and confirmed with ${whoName}.` : `${data.reference} created. ${who ? 'It still needs a co-worker' : 'Pick interpreters on the right to send offers'}.`) + serMsg);
@@ -958,11 +977,13 @@ function mbOpen(id, mode, vals) {
   root.querySelector('#mb-card')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
 }
 async function mbLoad(id) {
-  const [log, terms] = await Promise.all([
+  const [log, terms, ledger, est] = await Promise.all([
     sb.from('booking_log').select('*').eq('booking_id', id).order('at', { ascending: false }).limit(50).then(r => r.data || [], () => []),
-    sb.rpc('staff_cancel_preview', { p_booking: id }).then(r => r.error ? { failed: true } : r.data || {}, () => ({ failed: true }))]);
+    sb.rpc('staff_cancel_preview', { p_booking: id }).then(r => r.error ? { failed: true } : r.data || {}, () => ({ failed: true })),
+    sb.from('ledger_entries').select('entry_type,amount,status,description,person_id').eq('booking_id', id).neq('status', 'void').order('created_at').then(r => r.data || [], () => []),
+    sb.rpc('booking_estimate', { p_booking: id }).then(r => Array.isArray(r.data) ? r.data : [], () => [])]);
   const M = S.ui.mb; if (!M || M.id !== id) return;
-  mbKeep(); const first = !M.terms; M.log = log; M.terms = terms; if (first && mbv('mb-why')) mbDefaults(); draw();
+  mbKeep(); const first = !M.terms; Object.assign(M, { log, terms, ledger, est }); if (first && mbv('mb-why')) mbDefaults(); draw();
 }
 // ticks follow the reason until someone changes them
 function mbDefaults() {
@@ -1004,6 +1025,7 @@ function mbCard(D) {
       <div class="row" style="margin-top:8px;gap:10px"><label class="small" style="max-width:100%">Why?<br><select id="mb-why" style="max-width:100%" data-change="mb-why"><option value="">Choose…</option>${CANCEL_WHY.map(([v, l]) => `<option value="${v}" ${why === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
         ${b.series_id ? `<label class="small" style="max-width:100%">Which sessions?<br><select id="mb-scope" style="max-width:100%" data-change="mb-redraw"><option value="one">Just this one</option><option value="rest" ${rest ? 'selected' : ''}>This and every later one (stops the series)</option></select></label>` : ''}</div>
       ${!why ? '' : !T ? '<p class="small muted">Checking charges…</p>' : T.failed ? '<p class="small" style="margin:8px 0 0">We couldn\'t check the charges for this booking. Close it and open it again before cancelling.</p>'
+        : why === 'no_cover' ? '<p class="small" style="margin:8px 0 0">The client isn\'t charged and the interpreter isn\'t paid.</p>'
         : rest ? `<div style="margin-top:6px">${chk('mb-charge', 'Charge the client for any session inside the late-cancellation window')}${chk('mb-payall', 'Pay the interpreter for those sessions')}</div>`
         : T.late && (Number(T.charge) || T.pay.length) ? `<div style="margin-top:6px" class="small">${past ? 'The start time has passed' : `This is inside the ${T.hours}-hour late-cancellation window`}, so you choose:</div>
           ${Number(T.charge) ? chk('mb-charge', `Charge the client ${gbp2d(T.charge)}`) : ''}${T.pay.map(p => chk('mb-pay-' + p.id, `Pay ${esc(p.name)} ${gbp2d(p.amount)}`)).join('')}`
@@ -1014,8 +1036,8 @@ function mbCard(D) {
   } else if (M.mode === 'remove') {
     const who1 = people.find(p => p[0] === M.person), pay = who1 && T && T.late ? (T.pay || []).find(p => p.id === M.person) : null;
     if (who1) form = box(`<b>Take ${esc(who1[1])} off ${esc(b.reference)}</b>
-      <div style="margin-top:8px"><label class="small">Why?<br><select id="mb-rwhy" style="max-width:100%"><option value="">Choose…</option><option value="pulled_out" ${mbv('mb-rwhy') === 'pulled_out' ? 'selected' : ''}>They can't do it any more</option><option value="swapped" ${mbv('mb-rwhy') === 'swapped' ? 'selected' : ''}>We want someone else</option></select></label></div>
-      ${pay ? chk('mb-rpay', `Pay them ${gbp2d(pay.amount)} for the short notice`) : ''}
+      <div style="margin-top:8px"><label class="small">Why?<br><select id="mb-rwhy" data-change="mb-redraw" style="max-width:100%"><option value="">Choose…</option><option value="pulled_out" ${mbv('mb-rwhy') === 'pulled_out' ? 'selected' : ''}>They can't do it any more</option><option value="swapped" ${mbv('mb-rwhy') === 'swapped' ? 'selected' : ''}>We want someone else</option></select></label></div>
+      ${pay && mbv('mb-rwhy') === 'swapped' ? chk('mb-rpay', `Pay them ${gbp2d(pay.amount)} for the short notice`) : ''}
       ${chk('mb-tell', 'Tell the client now that we\'re finding someone else')}
       <label class="small" style="display:block;margin-top:8px">Note for the team (clients and interpreters don't see this)<br><input id="mb-note" value="${esc(mbv('mb-note'))}" maxlength="1000" style="width:100%;max-width:620px"></label>
       <p class="small muted" style="margin:8px 0">${esc(who1[1])} gets a message that they're off this job. The booking goes back to the Unfilled queue, where you can send offers or use <b>Assign now</b>. The client is told as soon as someone new is booked.</p>
@@ -1027,17 +1049,48 @@ function mbCard(D) {
         : people.length ? `${names} ${people.length > 1 ? 'were' : 'was'} told it was cancelled, so check they can still do it. Everyone gets a new message.` : 'It goes back to the Unfilled queue, and the client gets a message.'}</p>
       <div class="row" style="gap:8px">${people.length ? `<button class="mag" data-act="mb-undo-go" data-keep="1" ${M.busy ? 'disabled' : ''}>Put back with ${names}</button>` : ''}${past ? '' : `<button class="${people.length ? 'sec' : 'mag'}" data-act="mb-undo-go" ${M.busy ? 'disabled' : ''}>${people.length ? 'Put back, find someone else' : 'Put back'}</button>`}<button class="sec" data-act="mb-mode">Leave it cancelled</button></div>`);
   }
+  const hist = (M.log || []).filter(l => l.action !== 'note');
   const canRemove = ['requested', 'offered', 'unfilled', 'confirmed'].includes(b.status) && !over;
   return `<div class="card" id="mb-card" style="margin:16px 0;scroll-margin-top:70px;border-color:#004899">
     <div class="row" style="justify-content:space-between;align-items:flex-start"><div><h2 style="margin:0">${esc(b.reference)} · ${esc(b.client_name || b.deaf_person_name || '')} ${badge(b.status)}</h2>
-      <div class="muted small">${when(b)} · ${hrs(b.duration_minutes)} · ${svc(b.service)} · ${where(b)} · ${who(b)}${b.organisation ? ' · ' + esc(b.organisation) : ''}</div><div class="muted small">${esc(aboutLine(b))}</div></div>
+      <div class="muted small">${when(b)} · ${hmin(b.duration_minutes)} · ${svc(b.service)} · ${where(b)} · ${who(b)}${b.organisation ? ' · ' + esc(b.organisation) : ''}</div><div class="muted small">${esc(aboutLine(b))}</div></div>
       <button class="sm sec" data-act="mb-close">Close</button></div>
     ${b.status === 'cancelled' ? `<div class="small" style="margin-top:8px">Cancelled ${b.cancelled_at ? new Date(b.cancelled_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' }) : ''}${b.cancellation_reason ? ': ' + esc(b.cancellation_reason) : ''}${Number(b.charge_total) ? ` · late-cancellation charge ${gbp2d(b.charge_total)}` : ''}</div>` : ''}
     <table style="margin-top:10px">${people.map(([id, nm]) => `<tr><td><b>${esc(nm || pn(id))}</b> <span class="b ${b.status === 'cancelled' ? '' : 'g'}">${b.status === 'cancelled' ? 'Was booked' : 'Booked'}</span></td><td style="text-align:right">${canRemove ? `<button class="sm sec" data-act="mb-mode" data-mode="remove" data-id="${id}">Take off this booking</button>` : ''}</td></tr>`).join('')}
       ${offers.map(o => `<tr><td>${esc(pn(o.interpreter_id))} <span class="b bl">Offer sent</span></td><td style="text-align:right"><button class="sm sec" data-act="mb-offer-remove" data-id="${o.id}">Remove offer</button></td></tr>`).join('')}
       ${!people.length && !offers.length ? '<tr><td class="muted small">Nobody booked and no open offers.</td></tr>' : ''}</table>
-    ${form || `<div class="row" style="margin-top:12px;gap:8px">${b.status === 'cancelled' ? '<button data-act="mb-mode" data-mode="undo">Undo the cancellation</button>' : closed ? `<span class="small muted">${b.status === 'timesheet_in' ? 'The timesheet is in, so this can\'t be cancelled. Send the timesheet back first if it didn\'t go ahead.' : 'This session is finished. Corrections go through Finance → Adjustments.'}</span>` : '<button class="sec" data-act="mb-mode" data-mode="cancel">Cancel booking</button>'}${OPEN(b) && !past ? `<button class="sec" data-act="mb-fill" data-id="${b.id}">Find someone</button>` : ''}</div>`}
-    ${M.log && M.log.length ? `<h3 style="font-size:13px;margin:16px 0 0">History</h3><table>${M.log.map(mbLogLine).join('')}</table>` : ''}</div>`;
+    ${form || `<div class="row" style="margin-top:12px;gap:8px">${b.status === 'cancelled' ? '<button data-act="mb-mode" data-mode="undo">Undo the cancellation</button>' : closed ? `<span class="small muted">${b.status === 'timesheet_in' ? 'The timesheet is in, so this can\'t be cancelled. Send the timesheet back first if it didn\'t go ahead.' : 'This session is finished. Corrections go through Finance → Adjustments.'}</span>` : '<button class="sec" data-act="mb-mode" data-mode="cancel">Cancel booking</button>'}${OPEN(b) && !past ? `<button class="sec" data-act="mb-fill" data-id="${b.id}">Find someone</button>` : ''}<button class="sec" data-act="nb-copy" data-id="${b.id}">Copy this booking</button></div>`}
+    ${mbDetails(b, D)}${mbNotes(M)}
+    ${hist.length ? `<h3 style="font-size:13px;margin:16px 0 0">History</h3><table>${hist.map(mbLogLine).join('')}</table>` : ''}</div>`;
+}
+// who, where and what it costs: actual ledger lines once there are any, otherwise the rate card estimate
+function mbDetails(b, D) {
+  const M = S.ui.mb, f = D.funding.find(x => x.id === b.funding_id), L = M.ledger || [], E = M.est || [];
+  const row = (k, v) => v ? `<tr><td class="small muted" style="width:110px">${k}</td><td class="small">${v}</td></tr>` : '';
+  const link = /^https?:\/\//i.test(b.meeting_link || '') ? `<a href="${esc(b.meeting_link)}" target="_blank" rel="noopener">${esc(b.meeting_link)}</a>` : esc(b.meeting_link || '');
+  const pn = id => { const p = D.interpreters.find(x => x.id === id); return p ? nbPerson(p) : ''; };
+  const n = Math.max(1, b.interpreters_needed || 1), e0 = E[0];
+  const KIND = { interpreter_payout: 'Pay', minutes_used: 'Minutes' };
+  const money = L.length ? L.map(l => row(KIND[l.entry_type] || label(l.entry_type), `${l.entry_type === 'minutes_used' ? '' : `<b>${gbp2d(l.amount)}</b> `}${esc(l.description || pn(l.person_id))} <span class="b">${esc(label(l.status))}</span>`)).join('')
+    : b.status === 'cancelled' ? row('Charge', 'Nothing charged')
+    : !M.est ? row('Charge', '<span class="muted">Loading…</span>')
+    : e0 ? row('Charge', `<b>${gbp2d(e0.charge * n)}</b> estimate${n > 1 ? ` (${gbp2d(e0.charge)} for each of ${n})` : ''} <span class="muted">${esc(e0.customer_card || '')}${e0.premium ? ', ' + esc(e0.premium) + ' premium' : ''}</span>`)
+      + E.filter(x => x.person_id).map(x => row('Pay', `<b>${gbp2d(Number(x.internal_cost) > 0 ? x.internal_cost : x.pay)}</b> estimate, ${esc(pn(x.person_id))}${Number(x.internal_cost) > 0 ? ' (employed: cost, not pay)' : ''}`)).join('') : row('Charge', 'Not available');
+  const free = f ? fundAvail(f) : null, left = free == null ? '' : ` · ${f.award_amount != null ? gbp2d(free) : num(free) + ' min'} free`;
+  return `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px 24px;margin-top:14px"><div><h3 style="font-size:13px;margin:0">Details</h3><table>
+      ${row('Contact', [b.client_name, b.client_email, b.client_phone].filter(Boolean).map(esc).join('<br>'))}${row('Deaf person', b.deaf_person_name !== b.client_name ? esc(b.deaf_person_name || '') : '')}
+      ${row('Address', b.service === 'onsite' ? esc([b.address, b.town, b.postcode].filter(Boolean).join(', ')) : '')}${row('Ask for', esc(b.ask_for || ''))}${row('Link', b.service === 'onsite' ? '' : link)}
+      ${row('Booking notes', b.notes ? `${esc(b.notes)}<div class="muted">Not private: the client and interpreter can see booking notes.</div>` : '')}</table></div>
+    <div><h3 style="font-size:13px;margin:0">Billing</h3><table>${money}
+      ${row('Paid by', f ? `${esc(f.reference)} · ${esc(label(f.funding_type))}${left}` : esc(b.funding_type ? label(b.funding_type) : 'No funding linked'))}${row('PO number', esc(b.po_number || ''))}</table></div></div>`;
+}
+const noteAt = d => new Date(d).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+const noteDel = l => l.action === 'note' && S.me && l.by_id === S.me.id ? ` <button class="sm sec" data-act="cal-note-del" data-id="${l.id}">Delete</button>` : '';
+function mbNotes(M) {
+  const list = (M.log || []).filter(l => l.action === 'note');
+  return `<h3 style="font-size:13px;margin:16px 0 0">Team notes</h3><div class="muted small">Only staff can see these.</div>
+    ${list.map(l => `<div style="border-top:1px solid #eef2f8;padding:8px 0;margin-top:6px"><div class="small muted"><b>${esc(l.by_name || 'Staff')}</b> · ${noteAt(l.at)}${noteDel(l)}</div><div style="white-space:pre-wrap">${esc(l.note)}</div></div>`).join('')}
+    <div style="margin-top:8px"><textarea id="mb-team" maxlength="2000" aria-label="New team note" placeholder="Add a note for the team" style="min-height:54px">${esc(mbv('mb-team'))}</textarea><button class="sm" data-act="mb-note-add" style="margin-top:6px" ${M.busy ? 'disabled' : ''}>Add note</button></div>`;
 }
 async function MB_ACT(act, t) {
   const D = D0(), M = S.ui.mb, b = M && D.bookings.find(x => x.id === M.id);
@@ -1045,7 +1098,7 @@ async function MB_ACT(act, t) {
   if (act === 'mb-find-clear') { S.ui.mbq = ''; return draw(); }
   if (act === 'mb-open') return mbOpen(t.dataset.id);
   if (act === 'mb-close') { S.ui.mb = null; return draw(); }
-  if (act === 'mb-fill') { S.ui.mb = null; S.ui.sel = t.dataset.id; S.ui.pick = {}; draw(); root.querySelector('.card .sel')?.scrollIntoView({ block: 'center' }); return; }
+  if (act === 'mb-fill') { S.ui.mb = null; S.ui.tab = ''; S.ui.sel = t.dataset.id; S.ui.pick = {}; draw(); root.querySelector('.card .sel')?.scrollIntoView({ block: 'center' }); return; }
   if (act === 'mb-offer-remove') {
     const { data, error } = await sb.rpc('staff_remove_offer', { p_offer: t.dataset.id });
     if (error) { flash(error.message, true); return load(); }
@@ -1062,6 +1115,14 @@ async function MB_ACT(act, t) {
   if (act === 'mb-redraw') return draw();
   if (act === 'mb-why') { mbDefaults(); return draw(); }
   const run = async (fn, args) => { M.busy = true; draw(); const r = await sb.rpc(fn, args); M.busy = false; if (r.error) { draw(); flash(r.error.message, true); return null; } M.mode = null; M.vals = {}; return r.data; };
+  if (act === 'mb-note-add') {
+    const text = mbv('mb-team').trim(); if (!text) return flash('Type a note first.', true);
+    const { error } = await sb.rpc('staff_add_note', { p_booking: b.id, p_note: text }); if (error) return flash(error.message, true);
+    // empty the box on the page as well, or the redraw would keep the text
+    M.vals['mb-team'] = ''; const box = root.querySelector('#mb-team'); if (box) box.value = '';
+    await mbLoad(b.id); if (S.ui.tab === 'notes') loadNotes();
+    return flash('Note added.');
+  }
   if (act === 'mb-cancel-go') {
     const why = mbv('mb-why'), rest = mbv('mb-scope') === 'rest' && !!b.series_id; if (!why) return flash('Choose why it is being cancelled.', true);
     const p = { reason: why, note: mbv('mb-note'), scope: rest ? 'rest' : 'one', charge: !!mbv('mb-charge'), pay: rest ? !!mbv('mb-payall') : ((M.terms && M.terms.pay) || []).filter(x => mbv('mb-pay-' + x.id)).map(x => x.id) };
@@ -1071,7 +1132,7 @@ async function MB_ACT(act, t) {
   }
   if (act === 'mb-remove-go') {
     const why = mbv('mb-rwhy'), person = M.person; if (!why) return flash('Choose why they are coming off.', true);
-    const r = await run('staff_remove_person', { p_booking: b.id, p_person: person, p: { reason: why, note: mbv('mb-note'), pay: !!mbv('mb-rpay'), tell_client: !!mbv('mb-tell') } }); if (!r) return;
+    const r = await run('staff_remove_person', { p_booking: b.id, p_person: person, p: { reason: why, note: mbv('mb-note'), pay: why === 'swapped' && !!mbv('mb-rpay'), tell_client: !!mbv('mb-tell') } }); if (!r) return;
     S.ui.sel = b.id; S.ui.pick = {}; await load(); mbLoad(b.id);
     return flash(`${r.name} is off ${b.reference}.${Number(r.pay) ? ` They'll be paid ${gbp2d(r.pay)}.` : ''} It's in the Unfilled queue: choose Find someone.`);
   }
@@ -1080,5 +1141,126 @@ async function MB_ACT(act, t) {
     if (r.status !== 'confirmed') S.ui.sel = b.id;
     await load(); mbLoad(b.id);
     return flash(`${b.reference} is back${r.status === 'confirmed' ? ' and confirmed' : ' in the Unfilled queue'}.`);
+  }
+}
+
+// ---- Calendar (day, week, month) and the list of every team note (supabase/migrations/team_notes.sql) ----
+// Bookings are placed by their UK date and start time as saved, so it reads the same on a computer in another time zone.
+const CAL_TONE = { need: ['#fdf0d5', '#e8a317', 'Needs an interpreter'], offered: ['#dfeaf8', '#004899', 'Offered'], confirmed: ['#dcf3e6', '#1a9e5c', 'Confirmed'], sheet: ['#ece5fb', '#6b46c1', 'Timesheet in'], done: ['#e9eef6', '#7a8aa5', 'Done'], cancelled: ['#fbe0e0', '#d43b3b', 'Cancelled'] };
+const calTone = b => b.status === 'cancelled' ? 'cancelled' : b.status === 'timesheet_in' ? 'sheet' : ['completed', 'invoiced', 'paid'].includes(b.status) ? 'done' : b.status === 'offered' ? 'offered' : NEED(b) > 0 ? 'need' : 'confirmed';
+const isoDay = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const calMins = b => { const m = /^(\d{1,2}):(\d{2})/.exec(b.start_time || ''); return m ? +m[1] * 60 + +m[2] : null; };
+const calEnd = b => { const m = calMins(b); if (m == null) return ''; const e = (m + (b.duration_minutes || 60)) % 1440; return String(Math.floor(e / 60)).padStart(2, '0') + ':' + String(e % 60).padStart(2, '0'); };
+const calUi = () => S.ui.cal || (S.ui.cal = { view: window.innerWidth < 700 ? 'day' : 'week', date: isoDay(new Date()), client: '', person: '', off: false });
+const monday = d => addDays(d, -((d.getDay() + 6) % 7));
+function calRange(C) {
+  const d = pd(C.date);
+  if (C.view === 'day') return [d, d];
+  if (C.view === 'week') return [monday(d), addDays(monday(d), 6)];
+  const first = new Date(d.getFullYear(), d.getMonth(), 1), last = new Date(d.getFullYear(), d.getMonth() + 1, 0);
+  return [monday(first), addDays(monday(last), 6)];
+}
+// client filter values: "o:" + organisation, or "c:" + person
+function calList(D, C) {
+  const k = C.client.slice(0, 1), v = C.client.slice(2);
+  return D.bookings.filter(b => b.start_date && (C.off || b.status !== 'cancelled')
+    && (!v || (k === 'o' ? b.organisation === v : b.client_name === v || b.deaf_person_name === v))
+    && (!C.person || (C.person === 'none' ? OPEN(b) : onJob(b, C.person))));
+}
+function calChip(b, short, fill) {
+  const [bg, line, text] = CAL_TONE[calTone(b)], off = b.status === 'cancelled', names = [b.interpreter_name, b.coworker_name].filter(Boolean).join(' + '), client = b.client_name || b.deaf_person_name || b.reference;
+  const people = names ? esc(names) + (calTone(b) === 'need' ? ' (needs co-worker)' : '') : off ? '' : 'Nobody booked';
+  return `<button data-act="mb-open" data-id="${b.id}" title="${esc([b.reference, text, client, names].filter(Boolean).join(' · '))}" style="display:block;width:100%;text-align:left;font-weight:500;font-size:12px;line-height:1.35;padding:${short ? '3px 6px' : '6px 8px'};${fill ? 'height:100%' : 'margin-top:4px'};border-radius:7px;background:${bg};color:#04193f;border-left:4px solid ${line};overflow:hidden;overflow-wrap:anywhere">
+    ${short ? `<span style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis${off ? ';text-decoration:line-through' : ''}"><b>${esc(b.start_time || '')}</b> ${esc(client)}</span>`
+      : `<b${off ? ' style="text-decoration:line-through"' : ''}>${esc(b.start_time || 'No time')}${calEnd(b) ? '–' + calEnd(b) : ''}</b><br>${esc(client)}<br><span style="color:#44546f">${[people, b.service === 'onsite' ? esc(b.town || b.postcode || 'In person') : svc(b.service)].filter(Boolean).join(' · ')}</span>`}</button>`;
+}
+// one day against the clock: bookings at the same time sit side by side
+function calDay(list) {
+  const timed = list.filter(b => calMins(b) != null), none = list.filter(b => calMins(b) == null), H = 64;
+  const from = Math.min(8, ...timed.map(b => Math.floor(calMins(b) / 60))), to = Math.min(24, Math.max(18, ...timed.map(b => Math.ceil((calMins(b) + (b.duration_minutes || 60)) / 60))));
+  const placed = []; let run = [], end = -1;
+  // each run of overlapping bookings shares the width equally
+  const close = () => { const n = Math.max(1, ...run.map(x => x.lane + 1)); run.forEach(x => { x.of = n; }); placed.push(...run); run = []; };
+  timed.forEach(b => {
+    const s = calMins(b), e = s + Math.max(60, b.duration_minutes || 60);
+    if (s >= end) { close(); end = -1; }
+    let lane = 0; while (run.some(x => x.lane === lane && x.e > s)) lane++;
+    run.push({ b, s, e, lane }); end = Math.max(end, e);
+  });
+  close();
+  const lanes = Math.max(1, ...placed.map(x => x.of));
+  return `${none.length ? `<div style="max-width:420px">${none.map(b => calChip(b)).join('')}</div>` : ''}${list.length ? '' : '<div class="empty">No bookings this day.</div>'}
+    ${timed.length ? `<div style="overflow-x:auto;margin-top:10px"><div style="position:relative;height:${(to - from) * H + 10}px;min-width:${52 + lanes * 130}px">
+      ${Array.from({ length: to - from + 1 }, (_, i) => `<div style="position:absolute;top:${i * H}px;left:0;right:0;border-top:1px solid #e2e8f2"><span class="small muted" style="position:absolute;top:2px;left:0">${String(from + i).padStart(2, '0')}:00</span></div>`).join('')}
+      <div style="position:absolute;top:0;bottom:0;left:52px;right:0">${placed.map(x => `<div class="cal-slot" style="position:absolute;top:${(x.s - from * 60) / 60 * H}px;height:${(x.e - x.s) / 60 * H - 2}px;left:${100 * x.lane / x.of}%;width:calc(${100 / x.of}% - 4px)">${calChip(x.b, false, true)}</div>`).join('')}</div></div></div>` : ''}`;
+}
+function calCard(D) {
+  const C = calUi(), [a, z] = calRange(C), d = pd(C.date), tdy = isoDay(new Date()), phone = window.innerWidth < 700, month = C.view === 'month';
+  const by = {}; calList(D, C).sort((x, y) => (calMins(x) ?? -1) - (calMins(y) ?? -1)).forEach(b => (by[b.start_date] = by[b.start_date] || []).push(b));
+  const days = []; for (let x = a; x <= z; x = addDays(x, 1)) days.push(isoDay(x));
+  const inView = month ? days.filter(k => k.slice(0, 7) === C.date.slice(0, 7)) : days, shown = inView.reduce((n, k) => n + (by[k] || []).length, 0);
+  const title = C.view === 'day' ? d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) : month ? d.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })
+    : `${a.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })} to ${z.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}`;
+  const uniq = f => [...new Set(D.bookings.flatMap(f).filter(Boolean))].sort((x, y) => x.localeCompare(y)), opt = (v, l, cur) => `<option value="${esc(v)}" ${v === cur ? 'selected' : ''}>${esc(l)}</option>`;
+  const team = D.interpreters.map(p => [p.id, nbPerson(p) || p.email || '']).sort((x, y) => x[1].localeCompare(y[1]));
+  const dayHead = k => `<button data-act="cal-day" data-id="${k}" title="Open this day" style="background:${k === tdy ? '#E6007E' : 'transparent'};color:${k === tdy ? '#fff' : '#04193f'};padding:2px 8px;font-size:12px;border-radius:99px">${month ? pd(k).getDate() : fdate(k)}</button>`;
+  let body;
+  if (C.view === 'day') body = calDay(by[C.date] || []);
+  else if (phone) { // no room for seven columns: a list of the days that have something on
+    body = inView.filter(k => by[k]).map(k => `<div style="margin-top:12px"><b>${pd(k).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</b>${k === tdy ? ' <span class="b m">Today</span>' : ''}${by[k].map(b => calChip(b)).join('')}</div>`).join('') || `<div class="empty">No bookings this ${C.view}.</div>`;
+  } else {
+    const max = 4, line = '1px solid #e2e8f2';
+    body = `<div style="overflow-x:auto;margin-top:10px"><div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border-top:${line};border-left:${line};min-width:${month ? 760 : 880}px">
+      ${month ? ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(x => `<div class="small muted" style="padding:6px 8px;border-right:${line};border-bottom:${line}"><b>${x}</b></div>`).join('') : ''}
+      ${days.map(k => { const L = by[k] || [], out = month && k.slice(0, 7) !== C.date.slice(0, 7), cut = month && L.length > max ? max - 1 : L.length;
+        return `<div style="padding:6px;min-width:0;min-height:${month ? 104 : 320}px;border-right:${line};border-bottom:${line};background:${out ? '#f6f8fc' : '#fff'}">${dayHead(k)}${L.slice(0, cut).map(b => calChip(b, month)).join('')}${L.length > cut ? `<button class="sm sec" data-act="cal-day" data-id="${k}" style="margin-top:4px;padding:2px 8px">+${L.length - cut} more</button>` : ''}</div>`; }).join('')}</div></div>`;
+  }
+  return `<div class="card" id="cal-card" style="margin-top:16px"><div class="row" style="justify-content:space-between;gap:10px"><div class="row" style="gap:8px"><button class="sm sec" data-act="cal-go" data-id="-1" aria-label="Earlier">‹</button><button class="sm sec" data-act="cal-today">Today</button><button class="sm sec" data-act="cal-go" data-id="1" aria-label="Later">›</button><h2 style="margin:0 0 0 6px">${title}</h2></div>
+      <div class="row" style="gap:8px"><input id="cal-date" type="date" data-change="cal-jump" value="${C.date}" aria-label="Go to a date"><div class="seg">${[['day', 'Day'], ['week', 'Week'], ['month', 'Month']].map(([k, l]) => `<button class="${C.view === k ? 'on' : ''}" data-act="cal-view" data-id="${k}">${l}</button>`).join('')}</div></div></div>
+    <div class="row" style="gap:8px 12px;margin-top:12px"><select data-change="cal-client" aria-label="Client" style="width:260px;max-width:100%"><option value="">All clients</option><optgroup label="Organisations">${uniq(b => [b.organisation]).map(v => opt('o:' + v, v, C.client)).join('')}</optgroup><optgroup label="People">${uniq(b => [b.client_name, b.deaf_person_name]).map(v => opt('c:' + v, v, C.client)).join('')}</optgroup></select>
+      <select data-change="cal-person" aria-label="Interpreter" style="width:260px;max-width:100%"><option value="">All interpreters</option>${opt('none', 'Still needs someone', C.person)}${team.map(([v, l]) => opt(v, l, C.person)).join('')}</select>
+      <label class="small"><input type="checkbox" data-change="cal-off" ${C.off ? 'checked' : ''}> Show cancelled</label>${C.client || C.person ? '<button class="sm sec" data-act="cal-clear">Clear filters</button>' : ''}<span class="small muted">${shown} booking${shown === 1 ? '' : 's'}</span></div>
+    <div class="row small" style="gap:4px 14px;margin-top:10px">${Object.entries(CAL_TONE).filter(([k]) => k !== 'cancelled' || C.off).map(([, [bg, edge, l]]) => `<span><i style="display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-2px;margin-right:5px;background:${bg};border-left:4px solid ${edge}"></i>${l}</span>`).join('')}</div>
+    ${body}</div>`;
+}
+async function loadNotes() {
+  const { data, error } = await sb.from('booking_log').select('*').not('note', 'is', null).order('at', { ascending: false }).limit(500);
+  S.ui.notes = error ? { error: error.message } : data || []; draw();
+}
+function notesCard(D) {
+  const N = S.ui.notes, s = (S.ui.notesq || '').trim().toLowerCase(), by = S.ui.notesBy || '', ref = Object.fromEntries(D.bookings.map(b => [b.id, b]));
+  let body = '<p class="muted">Loading…</p>';
+  if (N && N.error) body = `<div class="msg err">Couldn't load the notes: ${esc(N.error)}</div>`;
+  else if (N) {
+    const rows = N.filter(l => { const b = ref[l.booking_id] || {}; return (!by || l.by_name === by) && (!s || [l.note, l.by_name, b.reference, b.client_name, b.deaf_person_name, b.organisation, b.interpreter_name].some(v => String(v || '').toLowerCase().includes(s))); });
+    body = rows.map(l => { const b = ref[l.booking_id];
+      return `<div style="border-top:1px solid #eef2f8;padding:10px 0"><div class="row" style="justify-content:space-between;gap:8px"><div class="small"><b>${esc(l.by_name || 'Staff')}</b> <span class="muted">· ${noteAt(l.at)}</span>${l.action === 'cancelled' ? ' <span class="b r">When cancelling</span>' : l.action === 'person_removed' ? ' <span class="b a">When taking someone off</span>' : ''}</div><div>${b ? `<button class="sm sec" data-act="mb-open" data-id="${b.id}">Open booking</button>` : ''}${noteDel(l)}</div></div>
+      <div style="white-space:pre-wrap;margin-top:2px">${esc(l.note)}</div>${b ? `<div class="small muted">${esc(b.reference)} · ${esc(b.client_name || b.deaf_person_name || '')} · ${when(b)}</div>` : ''}</div>`; }).join('') + (N.length === 500 ? '<p class="muted small">Showing the latest 500 notes.</p>' : '');
+    if (!rows.length) body = `<div class="empty">${N.length ? 'No notes match.' : 'No team notes yet. Open a booking and add one under Team notes.'}</div>`;
+  }
+  const names = Array.isArray(N) ? [...new Set(N.map(l => l.by_name).filter(Boolean))].sort() : [];
+  return `<div class="card" style="margin-top:16px"><div class="row" style="justify-content:space-between"><div><h2 style="margin:0">Team notes</h2><div class="muted small">Every note on every booking, newest first. Only staff can see them.</div></div>
+    <div class="row" style="gap:8px"><input id="cal-notesq" type="search" data-change="cal-notesq" placeholder="Search notes" aria-label="Search notes" value="${esc(S.ui.notesq || '')}"><select data-change="cal-notesby" aria-label="Written by"><option value="">Everyone</option>${names.map(n => `<option ${n === by ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></div></div><div style="margin-top:10px">${body}</div></div>`;
+}
+async function CAL_ACT(act, t) {
+  const C = calUi();
+  if (act === 'cal-tab') { S.ui.tab = t.dataset.id; S.ui.mb = null; draw(); if (S.ui.tab === 'notes') loadNotes(); return; }
+  if (act === 'cal-view') { C.view = t.dataset.id; return draw(); }
+  if (act === 'cal-day') { C.view = 'day'; C.date = t.dataset.id; return draw(); }
+  if (act === 'cal-today') { C.date = isoDay(new Date()); return draw(); }
+  if (act === 'cal-jump') { if (t.value) C.date = t.value; return draw(); }
+  if (act === 'cal-go') { const n = Number(t.dataset.id), d = pd(C.date); C.date = isoDay(C.view === 'month' ? new Date(d.getFullYear(), d.getMonth() + n, 1) : addDays(d, C.view === 'week' ? 7 * n : n)); return draw(); }
+  if (act === 'cal-client') { C.client = t.value; return draw(); }
+  if (act === 'cal-person') { C.person = t.value; return draw(); }
+  if (act === 'cal-off') { C.off = t.checked; return draw(); }
+  if (act === 'cal-clear') { C.client = C.person = ''; return draw(); }
+  if (act === 'cal-notesq') { S.ui.notesq = t.value; return draw(); }
+  if (act === 'cal-notesby') { S.ui.notesBy = t.value; return draw(); }
+  if (act === 'cal-note-del') {
+    if (!confirm('Delete this note?')) return;
+    const { error } = await sb.rpc('staff_delete_note', { p_id: t.dataset.id }); if (error) return flash(error.message, true);
+    if (S.ui.mb) mbLoad(S.ui.mb.id);
+    if (S.ui.tab === 'notes') loadNotes();
+    return flash('Note deleted.');
   }
 }
