@@ -217,7 +217,7 @@ begin
   select * into o from booking_offers where id = p_offer for update;
   if not found then raise exception 'offer not found'; end if;
   nm := private.person_name(o.interpreter_id);
-  if o.status = 'accepted' then raise exception '% has just accepted this job. Use Remove from booking instead.', nm; end if;
+  if o.status = 'accepted' then raise exception '% has just accepted this job. Use Take off this booking instead.', nm; end if;
   if o.status <> 'sent' then raise exception 'This offer is already %', o.status; end if;
   update booking_offers set status = 'withdrawn' where id = o.id;
   update bookings set status = 'requested' where id = o.booking_id and status = 'offered' and interpreter_id is null
@@ -308,3 +308,4 @@ revoke all on function public.staff_cancel_preview(uuid), public.staff_cancel_bo
   public.staff_reoffer(uuid, uuid), public.staff_remove_person(uuid, uuid, jsonb) from public, anon;
 grant execute on function public.staff_cancel_preview(uuid), public.staff_cancel_booking(uuid, jsonb), public.staff_undo_cancel(uuid, boolean), public.staff_remove_offer(uuid),
   public.staff_reoffer(uuid, uuid), public.staff_remove_person(uuid, uuid, jsonb) to authenticated;
+notify pgrst, 'reload schema';
