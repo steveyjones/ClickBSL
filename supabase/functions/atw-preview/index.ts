@@ -4,12 +4,14 @@
 //   { action: "list" }                       the previews made so far
 //   { action: "update", id, items: [{ name, amount, qty }] }  re-save one PREVIEW draft with edited lines (from the review sheet)
 //   { action: "delete" }                     delete every preview draft this function made
-// Review panel (Sally, 17 Dec 2026): GET returns panel.html, which a CRM page loads; the panel opens with a private link carrying the review key.
+// Review panel (Sally, 17 Dec 2026): GET returns the page HTML, which a CRM page loads; the panel opens with a private link carrying the review key.
 //   { action: "review_list" }                every preview with its lines, the live invoice and whether it's approved
 //   { action: "approve", id }                re-save the LIVE invoice with the preview's lines and notes (same number, contact, dates); a total change adds a ledger adjustment and updates invoices.total
+// 22 Dec 2026 (Sally, Steve): Access to Work only wants the AtW number and the client's home address, so approving never prints the client's email or phone.
+// The CRM won't save an invoice with no contact detail at all, so ClickBSL's finance email goes in its place. The home address comes from the CRM contact.
+// The panel's HTML is kept in the database (private.atw_panel), not here, because it names clients and this repository is public.
 // Keys: header x-preview-key. KEY_HASH (admin) can do everything; REVIEW_HASH can do review_list, update and approve. Keys are kept outside the repo.
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { PANEL } from "./panel.ts";
 
 const KEY_HASH = "6b0e88d3ebef62f1b8128b497e18ce779e07e9e14dc849f7a298c27067bc659e";
 const REVIEW_HASH = "7d9adfb891f4a9272be651d4b1a952abf1dea963bccbfe87498194c200eacebe";
@@ -19,7 +21,6 @@ const TEST_CONTACT = { id: "VCpZfC9buX6B52ZVrHdN", email: "trainingguyfx@gmail.c
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "content-type, x-preview-key", "Access-Control-Allow-Methods": "GET, POST, OPTIONS" };
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...cors, "Content-Type": "application/json" } });
-const e164 = (p: unknown) => /^\+[1-9]\d{7,14}$/.test(String(p ?? "")) ? String(p) : "";
 const CANCEL = "Please note that the following cancellation policy applies to all confirmed bookings: 0-7 days notice = 100% fee, 8-14 days notice = 50% fee, 15 days and over = no fee. With confirmation of our booking you have acknowledged and accept this cancellation policy.";
 
 async function crm(method: string, path: string, body?: unknown) {
@@ -52,6 +53,14 @@ function terms(old: string) {
   return i > 0 ? s.slice(0, i) + `<br><br>${CANCEL}` + s.slice(i) : s.replace(/<\/p>$/, `<br><br>${CANCEL}</p>`);
 }
 
+const FINANCE_EMAIL = "team@finance.clickbsl.com";
+async function billedTo(cd: any) {
+  const k = (await crm("GET", `/contacts/${cd.id}`)).contact ?? {};
+  const address = k.address1 ? { addressLine1: k.address1, city: k.city || "", postalCode: k.postalCode || "", countryCode: k.country || "GB" } : cd.address;
+  return { id: cd.id, name: cd.name, email: FINANCE_EMAIL, ...(cd.companyName ? { companyName: cd.companyName } : {}), ...(address ? { address } : {}) };
+}
+const withRef = (t: string, ref?: string | null) => !ref || /Access to Work reference:/.test(t) ? t : t.replace(/Sessions /, `Access to Work reference: ${ref}<br>Sessions `);
+
 async function previews() {
   const out: any[] = []; let offset = 0;
   for (;;) {
@@ -82,7 +91,7 @@ async function reviewList() {
 }
 
 async function approve(id: string, by: string) {
-  if (!["Sally", "Sabrina", "George", "Steve"].includes(by)) throw new Error("Choose your name at the top first");
+  if (!["Sally", "Sabrina", "George", "Helen", "Steve"].includes(by)) throw new Error("Choose your name at the top first");
   const p = await crm("GET", `/invoices/${id}?altId=${LOC}&altType=location`);
   if (!String(p.invoiceNumber || "").startsWith("PREVIEW-") || p.status !== "draft") throw new Error("That isn't a preview invoice");
   const num = String(p.invoiceNumber).replace(/^PREVIEW-/, "");
@@ -93,12 +102,12 @@ async function approve(id: string, by: string) {
   if (Number(o.amountPaid || 0) > 0 || Number(inv.amount_paid || 0) > 0) throw new Error("Part of this invoice has been paid, so it can't be changed here. Ask Steve.");
   const oldTotal = Math.round(Number(o.total) * 100) / 100, newTotal = Math.round(Number(p.total) * 100) / 100;
   if (!(newTotal > 0)) throw new Error("The new total must be above zero");
-  const cd = o.contactDetails || {};
+  const award = inv.funding_id ? (await db.from("funding_accounts").select("reference, atw_reference").eq("id", inv.funding_id).maybeSingle()).data : null;
   const u = await crm("PUT", `/invoices/${inv.crm_invoice_id}`, {
     altId: LOC, altType: "location", name: o.name, title: o.title || "INVOICE", currency: o.currency || "GBP",
     invoiceNumber: o.invoiceNumber, invoiceNumberPrefix: o.invoiceNumberPrefix || "INV-",
-    businessDetails: o.businessDetails, termsNotes: p.termsNotes, discount: o.discount || { type: "percentage", value: 0 },
-    contactDetails: { id: cd.id, name: cd.name, email: cd.email, ...(e164(cd.phoneNo) ? { phoneNo: cd.phoneNo } : {}), ...(cd.companyName ? { companyName: cd.companyName } : {}) },
+    businessDetails: o.businessDetails, termsNotes: withRef(String(p.termsNotes || ""), award?.atw_reference), discount: o.discount || { type: "percentage", value: 0 },
+    contactDetails: await billedTo(o.contactDetails || {}),
     invoiceItems: (p.invoiceItems || []).map((it: any) => ({ name: it.name, description: it.description || "", currency: "GBP", amount: it.amount, qty: it.qty, type: "one_time" })),
     issueDate: String(o.issueDate).slice(0, 10), dueDate: String(o.dueDate).slice(0, 10), liveMode: o.liveMode ?? true,
   });
@@ -115,8 +124,7 @@ async function approve(id: string, by: string) {
   const diff = Math.round((newTotal - oldTotal) * 100) / 100;
   if (Math.abs(diff) > 0.005) {
     // ledger rows can't be edited: record the change as one adjustment on the invoice, which also moves the award's amount used
-    let fref: string | null = null;
-    if (inv.funding_id) fref = (await db.from("funding_accounts").select("reference").eq("id", inv.funding_id).maybeSingle()).data?.reference ?? null;
+    const fref = award?.reference ?? null;
     const { error: le } = await db.from("ledger_entries").insert({
       reference: `ADJ-INV-${num}-${Date.now()}`, entry_type: "adjustment", direction: diff > 0 ? "debit" : "credit", amount: Math.abs(diff), minutes: 0,
       entry_date: new Date().toISOString().slice(0, 10), status: "invoiced", funding_id: inv.funding_id, funding_reference: fref, invoice_id: inv.id,
@@ -132,7 +140,7 @@ async function approve(id: string, by: string) {
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
-  if (req.method === "GET") return new Response(PANEL, { headers: { ...cors, "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
+  if (req.method === "GET") return new Response((await db.rpc("atw_panel_html")).data ?? "The review page couldn't load. Please refresh.", { headers: { ...cors, "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
   const given = new TextEncoder().encode(req.headers.get("x-preview-key") ?? "");
   const hash = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", given))).map((x) => x.toString(16).padStart(2, "0")).join("");
   const admin = hash === KEY_HASH;
