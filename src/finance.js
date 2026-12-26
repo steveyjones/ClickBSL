@@ -486,7 +486,7 @@ function atwView(D) {
     <div class="row"><label class="small">Claim month <input type="month" value="${m}" data-change="amonth"></label><button class="sm sec" data-act="atw-csv">Export month CSV</button></div></div>
   ${atwInvoicesCard(D)}
   ${atwMoneyCard(D)}
-  <div class="card" style="margin-top:16px"><h2>Awards</h2>${accts.length ? `<table><tr><th>Client</th><th>Award</th><th>Used</th><th>End date</th><th>Rates <span class="muted small">(from the award letter)</span></th><th>Manager <span class="muted small">(confirms the claim)</span></th><th>${monthName(m)}</th><th></th></tr>
+  <div class="card" style="margin-top:16px"><div class="row" style="justify-content:space-between;margin-bottom:12px"><h2 style="margin:0">Awards</h2><button class="sm mag" data-act="ltr-open">Read award letter</button></div>${accts.length ? `<table><tr><th>Client</th><th>Award</th><th>Used</th><th>End date</th><th>Rates <span class="muted small">(from the award letter)</span></th><th>Manager <span class="muted small">(confirms the claim)</span></th><th>${monthName(m)}</th><th></th></tr>
     ${accts.map(f => { const rs = rowsFor(f), al = fundAlert(f); return `<tr><td><b>${esc(f.holder_name || '')}</b><div class="muted small">${esc(f.atw_reference ? 'ATW ' + f.atw_reference : f.reference)}</div></td>
       <td>${money(f.award_amount)}</td><td style="min-width:140px"><div class="bar"><i style="width:${funded(f)}%;background:${funded(f) >= 90 ? '#d43b3b' : '#004899'}"></i></div><div class="small muted">${money(f.amount_remaining)} left</div></td>
       <td>${fdatey(f.end_date)}${al ? `<div>${badge(al === 'ending' ? 'pending' : al).replace('Pending', 'Ending soon')}</div>` : ''}</td>
@@ -496,7 +496,175 @@ function atwView(D) {
       <td style="text-align:right">${rs.length ? `<button class="sm" data-act="atw-sheet" data-id="${f.id}">Claim sheet</button>` : ''}</td></tr>`; }).join('')}</table>
     <div class="row" style="margin-top:10px"><button class="sm" data-act="mg-save">Save rates and managers</button><span class="muted small">Unsent invoices on that award are checked again when you save. Out of hours: the whole session (evenings, early starts, weekends and bank holidays) is billed at that rate; leave it blank to use the rate card's percentage. New rates apply to sessions approved from now on; sessions already approved keep their price.</span></div>`
     : '<div class="empty">No Access to Work accounts yet.</div>'}
-  <p class="muted small">The claim sheet lists each session's date, times, hours and cost for the client's Access to Work claim form. Amounts are before VAT; the invoice shows the VAT.</p></div>`;
+  <p class="muted small">The claim sheet lists each session's date, times, hours and cost for the client's Access to Work claim form. Amounts are before VAT; the invoice shows the VAT.</p></div>${ltrPanel(D)}`;
+}
+
+// ---------- 4b. Read award letter ----------
+// Finance picks a letter (PDF, Word, or photos of its pages); the read-award-letter function suggests the details; the person checks each
+// one against the letter beside it, and save_award_letter stores what they confirm. The letter stays in this browser tab and isn't kept.
+const LTR = [['atw_reference', 'Access to Work reference'], ['award_letter_date', 'Date of the letter', 'date'], ['start_date', 'Award starts', 'date'], ['end_date', 'Award ends', 'date'],
+  ['award_amount', 'Award amount £', 'number'], ['hourly_rate', 'Hourly rate £', 'number'], ['out_of_hours_rate', 'Out-of-hours rate £', 'number'],
+  ['hours_allowed', 'Hours allowed', 'number'], ['hours_allowed_period', 'Hours are per', 'period'], ['atw_adviser_name', 'Adviser'], ['atw_adviser_email', "Adviser's email"]];
+const ltrType = k => (LTR.find(x => x[0] === k) || [])[2];
+const ltrNorm = s => String(s || '').toLowerCase().replace(/\b(mr|mrs|ms|miss|mx|dr)\b\.?/g, '').replace(/[^\p{L}\p{N}]/gu, '');
+const ltrAwards = D => D.funding.filter(f => f.funding_type === 'atw').sort((a, b) => String(b.end_date || '').localeCompare(String(a.end_date || '')));
+const ltrName = (D, f) => f.holder_name || pname(D, f.holder_id);
+function ltrTarget(D) {
+  const [t, id] = String(S.ui.ltr.target || '').split(':');
+  if (t === 'fund') { const f = D.funding.find(x => x.id === id); return f ? { f, name: ltrName(D, f) } : null; }
+  if (t === 'person') return { name: pname(D, id), person: id };
+  return null;
+}
+// Only an exact reference or an exact name picks the client. Anything less is left for the person to choose.
+function ltrMatch(D, L) {
+  const val = k => L.fields[k].value, awards = ltrAwards(D), ref = ltrNorm(val('atw_reference')), name = ltrNorm(val('client_name'));
+  const one = xs => new Set(xs.map(f => f.holder_id)).size === 1 ? 'fund:' + xs[0].id : '';
+  const byRef = ref ? one(awards.filter(f => ltrNorm(f.atw_reference) === ref)) : '';
+  if (byRef) return byRef;
+  if (!name) return '';
+  const byName = awards.filter(f => ltrNorm(ltrName(D, f)) === name);
+  if (byName.length) return one(byName);
+  const ppl = D.people.filter(p => (p.roles || []).includes('client') && ltrNorm(pname(D, p.id)) === name);
+  return ppl.length === 1 ? 'person:' + ppl[0].id : '';
+}
+// A letter for a later period is a renewal: it gets its own award, so last year's spending isn't taken off this year's money.
+function ltrMode(D) {
+  const T = ltrTarget(D), U = S.ui.ltr, start = U.letter.fields.start_date.value;
+  if (!T) return '';
+  if (!T.f) return 'new';
+  if (!start || !T.f.end_date || !T.f.start_date) return 'update';
+  return start > T.f.start_date && daysTo(start) - daysTo(T.f.end_date) >= -45 ? 'new' : 'update';
+}
+function ltrFill(D) { // the boxes: what the letter says, or what's already stored when the letter doesn't say
+  const U = S.ui.ltr, T = ltrTarget(D), cur = U.mode === 'update' && T && T.f || {};
+  U.vals = Object.fromEntries(LTR.map(([k]) => [k, String(U.letter.fields[k].value ?? cur[k] ?? '')]));
+  U.ok = false;
+}
+const ltrShow = (k, v) => v == null || v === '' ? 'blank' : ltrType(k) === 'date' ? fdatey(v) : /amount|rate/.test(k) ? money(v) : String(v);
+const ltrSame = (k, a, b) => { a = a ?? ''; b = b ?? ''; return ltrType(k) === 'number' && a !== '' && b !== '' ? Number(a) === Number(b) : String(a).trim() === String(b).trim(); };
+function ltrChecks(D) {
+  const U = S.ui.ltr, T = ltrTarget(D), F = U.letter.fields, out = [];
+  if (!U.letter.is_award_letter) out.push("This doesn't look like an Access to Work award letter. Check you chose the right file.");
+  if (T && F.client_name.value && ltrNorm(F.client_name.value) !== ltrNorm(T.name)) out.push(`The letter is addressed to ${F.client_name.value}, but you've chosen ${T.name}.`);
+  if (T && T.f && T.f.atw_reference && F.atw_reference.value && ltrNorm(T.f.atw_reference) !== ltrNorm(F.atw_reference.value)) out.push(`The letter's reference (${F.atw_reference.value}) is different from the one we hold (${T.f.atw_reference}).`);
+  if (F.end_date.value && F.end_date.value < todayS()) out.push('This award has already ended.');
+  if (!F.out_of_hours_rate.value) out.push("The letter doesn't give an out-of-hours rate. If that box is blank, evenings and weekends use the rate card's percentage.");
+  return out.concat(U.letter.notes);
+}
+function ltrPreview() {
+  const U = S.ui.ltr;
+  return U.files.map((f, n) => `<div style="margin-bottom:12px"><div class="row small" style="justify-content:space-between;gap:8px;margin-bottom:4px"><b>${esc(f.name)}</b>${f.url ? `<a href="${f.url}" target="_blank" rel="noopener">Open in a new tab</a>` : ''}</div>
+    ${f.kind === 'pdf' ? `<iframe src="${f.url}" title="Award letter, file ${n + 1}" style="width:100%;height:70vh;border:1px solid #cfd8e6;border-radius:8px"></iframe>`
+      : f.kind === 'image' ? `<img src="${f.url}" alt="Award letter, page ${n + 1}" style="width:100%;border:1px solid #cfd8e6;border-radius:8px">`
+      : '<div class="msg">Word letters can\'t be shown here. Open it in Word and check the details beside it.</div>'}</div>`).join('');
+}
+function ltrPanel(D) {
+  const U = S.ui.ltr; if (!U) return '';
+  const head = `<div class="row ov-head" style="justify-content:space-between;align-items:flex-start;flex-wrap:nowrap"><div style="min-width:0"><h2 style="margin:0">Read award letter</h2><div class="muted small">Reads the details for you to check. Nothing is saved until you press Save.</div></div>
+    <button class="sm sec" style="flex:none" data-act="ltr-close">Close</button></div>`;
+  const wrap = (body, wide) => `<div class="ov"><div class="card ov-box" role="dialog" aria-modal="true" aria-label="Read award letter" tabindex="-1" style="max-width:${wide ? 1240 : 680}px">${head}${body}</div></div>`;
+  const err = U.err ? `<div class="msg err" role="alert">${esc(U.err)}</div>` : '';
+  if (U.step === 'off') return wrap('<div class="msg">The letter reader isn\'t switched on yet. Until it is, type the award\'s details in as usual.</div>');
+  if (U.step === 'reading') return wrap('<div class="empty" role="status"><b>Reading the letter…</b><div class="small" style="margin-top:6px">This usually takes under a minute. Keep this page open.</div></div>');
+  if (U.step === 'pick') return wrap(`${err}<p style="margin:14px 0 6px">Choose the letter: a PDF, a Word file, or photos of every page.</p>
+    <input type="file" id="ltr-file" data-change="ltr-files" multiple accept=".pdf,.docx,image/*" aria-label="Award letter" style="width:100%">
+    <p class="muted small">Choose one client's letter at a time. It's sent to our AI provider, Anthropic, to be read. We don't keep a copy here, so save the original where you normally do.</p>`);
+  const T = ltrTarget(D), F = U.letter.fields, cur = U.mode === 'update' && T && T.f || null, checks = ltrChecks(D);
+  const opt = (v, l) => `<option value="${esc(v)}" ${U.target === v ? 'selected' : ''}>${esc(l)}</option>`;
+  const awards = ltrAwards(D).sort((a, b) => ltrName(D, a).localeCompare(ltrName(D, b))), has = new Set(awards.map(f => f.holder_id));
+  const clients = D.people.filter(p => (p.roles || []).includes('client') && !has.has(p.id)).map(p => [p.id, pname(D, p.id)]).sort((a, b) => a[1].localeCompare(b[1]));
+  const field = ([k, l, type]) => { const s = F[k], v = U.vals[k];
+    const input = type === 'period' ? `<select data-ltr="${k}" style="width:100%"><option value=""></option>${['week', 'month', 'year'].map(x => `<option ${v === x ? 'selected' : ''}>${x}</option>`).join('')}</select>`
+      : `<input data-ltr="${k}" ${type ? `type="${type}"` : k === 'atw_adviser_email' ? 'type="email"' : ''} ${type === 'number' ? 'step="0.01" min="0"' : ''} value="${esc(v)}" style="width:100%;${s.value == null ? 'border-color:#e8a317' : ''}">`;
+    return `<div><label class="small"><b>${esc(l)}</b><br>${input}</label>
+      <div class="small muted" style="margin-top:3px">${s.value == null ? '<span style="color:#8a5a00">Not found in the letter</span>' : s.quote ? `Letter: “${esc(s.quote)}”` : ''}${cur ? `<div>${ltrSame(k, cur[k], s.value ?? cur[k]) ? 'Same as we hold now' : `We hold now: <b>${esc(ltrShow(k, cur[k]))}</b>`}</div>` : ''}</div></div>`; };
+  return wrap(`${err}<div class="grid" style="grid-template-columns:1fr 1fr;margin-top:14px;align-items:start">
+    <div>${ltrPreview()}</div>
+    <div>
+      <label class="small"><b>Whose award is this?</b>${F.client_name.value ? ` <span class="muted">The letter says ${esc(F.client_name.value)}</span>` : ''}<br><select data-change="ltr-target" style="width:100%"><option value="">Choose…</option>
+        <optgroup label="Awards we hold">${awards.map(f => opt('fund:' + f.id, `${ltrName(D, f)}${f.atw_reference ? ' · ' + f.atw_reference : ''}${f.end_date ? ' · ends ' + fdatey(f.end_date) : ' · no dates yet'}`)).join('')}</optgroup>
+        ${clients.length ? `<optgroup label="Clients with no award yet">${clients.map(([id, n]) => opt('person:' + id, n)).join('')}</optgroup>` : ''}</select></label>
+      ${T && T.f ? `<div class="small" style="margin-top:10px" role="radiogroup" aria-label="Where to save it"><label style="display:block;margin-bottom:4px"><input type="radio" name="ltr-mode" data-change="ltr-mode" value="update" ${U.mode === 'update' ? 'checked' : ''}> Correct or fill in this award</label>
+        <label style="display:block"><input type="radio" name="ltr-mode" data-change="ltr-mode" value="new" ${U.mode === 'new' ? 'checked' : ''}> It's a renewal: add a new award and keep the old one as it is</label></div>` : ''}
+      ${T && !T.f ? '<div class="small muted" style="margin-top:8px">This adds their first award.</div>' : ''}
+      ${checks.length ? `<div class="msg" style="background:#fdf0d5;margin-top:12px"><b>Check these</b><ul class="small" style="margin:4px 0 0 18px;padding:0;line-height:1.5">${checks.map(c => `<li>${esc(c)}</li>`).join('')}</ul></div>` : ''}
+      <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-top:12px">${LTR.map(field).join('')}</div>
+      <label class="small" style="display:flex;gap:8px;align-items:flex-start;margin-top:16px"><input type="checkbox" data-change="ltr-ok" ${U.ok ? 'checked' : ''}> <span>I've checked every box against the letter. These rates and dates decide what we invoice.</span></label>
+      <div class="row" style="margin-top:10px;gap:8px"><button data-act="ltr-save" ${U.ok && T && !U.busy ? '' : 'disabled'}>${U.busy ? 'Saving…' : U.mode === 'new' ? 'Save as a new award' : 'Save to this award'}</button><button class="sec" data-act="ltr-again">Read another letter</button></div>
+      <p class="muted small">New rates apply to sessions approved from now on. Unsent invoices on this award are checked again when you save.</p>
+    </div></div>`, true);
+}
+async function ltrCall(body) {
+  const { data, error } = await sb.functions.invoke('read-award-letter', { body });
+  if (error) { let m = "The letter reader isn't answering. Try again in a minute."; try { m = (await error.context.json()).error || m; } catch (_) { /* keep */ } throw new Error(m); }
+  return data;
+}
+const ltrB64 = blob => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] || ''); r.onerror = () => no(new Error("That file couldn't be opened.")); r.readAsDataURL(blob); });
+async function ltrPrepare(file) { // photos are made smaller first, so a letter photographed on a phone still fits
+  const kind = file.type === 'application/pdf' || /\.pdf$/i.test(file.name) ? 'pdf' : /\.docx$/i.test(file.name) ? 'word' : /^image\//.test(file.type) || /\.(jpe?g|png|heic)$/i.test(file.name) ? 'image' : '';
+  if (!kind) throw new Error(`${file.name} can't be read. Use a PDF, a Word .docx, or a photo.`);
+  if (kind !== 'image') return { name: file.name, kind, url: kind === 'pdf' ? URL.createObjectURL(new Blob([file], { type: 'application/pdf' })) : null, data: await ltrB64(file) };
+  const src = URL.createObjectURL(file);
+  try {
+    const img = new Image(); img.src = src;
+    await img.decode().catch(() => { throw new Error(`${file.name} can't be opened here. Save the photo as a JPG and try again.`); });
+    const k = Math.min(1, 2200 / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement('canvas');
+    c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+    const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height);
+    const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.88));
+    return { name: file.name, kind, url: URL.createObjectURL(blob), data: await ltrB64(blob) };
+  } finally { URL.revokeObjectURL(src); }
+}
+function ltrDrop() { ((S.ui.ltr || {}).files || []).forEach(f => f.url && URL.revokeObjectURL(f.url)); }
+async function ltrAct(act, t, D) {
+  const U = S.ui.ltr;
+  if (act === 'ltr-open') {
+    const mine = S.ui.ltr = { step: 'pick', files: [] }; draw();
+    try { const r = await ltrCall({ check: true }); if (r.stub) mine.step = 'off'; } catch (e) { mine.err = e.message; }
+    if (S.ui.ltr === mine && (mine.step === 'off' || mine.err)) draw();
+    return;
+  }
+  if (!U) return;
+  if (act === 'ltr-close' || act === 'ltr-again') {
+    if (U.step === 'check' && !confirm('Leave this letter without saving?')) return;
+    ltrDrop(); S.ui.ltr = act === 'ltr-again' ? { step: 'pick', files: [] } : null; return draw();
+  }
+  if (act === 'ltr-files') {
+    const picked = [...t.files]; if (!picked.length) return;
+    U.err = null; U.step = 'reading'; draw();
+    try {
+      if (picked.length > 8) throw new Error('Choose one letter at a time (up to 8 pages of photos).');
+      if (picked.some(f => f.size > 40e6)) throw new Error("That's too big. Keep the letter under 10 MB.");
+      U.files = []; for (const f of picked) U.files.push(await ltrPrepare(f));
+      if (U.files.reduce((n, f) => n + f.data.length, 0) > 14e6) throw new Error("That's too big. Keep the letter under 10 MB.");
+      const r = await ltrCall({ files: U.files.map(f => ({ data: f.data })) });
+      if (S.ui.ltr !== U) return; // closed while it was reading
+      if (r.stub) { U.step = 'off'; return draw(); }
+      U.files.forEach(f => { delete f.data; });
+      U.letter = r.letter; U.target = ltrMatch(D, U.letter); U.mode = ltrMode(D); ltrFill(D); U.step = 'check';
+    } catch (e) { if (S.ui.ltr !== U) return; ltrDrop(); Object.assign(U, { step: 'pick', files: [], err: e.message }); }
+    return draw();
+  }
+  if (act === 'ltr-target') { U.target = t.value; U.mode = ltrMode(D); ltrFill(D); return draw(); }
+  if (act === 'ltr-mode') { U.mode = t.value; ltrFill(D); return draw(); }
+  if (act === 'ltr-ok') { U.ok = t.checked; root.querySelector('[data-act="ltr-save"]').disabled = !(U.ok && ltrTarget(D)); return; }
+  if (act === 'ltr-save') {
+    const T = ltrTarget(D); if (!T || !U.ok || U.busy) return;
+    const cur = U.mode === 'update' ? T.f : {}, keys = LTR.map(x => x[0]).filter(k => !ltrSame(k, U.vals[k], cur[k]));
+    if (!keys.length) { ltrDrop(); S.ui.ltr = null; draw(); return flash('Everything already matches the letter. Nothing to save.'); }
+    U.busy = true; U.err = null; draw();
+    const { data, error } = await sb.rpc('save_award_letter', { p: { mode: U.mode, funding_id: T.f ? T.f.id : null, holder_id: T.person || null,
+      fields: Object.fromEntries(keys.map(k => [k, U.vals[k].trim()])), seen: U.mode === 'update' ? Object.fromEntries(keys.map(k => [k, cur[k] ?? null])) : {} } });
+    U.busy = false;
+    if (error) { U.err = error.message; draw(); root.querySelector('.ov-box').scrollTop = 0; return; }
+    ltrDrop(); S.ui.ltr = null; await load();
+    return flash(`${T.name}: ${U.mode === 'new' ? 'new award saved' : 'award updated'}. ${money(data.remaining)} left.`);
+  }
+}
+function ltrInput(e) { // keep what's typed without redrawing; a change after ticking needs a fresh tick
+  const k = e.target.dataset.ltr, U = S.ui.ltr; if (!k || !U || !U.vals) return;
+  U.vals[k] = e.target.value;
+  if (U.ok) { U.ok = false; root.querySelector('[data-change="ltr-ok"]').checked = false; root.querySelector('[data-act="ltr-save"]').disabled = true; }
 }
 
 
@@ -603,7 +771,7 @@ function pricesView(D) {
       <label class="small">Flag funding as low below (share left, 0–1)<br>${n('rc-low', rc.low_funding_share, '0.05')}</label>
       <label class="small"><input type="checkbox" id="rc-conf" ${rc.client_confirmation_required ? 'checked' : ''}> Client must confirm timesheets</label></div>
     <div style="margin-top:12px"><button data-act="rc-save">Save timesheet rules</button></div></div>
-  <div class="card" style="margin-top:16px"><h2>Change history</h2>${D.history.length ? `<table>${D.history.map(h => `<tr><td class="small">${new Date(h.changed_at).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}</td><td class="small"><b>${esc({ rate_card: 'Timesheet rules', products: 'Products', finance: 'Finance settings', kpi_targets: 'KPI targets' }[h.key] || h.key.replace(/^rate_card:/, 'Rate card: '))}</b></td><td class="small">${esc(h.changed_by ? pname(D, h.changed_by) : 'System')}</td><td class="small muted">${esc(diffText(h.old_value, h.new_value))}</td></tr>`).join('')}</table>` : '<div class="empty">No changes recorded yet.</div>'}</div>`;
+  <div class="card" style="margin-top:16px"><h2>Change history</h2>${D.history.length ? `<table>${D.history.map(h => `<tr><td class="small">${new Date(h.changed_at).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}</td><td class="small"><b>${esc({ rate_card: 'Timesheet rules', products: 'Products', finance: 'Finance settings', kpi_targets: 'KPI targets' }[h.key] || h.key.replace(/^rate_card:/, 'Rate card: ').replace(/^award_letter:/, 'Award letter: '))}</b></td><td class="small">${esc(h.changed_by ? pname(D, h.changed_by) : 'System')}</td><td class="small muted">${esc(diffText(h.old_value, h.new_value))}</td></tr>`).join('')}</table>` : '<div class="empty">No changes recorded yet.</div>'}</div>`;
 }
 function diffText(a, b, pre = '') {
   if (!a) return 'first saved';
@@ -817,6 +985,7 @@ async function ACT(act, t) {
   const D = S.data;
   if (act === 'ftab') { S.ui.ftab = t.dataset.t; return draw(); }
   if (act.startsWith('ied-')) return iedAct(act, t, D);
+  if (act.startsWith('ltr-')) return ltrAct(act, t, D);
   if (act === 'imp-file') {
     const f = t.files && t.files[0]; if (!f) return;
     if (f.size > 2e6) return flash('That file is too big (2 MB max).', true);
@@ -1203,4 +1372,4 @@ async function ACT(act, t) {
 }
 
 // pricing calculator recalculates as you type
-root.addEventListener('input', e => { iedInput(e); if ((e.target.id || '').startsWith('pc-')) pcCalc(e.target.id === 'pc-svc'); });
+root.addEventListener('input', e => { iedInput(e); ltrInput(e); if ((e.target.id || '').startsWith('pc-')) pcCalc(e.target.id === 'pc-svc'); });

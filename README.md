@@ -23,6 +23,9 @@ Only the Supabase **publishable** key is in these files. That's safe to be publi
 ## Help & support and feedback
 Clients (client portal card, organisation portal tab, app Help tab) pick a topic, then start a live BSL video call with whoever on the team is online for that topic, send a BSL video, or write. Past bookings take a star rating, comment and optional BSL video. Staff go online and answer from the Bookings page. Tables `support_requests` / `support_agents`, private bucket `bsl-videos`, function `support-room` (Daily), setting `app_settings.support`. See `supabase/migrations/client_support.sql` and the guide `pages/guide-support.html`.
 
+## Award letter reader
+Finance → Access to Work → **Read award letter**. The page sends the letter (PDF, .docx or photos) to `supabase/functions/read-award-letter`, which asks Claude for the award's details and returns them as suggestions. The person checks them against the letter, and `save_award_letter` (`supabase/migrations/award_letter_reader.sql`) updates the award or adds a new one for a renewal. The letter is never stored or logged. Needs the secret `ANTHROPIC_API_KEY`; without it the button says the reader isn't switched on. Tests: `tests/award_letter_reader.sql` and `deno test --allow-net tests/award_letter_reader.test.ts`. Use made-up letters only in tests: this repo is public.
+
 ## Xero check
 The Finance dashboard is the master for invoice status; the CRM passes changes on to Xero. `supabase/functions/xero-check` compares the two every morning (read only) and emails finance if anything differs. Setup is in `supabase/migrations/xero_daily_check.sql` plus the secrets `XERO_CLIENT_ID` and `XERO_CLIENT_SECRET`.
 
