@@ -22,7 +22,9 @@ async function LOAD() {
   const edits = await q(sb.from('invoice_edits').select('invoice_id,at,by_name,reason,before').order('at', { ascending: false }).limit(500));
   // bank details for pay (interpreters, CSWs, note-takers), masked; full numbers are only fetched for the Revolut file
   const bank = await sb.rpc('finance_bank_details_list').then(r => r.error ? null : (r.data || []));
-  return { ledger, invoices, runs, statements, funding, people, cfg, ready, events, history, cards, versions, orgs, bank, edits };
+  // award letters (finance only; null = the letter store isn't there)
+  const letters = await sb.from('award_letters').select('*').order('letter_date', { ascending: false, nullsFirst: false }).order('added_at').then(r => r.error ? null : r.data);
+  return { ledger, invoices, runs, statements, funding, people, cfg, ready, events, history, cards, versions, orgs, bank, edits, letters };
 }
 
 const FIN = () => S.data.cfg.finance || {};
@@ -42,7 +44,7 @@ function VIEW(D) {
   const bar = `<div class="seg" style="margin-bottom:14px;flex-wrap:wrap">${tabs.map(([k, l]) => `<button data-act="ftab" data-t="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
   const body = { overview: overviewView, ready: readyView, invoices: invoicesView, pay: payView, atw: atwView, plans: plansView, adjust: adjustView, prices: pricesView, cards: cardsView, exports: exportsView, settings: settingsView }[tab](D);
   if (tab === 'cards') setTimeout(() => pcCalc(), 0);
-  return bar + body;
+  return bar + body + alPanel(D);
 }
 
 // ---------- 1. Overview ----------
@@ -478,6 +480,85 @@ function claimFormHtml(i) {
     <div style="display:flex;gap:16px;margin-top:8px">${sig('Client')}${sig('Manager or workplace contact')}</div>
     <div class="note">Claim online: upload the ClickBSL invoice to your Access to Work claim; Access to Work then emails your manager to approve it. Claim on paper: sign this sheet with your manager and send it with your claim form and the invoice.</div>`;
 }
+// ---------- 4a. Award letters kept on each award ----------
+// Finance only, enforced in the database (award_letters.sql). Opening a letter is recorded first; only then can the file be fetched.
+const AL_TYPES = { pdf: 'application/pdf', doc: 'application/msword', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', heic: 'image/heic' };
+const alExt = name => (String(name || '').match(/\.([a-z0-9]+)$/i) || ['', ''])[1].toLowerCase();
+const alShows = ext => ['pdf', 'jpg', 'jpeg', 'png', 'webp'].includes(ext); // the rest download
+const lettersOf = (D, id) => (D.letters || []).filter(l => l.funding_id === id);
+const alWhen = t => new Date(t).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+function alPanel(D) {
+  const U = S.ui.al, f = U && D.funding.find(x => x.id === U.id); if (!f) return '';
+  const xs = lettersOf(D, f.id);
+  const row = l => { const log = U.log.filter(g => g.letter_id === l.id);
+    return `<div style="padding:12px 0;border-top:1px solid #e2e8f2"><div class="row" style="justify-content:space-between;align-items:flex-start;gap:12px">
+      <div style="min-width:0"><b>${l.letter_date ? 'Letter dated ' + fdatey(l.letter_date) : 'No date recorded'}</b><div class="small muted">${esc(l.file_name)}</div>${l.note ? `<div class="small">${esc(l.note)}</div>` : ''}</div>
+      <button class="sm" data-act="al-view" data-id="${l.id}" aria-label="${alShows(alExt(l.file_path)) ? 'Open' : 'Download'} ${esc(l.file_name)}">${alShows(alExt(l.file_path)) ? 'Open' : 'Download'}</button></div>
+      <details class="small" style="margin-top:6px"><summary style="cursor:pointer">Who added or opened it</summary>
+        <ul style="margin:6px 0 0 18px;padding:0;line-height:1.6">${log.map(g => `<li>${esc(g.by_name || 'Someone')} ${g.action} it, ${alWhen(g.at)}</li>`).join('') || `<li>Added ${alWhen(l.added_at)}</li>`}</ul></details></div>`; };
+  return `<div class="ov"><div class="card ov-box" role="dialog" aria-modal="true" aria-label="Award letters" tabindex="-1" style="max-width:680px">
+    <div class="row ov-head" style="justify-content:space-between;align-items:flex-start;flex-wrap:nowrap"><div style="min-width:0"><h2 style="margin:0">Award letters</h2>
+      <div class="muted small">${esc(f.holder_name || '')} · ${esc(f.atw_reference ? 'ATW ' + f.atw_reference : f.reference)}${f.end_date ? ' · award ends ' + fdatey(f.end_date) : ''}</div></div>
+      <button class="sm sec" style="flex:none" data-act="al-close">Close</button></div>
+    <p class="muted small" style="margin:14px 0">Only people with Finance access can see these. Each time a letter is added or opened, your name and the time are recorded.</p>
+    ${xs.length ? xs.map(row).join('') : '<div class="empty">No letters on this award yet.</div>'}
+    <div style="border-top:1px solid #e2e8f2;padding-top:14px;margin-top:6px"><h3 style="margin:0 0 8px">Add a letter</h3>
+      <div class="grid g2"><label class="small">The letter (PDF, Word or photo)<br><input id="al-file" type="file" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.webp,.heic" style="width:100%"></label>
+        <label class="small">Date on the letter<br><input id="al-date" type="date" max="${todayS()}"></label></div>
+      <label class="small" style="display:block;margin-top:10px">Note <span class="muted">(optional)</span><br><input id="al-note" maxlength="500" style="width:100%" placeholder="e.g. Page 2 of 2"></label>
+      <div class="row" style="margin-top:12px"><button data-act="al-add">Add letter</button><span class="muted small">Older letters stay here. Adding one doesn't change the award's rates or dates.</span></div></div>
+  </div></div>`;
+}
+// who added or opened the letters on this award, newest first
+async function alLog(D, id) {
+  const ids = lettersOf(D, id).map(l => l.id);
+  return ids.length ? q(sb.from('award_letter_log').select('letter_id,action,by_name,at').in('letter_id', ids).order('at', { ascending: false }).limit(500)) : [];
+}
+async function alUpload(file, ext) {
+  const path = `${S.user.id}/${crypto.randomUUID()}.${ext}`, type = AL_TYPES[ext];
+  const { error } = await sb.storage.from('award-letters').upload(path, new Blob([file], { type }), { contentType: type, cacheControl: '0' }); if (error) throw error;
+  return path;
+}
+async function alReload() { const id = S.ui.al.id; S.data = await LOAD(); if (S.ui.al && S.ui.al.id === id) S.ui.al.log = await alLog(S.data, id); draw(); }
+async function alAct(act, t, D) {
+  if (act === 'al-open') {
+    // opening the panel redraws the page, which would lose rates or managers typed in but not saved
+    if ([...root.querySelectorAll('.rt-hr,.rt-ooh,.mg-name,.mg-email')].some(e => e.value !== e.defaultValue)) return flash('Press Save rates and managers first, so what you typed isn\'t lost.', true);
+    S.ui.al = { id: t.dataset.id, log: await alLog(D, t.dataset.id) }; return draw();
+  }
+  if (act === 'al-close') { S.ui.al = null; return draw(); }
+  if (act === 'al-add') {
+    const f = root.querySelector('#al-file').files[0], date = root.querySelector('#al-date').value, note = root.querySelector('#al-note').value;
+    if (!f) return flash('Choose the letter first.', true);
+    const ext = alExt(f.name), type = AL_TYPES[ext];
+    if (!type) return flash('That file can\'t be added. Use a PDF, a Word file or a photo.', true);
+    if (f.size > 20 * 1024 * 1024) return flash('That file is too big (20 MB max).', true);
+    if (!date) return flash('Add the date on the letter.', true);
+    if (date > todayS()) return flash('The letter\'s date can\'t be in the future.', true);
+    t.disabled = true; t.textContent = 'Adding…';
+    try {
+      const path = await alUpload(f, ext);
+      const { error } = await sb.rpc('add_award_letter', { p: { funding_id: S.ui.al.id, letter_date: date, file_path: path, file_name: f.name, note } }); if (error) throw error;
+    } catch (e) { t.disabled = false; t.textContent = 'Add letter'; throw e; }
+    await alReload(); return flash('Letter added.');
+  }
+  if (act === 'al-view') {
+    const l = D.letters.find(x => x.id === t.dataset.id), ext = alExt(l.file_path), shows = alShows(ext);
+    const w = shows ? window.open('', '_blank') : null; // opened now, before waiting, or the browser blocks it
+    if (shows && !w) return flash('Your browser blocked the new window. Allow pop-ups for this page and try again.', true);
+    if (w) w.document.write('<p style="font-family:system-ui;padding:24px">Opening the letter…</p>');
+    t.disabled = true;
+    try {
+      const { data: o, error } = await sb.rpc('open_award_letter', { p_id: l.id }); if (error) throw error;
+      const { data: file, error: de } = await sb.storage.from('award-letters').download(o.file_path); if (de) throw de;
+      const url = URL.createObjectURL(new Blob([file], { type: AL_TYPES[ext] || 'application/octet-stream' }));
+      if (w) w.location.replace(url);
+      else { const a = document.createElement('a'); a.href = url; a.download = o.file_name; document.body.appendChild(a); a.click(); a.remove(); }
+      setTimeout(() => URL.revokeObjectURL(url), 10 * 60 * 1000);
+    } catch (e) { if (w) w.close(); t.disabled = false; throw e; }
+    return alReload();
+  }
+}
 function atwView(D) {
   const m = S.ui.amonth || lastMonth(), a = monthStart(m), z = monthEnd(m);
   const accts = D.funding.filter(f => f.funding_type === 'atw');
@@ -493,7 +574,7 @@ function atwView(D) {
       <td style="min-width:150px"><label class="small">Hourly £<input class="rt-hr" data-id="${f.id}" type="number" step="0.01" min="0" value="${esc(f.hourly_rate ?? '')}" style="width:70px"></label><br><label class="small">Out of hours £<input class="rt-ooh" data-id="${f.id}" type="number" step="0.01" min="0" value="${esc(f.out_of_hours_rate ?? '')}" placeholder="card %" style="width:70px"></label></td>
       <td style="min-width:220px"><input class="mg-name" data-id="${f.id}" placeholder="Name" value="${esc(f.manager_name || '')}" style="width:100%;margin-bottom:4px"><input class="mg-email" data-id="${f.id}" type="email" placeholder="Email" value="${esc(f.manager_email || '')}" style="width:100%">${f.manager_email ? '' : '<div class="small" style="color:#9b1f1f">Needed before invoices can go</div>'}</td>
       <td>${rs.length} session${rs.length === 1 ? '' : 's'}<div class="muted small">${money(rs.reduce((s, l) => s + Number(l.amount), 0))}</div></td>
-      <td style="text-align:right">${rs.length ? `<button class="sm" data-act="atw-sheet" data-id="${f.id}">Claim sheet</button>` : ''}</td></tr>`; }).join('')}</table>
+      <td style="text-align:right">${rs.length ? `<button class="sm" data-act="atw-sheet" data-id="${f.id}">Claim sheet</button>` : ''}${D.letters ? `<button class="sm sec" style="margin-top:6px;white-space:nowrap" data-act="al-open" data-id="${f.id}">Letters (${lettersOf(D, f.id).length})</button>` : ''}</td></tr>`; }).join('')}</table>
     <div class="row" style="margin-top:10px"><button class="sm" data-act="mg-save">Save rates and managers</button><span class="muted small">Unsent invoices on that award are checked again when you save. Out of hours: the whole session (evenings, early starts, weekends and bank holidays) is billed at that rate; leave it blank to use the rate card's percentage. New rates apply to sessions approved from now on; sessions already approved keep their price.</span></div>`
     : '<div class="empty">No Access to Work accounts yet.</div>'}
   <p class="muted small">The claim sheet lists each session's date, times, hours and cost for the client's Access to Work claim form. Amounts are before VAT; the invoice shows the VAT.</p></div>${ltrPanel(D)}`;
@@ -501,7 +582,7 @@ function atwView(D) {
 
 // ---------- 4b. Read award letter ----------
 // Finance picks a letter (PDF, Word, or photos of its pages); the read-award-letter function suggests the details; the person checks each
-// one against the letter beside it, and save_award_letter stores what they confirm. The letter stays in this browser tab and isn't kept.
+// one against the letter beside it, and save_award_letter stores what they confirm. On Save the letter itself is kept in Letters on that award (award_letters.sql).
 const LTR = [['atw_reference', 'Access to Work reference'], ['award_letter_date', 'Date of the letter', 'date'], ['start_date', 'Award starts', 'date'], ['end_date', 'Award ends', 'date'],
   ['award_amount', 'Award amount £', 'number'], ['hourly_rate', 'Hourly rate £', 'number'], ['out_of_hours_rate', 'Out-of-hours rate £', 'number'],
   ['hours_allowed', 'Hours allowed', 'number'], ['hours_allowed_period', 'Hours are per', 'period'], ['atw_adviser_name', 'Adviser'], ['atw_adviser_email', "Adviser's email"]];
@@ -568,7 +649,7 @@ function ltrPanel(D) {
   if (U.step === 'reading') return wrap('<div class="empty" role="status"><b>Reading the letter…</b><div class="small" style="margin-top:6px">This usually takes under a minute. Keep this page open.</div></div>');
   if (U.step === 'pick') return wrap(`${err}<p style="margin:14px 0 6px">Choose the letter: a PDF, a Word file, or photos of every page.</p>
     <input type="file" id="ltr-file" data-change="ltr-files" multiple accept=".pdf,.docx,image/*" aria-label="Award letter" style="width:100%">
-    <p class="muted small">Choose one client's letter at a time. It's sent to our AI provider, Anthropic, to be read. We don't keep a copy here, so save the original where you normally do.</p>`);
+    <p class="muted small">Choose one client's letter at a time. It's sent to our AI provider, Anthropic, to be read. When you save, the letter is kept in <b>Letters</b> on that award, which only Finance can open.</p>`);
   const T = ltrTarget(D), F = U.letter.fields, cur = U.mode === 'update' && T && T.f || null, checks = ltrChecks(D);
   const opt = (v, l) => `<option value="${esc(v)}" ${U.target === v ? 'selected' : ''}>${esc(l)}</option>`;
   const awards = ltrAwards(D).sort((a, b) => ltrName(D, a).localeCompare(ltrName(D, b))), has = new Set(awards.map(f => f.holder_id));
@@ -603,7 +684,7 @@ const ltrB64 = blob => new Promise((ok, no) => { const r = new FileReader(); r.o
 async function ltrPrepare(file) { // photos are made smaller first, so a letter photographed on a phone still fits
   const kind = file.type === 'application/pdf' || /\.pdf$/i.test(file.name) ? 'pdf' : /\.docx$/i.test(file.name) ? 'word' : /^image\//.test(file.type) || /\.(jpe?g|png|heic)$/i.test(file.name) ? 'image' : '';
   if (!kind) throw new Error(`${file.name} can't be read. Use a PDF, a Word .docx, or a photo.`);
-  if (kind !== 'image') return { name: file.name, kind, url: kind === 'pdf' ? URL.createObjectURL(new Blob([file], { type: 'application/pdf' })) : null, data: await ltrB64(file) };
+  if (kind !== 'image') return { name: file.name, kind, url: kind === 'pdf' ? URL.createObjectURL(new Blob([file], { type: 'application/pdf' })) : null, keep: file, ext: kind === 'pdf' ? 'pdf' : 'docx', data: await ltrB64(file) };
   const src = URL.createObjectURL(file);
   try {
     const img = new Image(); img.src = src;
@@ -612,8 +693,18 @@ async function ltrPrepare(file) { // photos are made smaller first, so a letter 
     c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
     const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height);
     const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.88));
-    return { name: file.name, kind, url: URL.createObjectURL(blob), data: await ltrB64(blob) };
+    return { name: file.name.replace(/\.[a-z0-9]+$/i, '') + '.jpg', kind, url: URL.createObjectURL(blob), keep: blob, ext: 'jpg', data: await ltrB64(blob) };
   } finally { URL.revokeObjectURL(src); }
+}
+// Keeping the letter: the files go to the private store before the details are saved, then are listed on the award once it's known.
+async function ltrUpload(U) {
+  for (const f of U.files) if (!f.path) f.path = await alUpload(f.keep, f.ext); // a second try doesn't send them twice
+}
+async function ltrKeep(U, fundingId, date) {
+  for (const [n, f] of U.files.entries()) if (!f.kept) {
+    const { error } = await sb.rpc('add_award_letter', { p: { funding_id: fundingId, letter_date: date, file_path: f.path, file_name: f.name, note: U.files.length > 1 ? `Page ${n + 1} of ${U.files.length}` : '' } });
+    if (error) throw error; f.kept = true;
+  }
 }
 function ltrDrop() { ((S.ui.ltr || {}).files || []).forEach(f => f.url && URL.revokeObjectURL(f.url)); }
 async function ltrAct(act, t, D) {
@@ -651,14 +742,23 @@ async function ltrAct(act, t, D) {
   if (act === 'ltr-save') {
     const T = ltrTarget(D); if (!T || !U.ok || U.busy) return;
     const cur = U.mode === 'update' ? T.f : {}, keys = LTR.map(x => x[0]).filter(k => !ltrSame(k, U.vals[k], cur[k]));
-    if (!keys.length) { ltrDrop(); S.ui.ltr = null; draw(); return flash('Everything already matches the letter. Nothing to save.'); }
+    const date = U.vals.award_letter_date, stop = m => { U.busy = false; U.err = m; draw(); root.querySelector('.ov-box').scrollTop = 0; };
+    if (!date) return stop('Add the date of the letter, so it can be kept with this award.');
+    if (date > todayS()) return stop('The letter\'s date can\'t be in the future.');
     U.busy = true; U.err = null; draw();
-    const { data, error } = await sb.rpc('save_award_letter', { p: { mode: U.mode, funding_id: T.f ? T.f.id : null, holder_id: T.person || null,
-      fields: Object.fromEntries(keys.map(k => [k, U.vals[k].trim()])), seen: U.mode === 'update' ? Object.fromEntries(keys.map(k => [k, cur[k] ?? null])) : {} } });
-    U.busy = false;
-    if (error) { U.err = error.message; draw(); root.querySelector('.ov-box').scrollTop = 0; return; }
+    try { await ltrUpload(U); } catch (e) { return stop(`Nothing has been saved, because the letter couldn't be kept: ${e.message}. Try again.`); }
+    let id = T.f && T.f.id, data = null;
+    if (keys.length) {
+      const r = await sb.rpc('save_award_letter', { p: { mode: U.mode, funding_id: T.f ? T.f.id : null, holder_id: T.person || null,
+        fields: Object.fromEntries(keys.map(k => [k, U.vals[k].trim()])), seen: U.mode === 'update' ? Object.fromEntries(keys.map(k => [k, cur[k] ?? null])) : {} } });
+      if (r.error) return stop(r.error.message);
+      data = r.data; id = data.id;
+    }
+    let lost = ''; try { await ltrKeep(U, id, date); } catch (e) { lost = e.message; }
     ltrDrop(); S.ui.ltr = null; await load();
-    return flash(`${T.name}: ${U.mode === 'new' ? 'new award saved' : 'award updated'}. ${money(data.remaining)} left.`);
+    const did = data ? `${U.mode === 'new' ? 'new award saved' : 'award updated'}. ${money(data.remaining)} left.` : 'the details already matched.';
+    if (lost) return flash(`${T.name}: ${did} But the letter wasn't kept (${lost}). Add it with the Letters button on the award.`, true);
+    return flash(`${T.name}: ${did} The letter is in Letters.`);
   }
 }
 function ltrInput(e) { // keep what's typed without redrawing; a change after ticking needs a fresh tick
@@ -1157,6 +1257,7 @@ async function ACT(act, t) {
     if (error) return flash(error.message, true);
     await load(); return flash('Override saved. Press Send when ready.');
   }
+  if (act.startsWith('al-')) return alAct(act, t, D);
   if (act === 'mg-save') {
     let n = 0;
     const numOrNull = el => el && el.value.trim() !== '' ? Number(el.value) : null;

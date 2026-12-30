@@ -2,7 +2,7 @@
 -- The read-award-letter function suggests values from the letter; a person checks them, and this saves what they confirmed.
 --  * save_award_letter(p): finance only. Updates an award, or starts a new one (a renewal, or a client's first award),
 --    so last year's spending is never counted against this year's money.
---  * The letter itself is never stored. settings_history keeps who saved it and the values that changed.
+--  * The letter itself isn't handled here: the page keeps it on the award through award_letters.sql, which must be applied first. settings_history keeps who saved it and the values that changed.
 
 create or replace function public.can_read_award_letters()
  returns boolean language sql stable security definer set search_path to '' as $$ select private.is_finance() $$;
