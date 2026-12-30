@@ -23,6 +23,9 @@ Only the Supabase **publishable** key is in these files. That's safe to be publi
 ## Help & support and feedback
 Clients (client portal card, organisation portal tab, app Help tab) pick a topic, then start a live BSL video call with whoever on the team is online for that topic, send a BSL video, or write. Past bookings take a star rating, comment and optional BSL video. Staff go online and answer from the Bookings page. Tables `support_requests` / `support_agents`, private bucket `bsl-videos`, function `support-room` (Daily), setting `app_settings.support`. See `supabase/migrations/client_support.sql` and the guide `pages/guide-support.html`.
 
+## Award letters
+Finance → Access to Work → Awards → **Letters**. Private bucket `award-letters`, tables `award_letters` and `award_letter_log`, all in `supabase/migrations/award_letters.sql`. Finance and admin roles only. A file can be fetched only within two minutes of `open_award_letter` recording who opened it, so don't add a storage read policy that skips it. Not sent to the CRM. Test with made-up letters only: this repo is public. Tests: `tests/award_letters.sql`.
+
 ## Xero check
 The Finance dashboard is the master for invoice status; the CRM passes changes on to Xero. `supabase/functions/xero-check` compares the two every morning (read only) and emails finance if anything differs. Setup is in `supabase/migrations/xero_daily_check.sql` plus the secrets `XERO_CLIENT_ID` and `XERO_CLIENT_SECRET`.
 
