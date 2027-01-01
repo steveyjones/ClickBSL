@@ -982,7 +982,7 @@ function VIEW(D) {
   const bar = `<div class="seg mainnav" style="margin-bottom:14px;flex-wrap:wrap">${tabs.map(([k, l]) => `<button data-act="ftab" data-t="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
   const body = { overview: overviewView, ready: readyView, invoices: invoicesView, pay: payView, atw: atwView, plans: plansView, adjust: adjustView, prices: pricesView, cards: cardsView, exports: exportsView, settings: settingsView }[tab](D);
   if (tab === 'cards') setTimeout(() => pcCalc(), 0);
-  return bar + body + alPanel(D);
+  return bar + body + alPanel(D) + cdPanel(D);
 }
 
 // ---------- 1. Overview ----------
@@ -1481,6 +1481,17 @@ function alPanel(D) {
       <div class="row" style="margin-top:12px"><button data-act="al-add">Add letter</button><span class="muted small">Older letters stay here. Adding one doesn't change the award's rates or dates.</span></div></div>
   </div></div>`;
 }
+// ---- Client details: staff-only extras (person_details). Saving sends nothing and doesn't go to the CRM. ----
+const CD = [['job_title', 'Job title', 200], ['manager_phone', "Manager's phone", 50], ['workplace_address', 'Workplace address', 500, 1], ['second_manager', 'Second manager', 500, 1], ['notes', 'Notes', 2000, 1]];
+function cdPanel(D) {
+  const U = S.ui.cd, f = U && D.funding.find(x => x.id === U.id); if (!f) return '';
+  return `<div class="ov"><div class="card ov-box" role="dialog" aria-modal="true" aria-label="Client details" tabindex="-1" style="max-width:680px">
+    <div class="row ov-head" style="justify-content:space-between;align-items:flex-start;flex-wrap:nowrap"><div style="min-width:0"><h2 style="margin:0">${esc(ltrName(D, f))}</h2><div class="muted small">Client details</div></div>
+      <button class="sm sec" style="flex:none" data-act="cd-close">Close</button></div>
+    <p class="muted small" style="margin:14px 0">Only staff can see these: not the client, their organisation or interpreters. Saving doesn't send anything to anyone.</p>
+    <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">${CD.map(([k, l, max, long]) => `<label class="small" ${long ? 'style="grid-column:1/-1"' : ''}>${l}<br>${long ? `<textarea id="cd-${k}" rows="${k === 'notes' ? 5 : 3}" maxlength="${max}" style="width:100%">${esc(U.row[k] || '')}</textarea>` : `<input id="cd-${k}" maxlength="${max}" value="${esc(U.row[k] || '')}" style="width:100%">`}</label>`).join('')}</div>
+    <div class="row" style="margin-top:12px"><button data-act="cd-save">Save details</button></div></div></div>`;
+}
 // who added or opened the letters on this award, newest first
 async function alLog(D, id) {
   const ids = lettersOf(D, id).map(l => l.id);
@@ -1499,6 +1510,19 @@ async function alAct(act, t, D) {
     S.ui.al = { id: t.dataset.id, log: await alLog(D, t.dataset.id) }; return draw();
   }
   if (act === 'al-close') { S.ui.al = null; return draw(); }
+  if (act === 'cd-open') {
+    if (ratesUnsaved()) return flash('Press Save rates and managers first, so what you typed isn\'t lost.', true);
+    const f = D.funding.find(x => x.id === t.dataset.id), { data, error } = await sb.from('person_details').select('*').eq('person_id', f.holder_id).maybeSingle();
+    if (error) return flash(error.message, true);
+    S.ui.cd = { id: f.id, person: f.holder_id, row: data || {} }; draw(); return root.querySelector('.ov-box')?.focus({ preventScroll: true });
+  }
+  if (act === 'cd-close') { S.ui.cd = null; return draw(); }
+  if (act === 'cd-save') {
+    const row = { person_id: S.ui.cd.person }; CD.forEach(([k]) => { row[k] = root.querySelector('#cd-' + k).value.trim() || null; });
+    t.disabled = true; const { error } = await sb.from('person_details').upsert(row);
+    if (error) { t.disabled = false; return flash(error.message, true); }
+    S.ui.cd = null; draw(); return flash('Details saved.');
+  }
   if (act === 'al-add') {
     const f = root.querySelector('#al-file').files[0], date = root.querySelector('#al-date').value, note = root.querySelector('#al-note').value;
     if (!f) return flash('Choose the letter first.', true);
@@ -1546,7 +1570,7 @@ function atwView(D) {
       <td style="min-width:150px"><label class="small">Hourly £<input class="rt-hr" data-id="${f.id}" type="number" step="0.01" min="0" value="${esc(f.hourly_rate ?? '')}" style="width:70px"></label><br><label class="small">Out of hours £<input class="rt-ooh" data-id="${f.id}" type="number" step="0.01" min="0" value="${esc(f.out_of_hours_rate ?? '')}" placeholder="card %" style="width:70px"></label></td>
       <td style="min-width:220px"><input class="mg-name" data-id="${f.id}" placeholder="Name" value="${esc(f.manager_name || '')}" style="width:100%;margin-bottom:4px"><input class="mg-email" data-id="${f.id}" type="email" placeholder="Email" value="${esc(f.manager_email || '')}" style="width:100%">${f.manager_email ? '' : '<div class="small" style="color:#9b1f1f">Needed before invoices can go</div>'}</td>
       <td>${rs.length} session${rs.length === 1 ? '' : 's'}<div class="muted small">${money(rs.reduce((s, l) => s + Number(l.amount), 0))}</div></td>
-      <td style="text-align:right">${rs.length ? `<button class="sm" data-act="atw-sheet" data-id="${f.id}">Claim sheet</button>` : ''}${D.letters ? `<button class="sm sec" style="margin-top:6px;white-space:nowrap" data-act="al-open" data-id="${f.id}">Letters (${lettersOf(D, f.id).length})</button>` : ''}</td></tr>`; }).join('')}</table>
+      <td style="text-align:right">${rs.length ? `<button class="sm" data-act="atw-sheet" data-id="${f.id}">Claim sheet</button>` : ''}${D.letters ? `<button class="sm sec" style="margin-top:6px;white-space:nowrap" data-act="al-open" data-id="${f.id}">Letters (${lettersOf(D, f.id).length})</button>` : ''}${f.holder_id ? `<button class="sm sec" style="margin-top:6px" data-act="cd-open" data-id="${f.id}">Details</button>` : ''}</td></tr>`; }).join('')}</table>
     <div class="row" style="margin-top:10px"><button class="sm" data-act="mg-save">Save rates and managers</button><span class="muted small">Unsent invoices on that award are checked again when you save. Out of hours: the whole session (evenings, early starts, weekends and bank holidays) is billed at that rate; leave it blank to use the rate card's percentage. New rates apply to sessions approved from now on; sessions already approved keep their price.</span></div>`
     : '<div class="empty">No Access to Work accounts yet.</div>'}
   <p class="muted small">The claim sheet lists each session's date, times, hours and cost for the client's Access to Work claim form. Amounts are before VAT; the invoice shows the VAT.</p></div>${ltrPanel(D)}`;
@@ -2192,7 +2216,7 @@ async function ACT(act, t) {
     if (error) return flash(error.message, true);
     await load(); return flash('Override saved. Press Send when ready.');
   }
-  if (act.startsWith('al-')) return alAct(act, t, D);
+  if (act.startsWith('al-') || act.startsWith('cd-')) return alAct(act, t, D);
   if (act === 'mg-save') {
     let n = 0;
     const numOrNull = el => el && el.value.trim() !== '' ? Number(el.value) : null;
