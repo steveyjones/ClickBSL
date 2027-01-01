@@ -1104,12 +1104,12 @@ function VIEW(D) {
       <div class="small" style="grid-column:span 2"><b>Specialisms</b><br>${APPTS.map(v => `<label style="margin-right:10px"><input type="checkbox" class="tn-spec" value="${v}" ${S.ui.pre && S.ui.pre.specialisms.includes(v) ? 'checked' : ''}> ${label(v)}</label>`).join('')}</div>
       <div><button data-act="team-save">${S.ui.editId ? 'Save changes' : 'Save'}</button></div>${S.ui.editId ? rtwSection() : '<p class="muted small" style="grid-column:1/-1;margin:0">Save them first, then use <b>Edit</b> on their row to record their right-to-work check.</p>'}</div>` : ''}
     ${D.interpreters.length ? `<table><tr><th>Name</th><th>Works as</th><th>Services</th><th>NRCPD</th><th>DBS</th><th>Insurance</th><th>Right to work</th><th>On demand</th><th></th></tr>
-      ${D.interpreters.map(p => { const c = d => { const [r, t] = docRag(d); return `<span class="b ${r}">${esc(t)}</span>`; }; return `<tr><td><b>${esc([p.first_name, p.last_name].filter(Boolean).join(' '))}</b><div class="muted small">${esc(p.email || '')}${p.base_postcode ? ' · ' + esc(p.base_postcode) : ''}</div></td><td class="small"><b>${profLabel(p)}</b>${PROFS(p).includes('csw') && p.csw_level ? `<div class="muted small">${esc(p.csw_level)}</div>` : ''}</td><td class="small">${(p.services || []).map(svc).join(', ')}</td><td>${PROFS(p).includes('interpreter') ? c(p.nrcpd_expiry) : '<span class="muted small">n/a</span>'}</td><td>${c(p.dbs_expiry)}</td><td>${c(p.insurance_expiry)}</td><td>${rtwCell(p)}</td><td>${p.on_demand_online ? '<span class="b g">Online</span>' : '<span class="b">Offline</span>'}</td><td style="text-align:right"><button class="sm sec" data-act="team-edit" data-id="${p.id}">Edit</button></td></tr>`; }).join('')}</table>` : '<div class="empty">No interpreters or CSWs yet. Add the first one above.</div>'}
+      ${D.interpreters.map(p => { const c = d => { const [r, t] = docRag(d); return `<span class="b ${r}">${esc(t)}</span>`; }; return `<tr><td><b>${esc([p.first_name, p.last_name].filter(Boolean).join(' '))}</b><div class="muted small">${esc(p.email || '')}${p.base_postcode ? ' · ' + esc(p.base_postcode) : ''}</div></td><td class="small"><b>${profLabel(p)}</b>${PROFS(p).includes('csw') && p.csw_level ? `<div class="muted small">${esc(p.csw_level)}</div>` : ''}</td><td class="small">${(p.services || []).map(svc).join(', ')}</td><td>${PROFS(p).includes('interpreter') ? c(p.nrcpd_expiry) : '<span class="muted small">n/a</span>'}</td><td>${c(p.dbs_expiry)}</td><td>${c(p.insurance_expiry)}</td><td>${rtwCell(p)}</td><td>${p.on_demand_online ? '<span class="b g">Online</span>' : '<span class="b">Offline</span>'}</td><td style="text-align:right"><button class="sm sec" style="margin-bottom:4px;white-space:nowrap" data-act="wf-open" data-id="${p.id}">Files</button> <button class="sm sec" style="white-space:nowrap" data-act="team-edit" data-id="${p.id}">Edit</button></td></tr>`; }).join('')}</table>` : '<div class="empty">No interpreters or CSWs yet. Add the first one above.</div>'}
     <p class="muted small">Interpreters and CSWs sign in to their portal with the email saved here. Offers only go to people set up for the booking's type (interpreter, CSW or note-taker); NRCPD is only needed for interpreting. A TSLI (trainee) isn't offered operations, mental health, legal or police work. Changes here update the CRM contact, and dates changed in the CRM come across within 10 minutes.</p></div>`;
   // a tile that opens its tab
   const go = (id, html, to = '') => html.replace('<div class="tile', `<div data-act="cal-tab" data-id="${id}" data-to="${to}" title="Open this tab" style="cursor:pointer" class="tile`);
 
-  const panel = mbCard(D);
+  const panel = mbCard(D) || wfCard(D);
   return `<div ${panel ? 'inert' : ''}><div class="row" style="justify-content:space-between"><div><h1>Bookings</h1><div class="muted">${now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</div></div>
     <div class="row" style="gap:8px"><input id="mb-q" data-change="mb-find" type="search" placeholder="Find a booking: reference, client or interpreter" aria-label="Find a booking" value="${esc(S.ui.mbq || '')}" style="width:330px;max-width:100%"><button class="sec" data-act="mb-find">Find</button>
     <button class="mag" data-act="nb-open">${S.ui.nb ? 'Close new booking' : '+ New booking'}</button></div></div>
@@ -1160,6 +1160,76 @@ async function loadRtw(pid) {
   const { data: urls } = paths.length ? await sb.storage.from('compliance').createSignedUrls(paths, 3600) : { data: [] };
   const u = Object.fromEntries((urls || []).map(x => [x.path, x.signedUrl]));
   S.ui.rtw = rows.map(c => ({ ...c, url: u[c.file_path] }));
+}
+// ---- one worker's record: details, files and right to work (staff only) ----
+const WF_KINDS = [['cv', 'CV'], ['photo', 'Photo'], ['qualification', 'Qualification'], ['agreement', 'Agreement'], ['id', 'ID document'], ['other', 'Something else, or an older copy'], ['dbs', 'DBS certificate'], ['insurance', 'Insurance certificate'], ['nrcpd', 'NRCPD card']];
+const WF_LABEL = { ...Object.fromEntries(WF_KINDS), other: 'Other' };
+const WF_DATED = ['dbs', 'insurance', 'nrcpd'];
+const WF_GROUPS = [['CV and photo', ['cv', 'photo']], ['Qualifications', ['qualification']], ['Agreements', ['agreement']], ['ID and other papers', ['id', 'other']]];
+const wfName = p => [p.first_name, p.last_name].filter(Boolean).join(' ');
+// a right-to-work file shows once: from its check if there is one, otherwise from the document itself
+const wfDocs = () => S.ui.wf.docs.filter(d => d.kind !== 'rtw' || d.status === 'pending' || !(S.ui.rtw || []).some(c => c.document_id === d.id || c.file_path === d.file_path));
+async function wfLoad(id) {
+  const [docs, files] = await Promise.all([
+    q(sb.from('compliance_documents').select('*').eq('person_id', id).neq('status', 'rejected').order('submitted_at', { ascending: false })),
+    q(sb.from('worker_files').select('*').eq('person_id', id).order('added_at', { ascending: false })), loadRtw(id)]);
+  const paths = [...docs, ...files].map(x => x.file_path), urls = {};
+  if (paths.length) { const { data } = await sb.storage.from('compliance').createSignedUrls(paths, 3600); (data || []).forEach(u => { if (u.signedUrl) urls[u.path] = u.signedUrl; }); }
+  const W = S.ui.wf; if (W && W.id === id) Object.assign(W, { docs, files, urls, ready: true });
+}
+function wfClose() { const id = S.ui.wf && S.ui.wf.id; S.ui.wf = null; S.ui.editId = null; S.ui.pre = null; draw(); root.querySelector(`[data-act="wf-open"][data-id="${id}"]`)?.focus({ preventScroll: true }); }
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && S.ui.wf && !S.ui.wf.add && !S.ui.wf.busy && S.ui.wf.tab !== 'rtw') wfClose(); });
+function wfRow(title, sub, badge, url, name) {
+  return `<div class="wf-r"><div class="wf-t"><b>${esc(title)}</b><div class="muted small" style="overflow-wrap:anywhere">${esc(sub)}</div></div><div class="wf-s">${badge || ''}</div><div class="wf-l">${url ? `<a class="btn wf-b" href="${esc(url)}" target="_blank" rel="noopener" aria-label="Open ${esc(name)}">Open</a> <a class="btn wf-b" href="${esc(url + '&download=' + encodeURIComponent(name))}" aria-label="Download ${esc(name)}">Download</a>` : '<span class="muted small">file missing</span>'}</div></div>`;
+}
+function wfFiles(p) {
+  const W = S.ui.wf; if (W.error) return `<div class="msg err">${esc(W.error)}</div>`; if (!W.ready) return '<div class="empty">Loading files…</div>';
+  const u = x => W.urls[x.file_path], best = {};
+  W.docs.filter(d => d.status === 'accepted').forEach(d => { if (!best[d.kind] || String(d.expiry || '') > best[d.kind]) best[d.kind] = String(d.expiry || ''); });
+  const checked = wfDocs().map(d => wfRow(d.kind === 'rtw' ? 'Right to work' : DOC_LABEL[d.kind] || d.kind, d.file_name || 'File',
+    d.status === 'pending' ? '<span class="b a">Waiting to be checked</span>' : String(d.expiry || '') < best[d.kind] ? '<span class="b">Older copy</span>' : d.expiry ? (([r, t]) => `<span class="b ${r}">${esc(t)}</span>`)(docRag(d.expiry)) : '<span class="b">No date</span>', u(d), d.file_name || 'file'))
+    .concat((S.ui.rtw || []).filter(c => c.file_path).map((c, n) => wfRow('Right to work', c.file_name || 'File', n ? '<span class="b">Older check</span>' : rtwCell(p), c.url, c.file_name || 'file')));
+  const has = k => W.docs.some(d => d.kind === k), need = [PROFS(p).includes('interpreter') && !has('nrcpd') && !has('rsli') && 'NRCPD card', !has('dbs') && 'DBS certificate', !has('insurance') && 'insurance certificate', !p.rtw_checked_on && !has('rtw') && 'right to work document', !W.files.some(f => f.kind === 'cv') && 'CV', !W.files.some(f => f.kind === 'photo') && 'photo'].filter(Boolean);
+  const ask = `mailto:${encodeURIComponent(p.email || '')}?subject=${encodeURIComponent('Documents we need from you')}&body=${encodeURIComponent(`Hi ${p.first_name || ''},\n\nPlease could you send us:\n\n${need.map(x => '- ' + x[0].toUpperCase() + x.slice(1)).join('\n')}\n\nThank you,\nClickBSL`)}`;
+  const A = W.add;
+  return `<div class="row" style="justify-content:space-between;margin-top:14px"><span class="muted small">Only staff can see this page.</span><button class="sm" data-act="wf-add">${A ? 'Cancel' : '+ Add a file'}</button></div>
+    ${A ? `<div style="margin-top:10px;padding:12px 14px;border-radius:12px;background:#f3f6fb"><div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr))">
+      <label class="small">What is it?<br><select id="wf-kind" data-change="wf-kind" style="width:100%">${WF_KINDS.map(([v, l]) => `<option value="${v}" ${A.kind === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
+      <label class="small">File <span class="muted">(up to 10 MB)</span><br><input id="wf-file" type="file" accept="application/pdf,image/*,.doc,.docx" style="width:100%"></label>
+      ${WF_DATED.includes(A.kind) ? `<label class="small">Expiry date<br><input id="wf-exp" type="date" style="width:100%"></label><label class="small">Number <span class="muted">(optional)</span><br><input id="wf-num" style="width:100%"></label>` : ''}</div>
+      <div class="row" style="margin-top:10px"><button class="sm" data-act="wf-save" ${W.busy ? 'disabled' : ''}>${W.busy ? 'Saving…' : 'Save file'}</button>${WF_DATED.includes(A.kind) ? '<span class="muted small">Check the file first. Saving also updates this date on their record and in the CRM.</span>' : ''}</div></div>` : ''}
+    <h3 style="margin:16px 0 4px">Documents we check</h3>${checked.length ? checked.join('') : '<p class="muted small" style="margin:0">None yet.</p>'}
+    ${WF_GROUPS.map(([t, ks]) => { const l = W.files.filter(f => ks.includes(f.kind)); return l.length ? `<h3 style="margin:16px 0 4px">${t}</h3>${l.map(f => wfRow(WF_LABEL[f.kind], f.file_name, '', u(f), f.file_name)).join('')}` : ''; }).join('')}
+    ${need.length ? `<div style="margin-top:16px;padding:12px 14px;border-radius:12px;background:#fff7e6"><b>Still missing:</b> ${esc(need.join(', '))}.${p.email ? ` <a href="${esc(ask)}">Write to ${esc(p.first_name || 'them')}</a> <span class="muted small">(opens an email for you to check and send)</span>` : ''}</div>` : ''}`;
+}
+function wfDetails(p) {
+  const d = x => x ? esc(x) : '<span class="muted">Not held</span>', l = (a, f) => a && a.length ? esc(a.map(f).join(', ')) : d('');
+  const rows = [['Email', d(p.email)], ['Mobile', d(p.phone)], ['Base postcode', d(p.base_postcode)], ['Travel radius', p.travel_radius_miles ? esc(p.travel_radius_miles) + ' miles' : d('')], ['Services', l(p.services, svc)], ['Specialisms', l(p.specialisms, label)],
+    ['Gender', p.gender ? esc(label(p.gender)) : d('')], ['Interpreter level', d(p.interpreter_level)], ['CSW / note-taker level', d(p.csw_level)], ['CSW skills', l(p.csw_skills, cswSkill)], ['NRCPD number', d(p.nrcpd_number)]];
+  return `<table style="margin-top:12px">${rows.map(([k, v]) => `<tr><td class="muted" style="width:200px">${k}</td><td>${v}</td></tr>`).join('')}</table><button class="sm" data-act="team-edit" data-id="${p.id}">Edit details</button>`;
+}
+function wfCard(D) {
+  const W = S.ui.wf, p = W && D.interpreters.find(x => x.id === W.id); if (!p) return '';
+  const pic = W.ready && W.files.find(f => f.kind === 'photo' && /\.(jpe?g|png|webp)$/i.test(f.file_path)), n = W.ready ? wfDocs().length + W.files.length + (S.ui.rtw || []).filter(c => c.file_path).length : 0;
+  return `<div class="ov"><div class="card ov-box" id="wf-card" role="dialog" aria-modal="true" aria-label="Record for ${esc(wfName(p))}" tabindex="-1" style="max-width:820px">
+    <style>#cbsl .wf-b{padding:5px 11px;font-size:12px;border-radius:8px;background:#e9eef6;color:#04193f}#cbsl .wf-r{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:9px 0;border-bottom:1px solid #eef2f8}#cbsl .wf-t{flex:1 1 260px;min-width:0}#cbsl .wf-s{flex:0 1 auto}#cbsl .wf-l{white-space:nowrap;margin-left:auto}</style>
+    <div class="ov-head"><div class="row" style="justify-content:space-between;flex-wrap:nowrap"><div class="row" style="gap:12px;flex-wrap:nowrap;min-width:0">${pic && W.urls[pic.file_path] ? `<img src="${esc(W.urls[pic.file_path])}" alt="" style="width:48px;height:48px;border-radius:50%;object-fit:cover;flex:none">` : ''}<div style="min-width:0"><h2 style="margin:0">${esc(wfName(p))}</h2><div class="muted small">${profLabel(p)}${p.email ? ' · ' + esc(p.email) : ''}</div></div></div><button class="sm sec" style="flex:none" data-act="wf-close">Close</button></div>
+      <div class="seg" role="tablist" style="margin-top:10px">${[['details', 'Details'], ['files', 'Files' + (n ? ` (${n})` : '')], ['rtw', 'Right to work']].map(([k, t]) => `<button role="tab" aria-selected="${W.tab === k}" class="${W.tab === k ? 'on' : ''}" data-act="wf-tab" data-id="${k}">${t}</button>`).join('')}</div></div>
+    ${W.tab === 'details' ? wfDetails(p) : W.tab === 'rtw' ? rtwSection() : wfFiles(p)}</div></div>`;
+}
+async function wfSave(t) {
+  const W = S.ui.wf, f = root.querySelector('#wf-file')?.files?.[0], kind = W.add.kind, v = id => root.querySelector('#' + id)?.value.trim() || '';
+  if (!f) return flash('Choose a file first.', true);
+  if (f.size > 10 * 1024 * 1024) return flash('Files must be under 10 MB.', true);
+  const expiry = v('wf-exp'), number = v('wf-num');
+  if (WF_DATED.includes(kind) && !expiry) return flash('Add the expiry date.', true);
+  t.disabled = true; W.busy = true;
+  try {
+    const path = `${S.user.id}/file-${W.id}-${Date.now().toString(36)}-${f.name.replace(/[^A-Za-z0-9._-]/g, '_')}`;
+    const { error: ue } = await sb.storage.from('compliance').upload(path, f); if (ue) throw ue;
+    const { error } = await sb.rpc('staff_add_worker_file', { p: { person_id: W.id, kind, file_path: path, file_name: f.name, expiry, number } }); if (error) throw error;
+    W.add = null; W.busy = false; if (WF_DATED.includes(kind)) await load(); await wfLoad(W.id); draw(); return flash('File saved.');
+  } catch (e) { W.busy = false; t.disabled = false; return flash(e.message || String(e), true); }
 }
 function docsCard(D) {
   if (!(D.docs || []).length) return '';
@@ -1265,7 +1335,20 @@ async function ACT(act, t) {
     await sb.from('payment_events').insert({ source: 'manual', payment_id: ref || null, item, amount: Number(amount), outcome: data.duplicate ? 'duplicate' : 'ok', detail: data }).then(() => {}, () => {});
     await load(); return flash(data.duplicate ? 'Already recorded.' : `Recorded. ${data.funding_reference} is ${data.status}${data.minutes_remaining != null ? ', ' + data.minutes_remaining + ' min left' : ''}.`);
   }
+  if (act === 'wf-open') {
+    const p = D0().interpreters.find(x => x.id === t.dataset.id); if (!p) return;
+    S.ui.wf = { id: p.id, tab: 'files' }; S.ui.teamNew = false; S.ui.editId = p.id; S.ui.pre = { ...p }; S.ui.rtw = []; draw();
+    root.querySelector('#wf-card')?.focus({ preventScroll: true });
+    try { await wfLoad(p.id); } catch (e) { if (S.ui.wf) S.ui.wf.error = 'The files could not be loaded. ' + (e.message || ''); }
+    return draw();
+  }
+  if (act === 'wf-close') return wfClose();
+  if (act === 'wf-tab') { S.ui.wf.tab = t.dataset.id; S.ui.wf.add = null; return draw(); }
+  if (act === 'wf-add') { S.ui.wf.add = S.ui.wf.add ? null : { kind: 'cv' }; return draw(); }
+  if (act === 'wf-kind') { S.ui.wf.add.kind = t.value; const f = root.querySelector('#wf-file'); draw(); const g = root.querySelector('#wf-file'); if (f && g && f.files.length) g.files = f.files; return; }
+  if (act === 'wf-save') return wfSave(t);
   if (act === 'team-edit') {
+    S.ui.wf = null;
     const p = D0().interpreters.find(x => x.id === t.dataset.id); if (!p) return;
     S.ui.teamNew = true; S.ui.editId = p.id; S.ui.appContact = null; S.ui.apps = null;
     S.ui.pre = { ...p, travel_radius: p.travel_radius_miles, services: p.services || [], specialisms: p.specialisms || [], professions: PROFS(p), csw_skills: p.csw_skills || [] };
