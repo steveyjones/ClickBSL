@@ -230,7 +230,7 @@ Deno.serve(async (req) => {
     add("Declaration", d("declaration") === "yes" ? `Agreed, signed "${d("signed_name")}" on ${new Date().toISOString().slice(0, 10)}${f.get("signature") ? " (drawn signature attached)" : ""}` : "");
   }
   add("Role", d("lsp_role")); add("NRCPD number", d("nrcpd_number")); add("Base postcode", route === "lsp" ? d("postcode").toUpperCase() : "");
-  add("Travel radius (miles)", d("travel_radius")); add("Work wanted", d("work_types").split("|").join(", ")); add("Specialisms", d("specialisms").split("|").join(", ")); add("Checks held", d("checks_held").split("|").join(", "));
+  add("Travel radius (miles)", d("travel_radius")); add("Work wanted", d("work_types").split("|").join(", ")); if (route === "lsp") add("Gender", d("gender")); add("Specialisms", d("specialisms").split("|").join(", ")); add("Checks held", d("checks_held").split("|").join(", "));
   add("Access needs", [d("access").split("|").join(", "), d("access_other")].filter(Boolean).join("; "));
   add("Message", d("message", 5000));
   add("Marketing opt-in", d("marketing") === "yes" ? "yes" : "no");
@@ -288,6 +288,8 @@ Deno.serve(async (req) => {
       const lvl = d("app_type") === "interpreter" ? d("interpreter_level") : "";
       if (lvl === "RSLI" || (!lvl && /RSLI|Registered Sign/.test(roles))) tags.push("lsp-rsli");
       if (lvl === "TSLI" || (!lvl && /TSLI|Trainee Sign/.test(roles))) tags.push("lsp-tsli");
+      // optional; "Prefer not to say" and blank add nothing. lsp-applicants reads these back for the team form
+      if (["Female", "Male"].includes(d("gender"))) tags.push(`lsp-gender-${d("gender").toLowerCase()}`);
       if (/CSW|Communication Support/.test(roles)) tags.push("lsp-csw"); if (/Deaf/.test(roles)) tags.push("lsp-deaf-interpreter");
       if (/Notetaker|Speech to Text/.test(roles)) tags.push("lsp-notetaker"); if (/Translator/.test(roles)) tags.push("lsp-translator");
       if (lspApp) tags.push(({ interpreter: "lsp-app-interpreter", csw: "lsp-app-csw", note_taker: "lsp-app-notetaker" } as Record<string, string>)[d("app_type")], "lsp-application-full");

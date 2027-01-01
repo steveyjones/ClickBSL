@@ -968,12 +968,15 @@ const OPEN = b => NEED(b) > 0 && !['cancelled', 'completed', 'timesheet_in', 'in
 function rank(b, D) {
   const s = startOf(b), e = endOf(b), out = [];
   for (const p of D.interpreters) {
-    const reasons = []; let score = 0, blocked = null;
+    const reasons = []; let score = 0, blocked = null, warn = '';
     const name = [p.first_name, p.last_name].filter(Boolean).join(' ');
     if ((p.services || []).includes(b.service)) { score += 40; reasons.push(svc(b.service)); } else reasons.push('Service not listed');
     if ((p.specialisms || []).includes(b.appointment_type)) { score += 20; reasons.push(label(b.appointment_type) + ' specialist'); }
-    if (b.interpreter_preference === 'female' && p.gender !== 'female') blocked = 'Client asked for a female interpreter';
-    if (b.interpreter_preference === 'male' && p.gender !== 'male') blocked = 'Client asked for a male interpreter';
+    // the client asked for a female or male interpreter: a different answer blocks, a blank one only warns
+    const pref = ['female', 'male'].includes(b.interpreter_preference) ? b.interpreter_preference : null;
+    if (pref && !p.gender) { score -= 15; warn = `Client asked for a ${pref} interpreter. Gender not on file: check first`; }
+    else if (pref && p.gender !== pref) blocked = `Client asked for a ${pref} interpreter`;
+    else if (pref) reasons.push(`${label(pref)}, as the client asked`);
     if (b.preferred_interpreter && name.toLowerCase().includes(b.preferred_interpreter.toLowerCase().split(' ')[0])) { score += 50; reasons.push('Requested by client'); }
     // mandatory documents: expired on the day blocks; a missing date is flagged for a manual check
     const need = b.support_type || 'interpreter';
@@ -1001,7 +1004,7 @@ function rank(b, D) {
       if (off) blocked = blocked || 'Marked unavailable';
     }
     const offer = D.offers.find(o => o.booking_id === b.id && o.interpreter_id === p.id);
-    out.push({ p, name, score, reasons, blocked, offer });
+    out.push({ p, name, score, reasons, blocked, warn, offer });
   }
   return out.sort((a, b2) => (!!a.blocked - !!b2.blocked) || b2.score - a.score);
 }
@@ -1056,7 +1059,7 @@ function VIEW(D) {
       ${r.map(m => `<tr><td>${m.blocked || m.offer ? '' : `<input type="checkbox" data-act="pick" data-id="${m.p.id}" ${S.ui.pick[m.p.id] ? 'checked' : ''}>`}</td>
         <td><b>${esc(m.name)}</b><div class="muted small">${esc(m.p.base_postcode || '')}</div></td>
         <td>${m.blocked ? '<span class="b r">No</span>' : `<b>${m.score}</b>`}</td>
-        <td class="small">${esc(m.blocked || m.reasons.join(' · '))}</td>
+        <td class="small">${m.warn && !m.blocked ? `<div style="margin-bottom:4px"><span class="b a" style="white-space:normal">${esc(m.warn)}</span></div>` : ''}${esc(m.blocked || m.reasons.join(' · '))}</td>
         <td class="small">${E[m.p.id] ? `${E[m.p.id].internal_cost > 0 ? 'Employed · cost ' + gbp2(E[m.p.id].internal_cost) : gbp2(E[m.p.id].pay)}<div><span class="b ${E[m.p.id].margin == null ? '' : E[m.p.id].margin < 0 ? 'r' : E[m.p.id].margin < minM ? 'a' : 'g'}">${E[m.p.id].margin == null ? '–' : E[m.p.id].margin + '%'}</span>${E[m.p.id].margin != null && E[m.p.id].margin < 0 ? ' below cost' : E[m.p.id].margin != null && E[m.p.id].margin < minM ? ' below target' : ''}</div>` : m.blocked ? '' : '<span class="muted">…</span>'}</td>
         <td style="white-space:nowrap">${m.offer && !onJob(sel, m.p.id) ? offerBadge(m.offer) + ' ' : ''}${m.offer && m.offer.status === 'sent' ? `<button class="sm sec" data-act="mb-offer-remove" data-id="${m.offer.id}" title="Take this offer back: they can't accept it any more">Remove offer</button> ` : m.offer && !m.blocked ? `<button class="sm sec" data-act="mb-reoffer" data-id="${m.p.id}" title="Send them this offer again">Offer again</button> ` : ''}${!m.blocked ? `<button class="sm sec" data-act="assign" data-id="${m.p.id}" title="They've agreed (e.g. by phone): book them now, no offer needed">Assign now</button>${sel.series_id ? ` <button class="sm sec" data-act="ser-assign" data-id="${m.p.id}" title="Book them on this session and every later one in the series that still needs someone">Assign to series</button>` : ''}` : ''}</td></tr>`).join('')}</table>`
       : '<div class="empty">No interpreters on file yet. Add people with the interpreter role in Supabase.</div>'}
@@ -1094,7 +1097,7 @@ function VIEW(D) {
       <label class="small">Interpreter level <select id="tn-level"><option value="">–</option>${LEVELS.map(([v, l]) => `<option value="${v}" ${pv('interpreter_level') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
       <label class="small">CSW / note-taker level <select id="tn-csw-level"><option value="">–</option>${CSW_LEVELS.map(v => `<option ${pv('csw_level') === v ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
       <div class="small"><b>CSW skills</b><br>${CSW_SKILLS.map(([v, l]) => `<label style="margin-right:10px;white-space:nowrap"><input type="checkbox" class="tn-cswskill" value="${v}" ${S.ui.pre && (S.ui.pre.csw_skills || []).includes(v) ? 'checked' : ''}> ${l}</label>`).join(' ')}</div>
-      <div class="small"><b>Services</b><br>${['onsite', 'remote', 'on_demand'].map(v => `<label style="margin-right:10px"><input type="checkbox" class="tn-svc" value="${v}" ${!S.ui.pre || !S.ui.pre.services.length || S.ui.pre.services.includes(v) ? 'checked' : ''}> ${svc(v)}</label>`).join('')}</div>
+      <div class="small"><b>Services</b><br>${['onsite', 'remote', 'on_demand'].map(v => `<label style="margin-right:10px"><input type="checkbox" class="tn-svc" value="${v}" ${!S.ui.pre || S.ui.pre.services.includes(v) ? 'checked' : ''}> ${svc(v)}</label>`).join('')}${S.ui.pre && !S.ui.pre.services.length ? '<div class="muted">No answer yet. They can choose on their own dashboard.</div>' : ''}</div>
       <div class="small" style="grid-column:span 2"><b>Specialisms</b><br>${APPTS.map(v => `<label style="margin-right:10px"><input type="checkbox" class="tn-spec" value="${v}" ${S.ui.pre && S.ui.pre.specialisms.includes(v) ? 'checked' : ''}> ${label(v)}</label>`).join('')}</div>
       <div><button data-act="team-save">${S.ui.editId ? 'Save changes' : 'Save'}</button></div>${S.ui.editId ? rtwSection() : '<p class="muted small" style="grid-column:1/-1;margin:0">Save them first, then use <b>Edit</b> on their row to record their right-to-work check.</p>'}</div>` : ''}
     ${D.interpreters.length ? `<table><tr><th>Name</th><th>Works as</th><th>Services</th><th>NRCPD</th><th>DBS</th><th>Insurance</th><th>Right to work</th><th>On demand</th><th></th></tr>
@@ -1503,7 +1506,7 @@ function nbCard(D) {
   const fund = c ? D.funding.filter(x => x.holder_id === c.id || (c.organisation_id && x.organisation_id === c.organisation_id)) : [];
   const fundDefault = nv('nb-funding');
   const r = rank(b, D);
-  const whoOpts = [['', 'Not yet: leave it in Bookings awaiting cover to send offers']].concat(r.map(m => [m.p.id, `${m.name}${m.blocked ? ' (' + m.blocked + ')' : ' · score ' + m.score}`, m.blocked]));
+  const whoOpts = [['', 'Not yet: leave it in Bookings awaiting cover to send offers']].concat(r.map(m => [m.p.id, `${m.name}${m.blocked ? ' (' + m.blocked + ')' : ' · score ' + m.score + (m.warn ? ' · gender not on file, check first' : '')}`, m.blocked]));
   const cur = nv('nb-who');
   return `<div class="card" id="nb-card" style="margin-top:16px">
     <div class="row" style="justify-content:space-between"><h2 style="margin:0">${N.copy ? 'Copy of ' + esc(N.copy.reference) : 'New booking'}</h2><button class="sm sec" data-act="nb-close">Cancel</button></div>
