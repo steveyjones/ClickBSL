@@ -1,7 +1,7 @@
 """Builds the internal staff guides (How it works pages).
 Run: python3 src/guides/build_guides.py  ->  pages/guide-<key>.html + ghl-snippets/guide-<key>.html
 Each CRM page holds the loader snippet, which fetches the latest page from GitHub."""
-import json, pathlib, html
+import json, pathlib, html, re
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 CDN = 'https://cdn.jsdelivr.net/gh/steveyjones/ClickBSL@main/assets/brand'
 URLS = json.loads((ROOT / 'src/guides/urls.json').read_text()) if (ROOT / 'src/guides/urls.json').exists() else {}
@@ -17,6 +17,7 @@ ACTORS = {
     'team': ('Bookings team', '#0B6B5A', '#E3F4EF'),
     'system': ('Automatic', '#5A4BB5', '#EEEBFB'),
     'finance': ('Finance', '#9A5B00', '#FDF1DE'),
+    'you': ('You', '#C2006A', '#FDEAF3'),
     'applicant': ('Applicant', '#C2006A', '#FDEAF3'),
 }
 I = {  # simple stroke icons
@@ -122,6 +123,8 @@ CSS = r'''
 @media print{#cbg{position:static!important;overflow:visible}#cbg .bar a{display:none}}
 '''
 
+DASHBOARD = 'https://pages.clickbsl.com/preview/Uc1D7coytoPoHMfVHOMF'
+WORKER_GUIDES = {}  # guides for interpreters, CSWs and note-takers (worker_content.py): never put client charges or margin in these
 GUIDES = {}  # key -> dict, filled below; order defines the nav
 ARROW = '<svg viewBox="0 0 24 24"><path d="M7 17 17 7M8 7h9v9"/></svg>'
 
@@ -131,9 +134,11 @@ def actor(k):
     return f'--c:{c};--bg:{bg}', n
 
 
-def page(key, g):
+def page(key, g, worker=False):
     # a guide only joins the menus once its CRM page exists (its URL is in urls.json)
     nav = ''.join(f'<a href="{html.escape(guide_url(k))}" class="{"on" if k == key else ""}">{G["short"]}</a>' for k, G in GUIDES.items() if guide_url(k) != '#' or k == key)
+    if worker:  # interpreter guides only ever link to each other and the Interpreter dashboard
+        nav = ''.join(f'<a href="?guide={k}" class="{"on" if k == key else ""}">{G["short"]}</a>' for k, G in WORKER_GUIDES.items()) + f'<a href="{DASHBOARD}">My dashboard</a>'
     chips = ''.join(f'<span class="chip" style="{actor(a)[0]}"><i></i>{actor(a)[1]}</span>' for a in g['actors'])
     glance = ''.join(f'<div class="g" style="{actor(s["who"])[0]}"><div class="n">{i + 1}</div><b>{s["short"]}</b><span>{actor(s["who"])[1]}</span></div>' for i, s in enumerate(g['steps']))
     steps = ''.join(
@@ -141,10 +146,10 @@ def page(key, g):
         f'<span class="who">{actor(s["who"])[1]}</span><h3>{s["title"]}</h3>{s["body"]}'
         + (f'<div class="where"><b>Where:</b> {s["where"]}</div>' if s.get('where') else '') + '</div></div>'
         for i, s in enumerate(g['steps']))
-    out = [f'<!-- ClickBSL staff guide: {g["title"]}. Built by src/guides/build_guides.py; loaded live by ghl-snippets/guide-{key}.html -->',
+    out = [f'<!-- ClickBSL interpreter guide: {g["title"]}. Built by src/guides/build_guides.py; opened from the Interpreter dashboard with ?guide={key} -->' if worker else f'<!-- ClickBSL staff guide: {g["title"]}. Built by src/guides/build_guides.py; loaded live by ghl-snippets/guide-{key}.html -->',
            '<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet">',
            f'<style>{CSS}</style>', '<div id="cbg">',
-           f'<header class="hero"><div class="in"><div class="bar"><img src="{CDN}/clickbsl-logo-white-800.png" alt="ClickBSL"><span class="lab">Staff guides</span><span class="sp"></span>{nav}</div>'
+           f'<header class="hero"><div class="in"><div class="bar"><img src="{CDN}/clickbsl-logo-white-800.png" alt="ClickBSL"><span class="lab">{"Interpreter guides" if worker else "Staff guides"}</span><span class="sp"></span>{nav}</div>'
            f'<span class="eyebrow">{g["eyebrow"]}</span><h1>{g["title"]}</h1><p class="lead">{g["lead"]}</p><div class="chips">{chips}</div></div></header>',
            f'<div class="in"><div class="glance" style="--n:{len(g["steps"])}">{glance}</div></div>',
            f'<section><div class="in"><h2>Step by step</h2><p class="sub">{g["steps_sub"]}</p><div class="steps">{steps}</div></div></section>']
@@ -170,8 +175,14 @@ def page(key, g):
         rules = ''.join(f'<div class="card rule"><div class="ic">{svg(ic)}</div>' + (f'<div class="big">{big}</div>' if big else '') + f'<h3>{t}</h3><p>{d}</p></div>' for ic, big, t, d in g['rules'])
         out.append(f'<section><div class="in"><h2>{g.get("rules_title", "Rules and good to know")}</h2><p class="sub">{g["rules_sub"]}</p><div class="rules">{rules}</div></div></section>')
     if g.get('faq'):
-        out.append('<section><div class="in"><h2>When things go wrong</h2><p class="sub">Common questions and what to do.</p>'
+        out.append('<section><div class="in">' + ('<h2>Common questions</h2><p class="sub">And what to do.</p>' if worker else '<h2>When things go wrong</h2><p class="sub">Common questions and what to do.</p>')
                    + ''.join(f'<details><summary>{q}</summary>{a}</details>' for q, a in g['faq']) + '</div></section>')
+    if worker:
+        out.append('<footer><div class="in"><b style="color:#fff">ClickBSL interpreter guides</b>'
+                   + ''.join(f'<a href="?guide={k}">{G["short"]}</a>' for k, G in WORKER_GUIDES.items())
+                   + f'<a href="{DASHBOARD}">My dashboard</a>'
+                   + '<span style="margin-left:auto">Questions? Email <a href="mailto:team@clickbsl.co.uk">team@clickbsl.co.uk</a></span></div></footer></div>')
+        return '\n'.join(out)
     links = ''.join(f'<a class="lk" href="{html.escape(URLS.get(u, "#"))}" target="_blank" rel="noopener"><span>{t}<small>{s}</small></span>{ARROW}</a>' for t, s, u in g['links'])
     out.append(f'<section><div class="in"><h2>Open the right page</h2><p class="sub">Where the work happens.</p><div class="links">{links}</div></div></section>')
     out.append('<footer><div class="in"><b style="color:#fff">ClickBSL staff guides</b>'
@@ -198,8 +209,17 @@ LOADER = '''<!-- ClickBSL staff guide "{title}": paste once into a CRM Custom Co
 '''
 
 exec((ROOT / 'src/guides/content.py').read_text())  # defines GUIDES content
+exec((ROOT / 'src/guides/worker_content.py').read_text())  # defines WORKER_GUIDES content
 
 for key, g in GUIDES.items():
     (ROOT / f'pages/guide-{key}.html').write_text(page(key, g))
     (ROOT / f'ghl-snippets/guide-{key}.html').write_text(LOADER.format(title=g['title'], key=key))
 print('built', ', '.join(f'guide-{k}' for k in GUIDES))
+
+BANNED = re.compile(r'margin|charge|ledger|owed to clickbsl|rate card|profit|client.s price|(?<!self-)billed', re.I)
+for key, g in WORKER_GUIDES.items():
+    out = page(key, g, worker=True)
+    hit = BANNED.search(re.sub(r'<style>.*?</style>|<!--.*?-->|<[^>]+>', ' ', out, flags=re.S))
+    if hit: raise SystemExit(f'interpreter guide {key} mentions "{hit.group()}": keep client charges and margin in the staff guides')
+    (ROOT / f'pages/interpreter-guide-{key}.html').write_text(out)
+print('built', ', '.join(f'interpreter-guide-{k}' for k in WORKER_GUIDES))
