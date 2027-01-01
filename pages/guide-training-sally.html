@@ -427,7 +427,7 @@ const show = () => {
  const m = M[cur];
  $('mod').innerHTML = `<div class="mod" role="tabpanel">
   <div class="mhead"><div class="meta"><span>Session ${cur + 1}</span><span>${m.time}</span><span>${m.stops}</span></div><h2>${m.short}</h2><p class="why">${m.why}</p></div>
-  ${m.look ? '<div class="look"><b>Look only.</b> Finance shows real money. Read and click through tabs, but don\'t press anything that creates, sends, records, approves or saves.</div>' : ''}
+  ${m.look ? '<div class="look"><b>Look only.</b> Finance shows real money. Read and click through the sections in the menu on the left, but don\'t press anything that creates, sends, records, approves or saves.</div>' : ''}
   <div><div class="know"><h3>Three things to know</h3><ol>${m.know.map(k => `<li><b>${k[0]}</b>${k[1]}</li>`).join('')}</ol></div>
    <div class="deeper"><b>Want more detail?</b><br>${m.deeper.map(d => `<a href="${L[d][1]}" target="_blank" rel="noopener">${L[d][0]}</a>`).join('')}</div></div>
   <div class="tries"><h3>Try it yourself</h3>${m.tries.map((x, j) => { const id = cur + '-' + j; return `<div class="sc${st[id] ? ' done' : ''}"><input type="checkbox" id="t${id}" data-id="${id}" ${st[id] ? 'checked' : ''}><label for="t${id}">${x.t}</label><div class="meta"><span>${x.w}</span><span>${x.m}</span></div><ol>${x.s.map(s => `<li>${s}</li>`).join('')}</ol><div class="exp"><b>What should happen:</b> ${x.e}</div></div>`; }).join('')}</div>
