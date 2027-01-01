@@ -138,6 +138,9 @@ html,body{overflow:hidden!important;overscroll-behavior:none;max-width:100%}
 #cbsl .b.m{background:#FDE7F2;color:#C8006D}
 #cbsl tr.sel td{background:#FDE7F2}
 #cbsl input,#cbsl select,#cbsl textarea{border-color:#CBD2E4;border-radius:12px}
+/* dropdowns: our own chevron, with room on the right so it isn't jammed against the edge */
+#cbsl select:not([multiple]):not([size]){-webkit-appearance:none;appearance:none;padding-right:40px;background-color:#fff;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23021A3F' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 16px center;background-size:12px 8px}
+#cbsl select:disabled{opacity:.6}
 #cbsl .todo{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:13px 16px;border-radius:14px;background:#F3F4F9;margin-top:10px}
 #cbsl .todo .t{flex:1 1 280px}#cbsl .todo .a{font-weight:700;font-size:15px}#cbsl .todo .d{font-size:13px;color:#4A5677;margin-top:2px}
 #cbsl .todo.hot{background:#FDE7F2;box-shadow:inset 4px 0 0 #E5007D}
