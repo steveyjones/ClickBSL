@@ -212,6 +212,11 @@ function VIEW(D) {
   const mStart = new Date(t0.getFullYear(), t0.getMonth(), 1), mEnd = new Date(t0.getFullYear(), t0.getMonth() + 1, 1);
   const monthMins = D.jobs.filter(b => startOf(b) && startOf(b) >= mStart && startOf(b) < mEnd).reduce((s, b) => s + (b.actual_minutes || b.duration_minutes || 0), 0);
   const sent = new Set((D.sheets || []).filter(t => t.status !== 'rejected').map(t => t.booking_id));
+  // pay for this month's jobs: approved timesheets, plus ones sent and waiting for approval
+  const mKey = `${t0.getFullYear()}-${String(t0.getMonth() + 1).padStart(2, '0')}`;
+  const inMonth = (D.sheets || []).filter(t => t.quote && (t.booking?.start_date || '').slice(0, 7) === mKey && !['rejected'].includes(t.status));
+  const earned = inMonth.filter(t => t.status === 'approved').reduce((s, t) => s + Number(t.quote.payout || 0), 0);
+  const waiting = inMonth.filter(t => t.status !== 'approved').reduce((s, t) => s + Number(t.quote.payout || 0), 0);
   const toSheet = D.jobs.filter(b => endOf(b) && endOf(b) < now && ['confirmed', 'in_progress', 'timesheet_in'].includes(b.status) && !sent.has(b.id));
   const docs = [...(PROFS(me).includes('interpreter') ? [['NRCPD registration', me.nrcpd_expiry]] : []), ['DBS check', me.dbs_expiry], ['Insurance', me.insurance_expiry], ...(me.rtw_expiry ? [['Right to work', me.rtw_expiry]] : [])];
   const docBad = docs.filter(([, d]) => docRag(d)[0] !== 'g').length;
@@ -221,7 +226,7 @@ function VIEW(D) {
   <div class="tiles">
     ${tile('Job offers', D.offers.length, 'waiting for your answer', D.offers.length ? 'a' : '')}
     ${tile('Next 7 days', week.length, hrs(week.reduce((s, b) => s + (b.duration_minutes || 0), 0)) + ' booked')}
-    ${tile('This month', hrs(monthMins), 'booked or worked')}
+    ${tile('This month', gbp(earned.toFixed(2)), (waiting ? gbp(waiting.toFixed(2)) + ' waiting for approval · ' : 'approved timesheets · ') + hrs(monthMins) + ' booked or worked')}
     ${tile('Timesheets due', toSheet.length, 'jobs to sign off', toSheet.length ? 'a' : 'g')}
     ${tile('Documents', docBad ? docBad : 'All valid', docBad ? 'to update' : '', docBad ? 'r' : 'g')}
   </div>

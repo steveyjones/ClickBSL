@@ -120,7 +120,7 @@ function targetsView(D) {
 
 function VIEW(D) {
   const tab = S.ui.mtab || 'overview';
-  const tabs = `<div class="seg" style="margin-bottom:14px;flex-wrap:wrap">${[['overview', 'Overview'], ['scorecard', 'Weekly scorecard'], ['targets', 'KPI targets'], ...(D.fin ? [['directors', 'Directors']] : [])].map(([k, l]) => `<button data-act="mtab" data-t="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+  const tabs = `<div class="seg mainnav" style="margin-bottom:14px;flex-wrap:wrap">${[['overview', 'Overview'], ['scorecard', 'Weekly scorecard'], ['targets', 'KPI targets'], ...(D.fin ? [['directors', 'Directors']] : [])].map(([k, l]) => `<button data-act="mtab" data-t="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
   if (tab === 'scorecard') return `${tabs}<h1>Management</h1>${scorecardView(D)}`;
   if (tab === 'targets') return `${tabs}<h1>Management</h1>${targetsView(D)}`;
   if (tab === 'directors' && D.fin) return `${tabs}${directorsView(D)}`;
@@ -141,7 +141,11 @@ function overviewView(D) {
   const fundAct = D.funding.filter(f => ['active', 'low'].includes(f.status) && f.amount_remaining != null);
   const fundLeft = fundAct.reduce((s, f) => s + Number(f.amount_remaining || 0), 0);
   const gbpShort = v => v >= 1e6 ? '£' + (v / 1e6).toFixed(2) + 'm' : v >= 1e4 ? '£' + Math.round(v / 1e3) + 'k' : gbp(Math.round(v));
-  const fillRag = cur.fill == null ? '' : cur.fill >= 90 ? 'g' : cur.fill >= 75 ? 'a' : 'r';
+  const T = D.targets || {}, fillT = Number(T.fill?.target ?? 90);
+  const fillRag = cur.fill == null ? '' : cur.fill >= fillT ? 'g' : cur.fill >= fillT - 15 ? 'a' : 'r';
+  // revenue target: the weekly KPI target, scaled to the period shown (week, month or year)
+  const revWk = Number(T.revenue?.target || 0), revT = revWk ? Math.round(revWk * (P.to - P.from) / (7 * 864e5)) : 0;
+  const revPct = revT ? Math.round(100 * cur.revenue / revT) : null;
   const bySvc = {}, byStatus = {};
   for (const b of cur.live) { bySvc[b.service] = (bySvc[b.service] || 0) + Number(b.charge_total || 0); }
   for (const b of D.bookings.filter(b => inP(b, P.from, P.to))) byStatus[b.status] = (byStatus[b.status] || 0) + 1;
@@ -167,8 +171,8 @@ function overviewView(D) {
   <div class="tiles">
     ${tile('Bookings', num(cur.n), delta(cur.n, prev.n))}
     ${tile('Hours booked', hrs(cur.mins), delta(cur.mins, prev.mins))}
-    ${tile('Revenue (booked)', gbp(cur.revenue), delta(cur.revenue, prev.revenue))}
-    ${tile('Fill rate', cur.fill == null ? '–' : cur.fill + '%', 'target 90%', fillRag)}
+    ${tile('Revenue (booked)', gbp(cur.revenue), revT ? `${revPct}% of ${gbp(revT)} target · ${delta(cur.revenue, prev.revenue)}` : delta(cur.revenue, prev.revenue), revT ? (revPct >= 100 ? 'g' : 'a') : '')}
+    ${tile('Fill rate', cur.fill == null ? '–' : cur.fill + '%', 'target ' + fillT + '%', fillRag)}
     ${tile('Cancellations', num(cur.cancelled), cur.n + cur.cancelled ? Math.round(100 * cur.cancelled / (cur.n + cur.cancelled)) + '% of bookings' : '', cur.cancelled ? 'a' : 'g')}
     ${tile('Funding alerts', alerts.length, `${gbpShort(fundLeft)} left on ${fundAct.length} active award${fundAct.length === 1 ? '' : 's'} (whole award terms, up to 3 years)`, alerts.length ? 'a' : 'g')}
     ${tile('Owed to ClickBSL', gbp(owed), `${gbp(sentOwed)} on sent invoices · ${gbp(notSent)} not sent yet`, owed ? 'a' : 'g')}

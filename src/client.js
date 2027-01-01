@@ -27,6 +27,9 @@ function VIEW(D) {
   const monthMins = D.bookings.filter(b => b.status !== 'cancelled' && startOf(b) && startOf(b) >= mStart && startOf(b) < now).reduce((s, b) => s + (b.actual_minutes || b.duration_minutes || 0), 0);
   const act = D.funding.filter(f => ['active', 'low'].includes(f.status));
   const left = act.reduce((s, f) => s + Number(f.amount_remaining || 0), 0);
+  // roughly how much support is left: money free to book ÷ the award's hourly rate (one interpreter)
+  const hoursLeft = f => { const v = fundAvail(f), r = Number(f.hourly_rate || 0); return f.award_amount != null && v != null && r > 0 ? Math.max(0, Math.floor(v / r)) : null; };
+  const hLeft = act.map(hoursLeft).filter(h => h != null), hSum = hLeft.reduce((s, h) => s + h, 0);
   const C = S.ui.cancel;
   // Access to Work clients see "Access to Work budget"; anyone paying another way still sees "Funding"
   const atw = f => f.funding_type === 'atw', allAtw = D.funding.length > 0 && D.funding.every(atw), budget = allAtw ? 'Access to Work budget' : 'Funding';
@@ -45,12 +48,12 @@ function VIEW(D) {
       ${b.series_id ? `<div class="muted small" style="margin-top:6px">This is part of a repeating booking (${esc((REPEAT_LABEL[b.repeats] || '').toLowerCase())}, ${esc(seriesUntil(sOf(b)))}). Cancelling this and the later sessions stops the repeats.</div>` : ''}</div></td></tr>` : ''}`;
 
   return viewAsBar(D.V, 'client') + `<div class="row" style="justify-content:space-between"><div><h1>Hi ${esc(D.subj.first_name || '')}</h1><div class="muted">Your ClickBSL bookings and ${allAtw ? budget : 'funding'}</div></div>
-    <div class="row" style="gap:8px"><a class="btn" href="#sup-card" style="background:#e9eef6;color:#04193f" onclick="document.getElementById('sup-card').scrollIntoView({behavior:'smooth'});return false">🤟 Help &amp; support</a>${BOOK_URL ? `<a class="btn" href="${esc(BOOK_URL)}" style="background:#E6007E">Book support</a>` : ''}</div></div>
+    <div class="row" style="gap:8px"><a class="btn mag" href="#sup-card" style="background:#E5007D;color:#fff" onclick="document.getElementById('sup-card').scrollIntoView({behavior:'smooth'});return false">🤟 Help in BSL</a>${BOOK_URL ? `<a class="btn" href="${esc(BOOK_URL)}" style="background:#E6007E">Book support</a>` : ''}</div></div>
   ${EMERGENCY_999}
   <div class="tiles">
     ${tile('Upcoming bookings', up.length, up[0] ? 'next: ' + fdate(up[0].start_date) : '')}
     ${tile('This month', hrs(monthMins), 'of support so far')}
-    ${tile(budget + ' left', act.length ? gbp(left) : '–', act.length ? act.length + ' active award' + (act.length > 1 ? 's' : '') : 'no funding on file', act.some(f => fundAlert(f)) ? 'a' : act.length ? 'g' : '')}
+    ${tile(budget + ' left', act.length ? gbp(left) : '–', act.length ? (hLeft.length ? 'about ' + num(hSum) + ' hour' + (hSum === 1 ? '' : 's') + ' of support' : act.length + ' active award' + (act.length > 1 ? 's' : '')) : 'no funding on file', act.some(f => fundAlert(f)) ? 'a' : act.length ? 'g' : '')}
   </div>
   ${(D.sheets || []).length ? `<div class="card" style="border-color:#E6007E"><h2>Please confirm these sessions</h2><p class="muted small">Your interpreter has sent their times. Let us know they're right.</p><table>
     ${D.sheets.map(t => { const b = D.bookings.find(x => x.id === t.booking_id) || {}; return `<tr><td><b>${when(b)}</b><div class="muted small">${esc(b.reference || '')}</div></td><td>${esc(b.interpreter_name || '')}</td><td>${t.start_time ? esc(t.start_time) + '–' + esc(t.end_time) : ''}<div class="muted small">${hmin(t.worked_minutes)}</div></td>
@@ -59,9 +62,10 @@ function VIEW(D) {
   ${supportCard(D.support)}
   <div class="grid g2" style="margin-top:16px">
     <div class="card"><h2>${budget}</h2>${D.funding.length ? D.funding.map(f => { const a = fundAlert(f); return `<div style="margin-bottom:16px"><div class="row" style="justify-content:space-between"><b>${esc(label(f.funding_type) === 'Atw' ? 'Access to Work' : label(f.funding_type))}${f.atw_reference ? ' · ' + esc(f.atw_reference) : ''}</b>${badge(f.status)}</div>
-      <div class="bar" style="margin:8px 0"><i style="width:${funded(f)}%;background:${funded(f) >= 90 ? '#d43b3b' : '#004899'}"></i></div>
+      <div class="bar" style="margin:8px 0"><i style="width:${funded(f)}%;background:${funded(f) >= 90 ? '#E5007D' : '#021A3F'}"></i></div>
       <div class="small muted">${f.award_amount ? `${gbp(f.amount_used)} used of ${gbp(f.award_amount)} · <b>${gbp(f.amount_remaining)} left</b>` : f.minutes_allowance ? `${num(f.minutes_used)} of ${num(f.minutes_allowance)} minutes used` : ''} · ends ${fdatey(f.end_date)}</div>
       ${fundHeld(f) ? `<div class="small muted">${fundHeld(f)}</div>` : ''}
+      ${hoursLeft(f) != null ? `<div class="small" style="margin-top:4px"><b>About ${num(hoursLeft(f))} more hour${hoursLeft(f) === 1 ? '' : 's'} of support</b> <span class="muted">with one interpreter, at your award rate of ${gbp(f.hourly_rate)} an hour. Sessions over an hour with two interpreters use it twice as fast.</span></div>` : ''}
       ${a === 'overbooked' ? '<div class="msg small">Your booked sessions need more than your ' + (atw(f) ? 'Access to Work budget' : 'funding') + ' has left. We\'ll be in touch, or contact us to talk it through.</div>' : ''}
       ${a === 'ending' ? '<div class="msg small">Your award ends soon. Start your renewal with Access to Work now so support isn\'t interrupted.</div>' : a === 'low' ? '<div class="msg small">Your ' + (atw(f) ? 'Access to Work budget' : 'funding') + ' is running low. Talk to us or Access to Work about topping it up.</div>' : ''}</div>`; }).join('') : '<div class="empty">No funding on file.</div>'}</div>
     <div class="card"><h2>Past and cancelled</h2>${past.length ? `<table><tr><th>When</th><th>Support</th><th>Interpreter</th><th>Status</th><th></th></tr>${past.map(b => row(b, false)).join('')}</table>` : '<div class="empty">Nothing yet.</div>'}</div>
