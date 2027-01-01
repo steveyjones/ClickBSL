@@ -964,6 +964,8 @@ const DOC_KINDS = [['nrcpd', 'NRCPD registration'], ['dbs', 'DBS certificate'], 
 // a trainee (TSLI) who has qualified sends their new NRCPD badge; the team checks it and switches them to RSLI
 const isTsli = p => p && PROFS(p).includes('interpreter') && p.interpreter_level === 'TSLI';
 const DOC_ST = { pending: '<span class="b a">Being checked</span>', accepted: '<span class="b g">Accepted</span>', rejected: '<span class="b r">Sent back</span>' };
+// an accepted document past its expiry date shows as expired, matching docRag
+const docExpired = d => d.status === 'accepted' && d.expiry && daysTo(d.expiry) < 0;
 function docUpload(D) {
   const list = D.docs || [];
   const rsliWait = list.some(d => d.kind === 'rsli' && d.status === 'pending');
@@ -976,7 +978,7 @@ function docUpload(D) {
       <label class="small">File (PDF or photo, max 10 MB)<br><input id="dc-file" type="file" accept="application/pdf,image/*"></label>
     </div>
     <div class="row" style="margin-top:8px"><button data-act="doc-send">Send for checking</button><span class="muted small">The team checks it, then your date updates here.</span></div>
-    ${list.length ? `<table style="margin-top:10px">${list.map(d => `<tr><td>${esc((DOC_KINDS.find(k => k[0] === d.kind) || [, d.kind])[1])}<div class="muted small">sent ${new Date(d.submitted_at).toLocaleDateString('en-GB')}</div></td><td class="small">expires ${fdatey(d.expiry)}</td><td>${DOC_ST[d.status] || ''}${d.status === 'rejected' && d.note ? `<div class="small muted">${esc(d.note)}</div>` : ''}</td></tr>`).join('')}</table>` : ''}`;
+    ${list.length ? `<table style="margin-top:10px">${list.map(d => `<tr><td>${esc((DOC_KINDS.find(k => k[0] === d.kind) || [, d.kind])[1])}<div class="muted small">sent ${new Date(d.submitted_at).toLocaleDateString('en-GB')}</div></td><td class="small">${docExpired(d) ? 'expired' : 'expires'} ${fdatey(d.expiry)}</td><td>${docExpired(d) ? '<span class="b r">Expired</span>' : DOC_ST[d.status] || ''}${d.status === 'rejected' && d.note ? `<div class="small muted">${esc(d.note)}</div>` : ''}</td></tr>`).join('')}</table>` : ''}`;
 }
 
 const money2 = v => '£' + Number(v || 0).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
