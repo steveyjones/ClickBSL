@@ -201,21 +201,42 @@ const aboutLine = b => [label(b.appointment_type), purposeLabel(b.booking_purpos
 const CSW_LEVELS = ['BSL Level 2', 'BSL Level 3', 'BSL Level 4', 'BSL Level 6', 'Other'];
 const CSW_SKILLS = [['written_english', 'Written English support'], ['meetings', 'Meetings'], ['workplace_admin', 'Workplace admin & emails'], ['education', 'Education support'], ['notetaking', 'Notetaking'], ['deafblind', 'Deafblind support']];
 // How we contact someone (people.contact_preference + phone). Used in the client and professional portals.
-const PREF_LABEL = { email: 'Email', sms: 'Text message', whatsapp: 'WhatsApp', whatsapp_video: 'WhatsApp' };
+// Everything goes by email (send-messages); the choice adds a text or WhatsApp on top, to the one mobile number.
+// Email is shown but locked: it's also the sign-in, so only the team can change it.
+const PREF_LABEL = { email: 'email', sms: 'email and text message', whatsapp: 'email and WhatsApp' };
+const ukPhone = v => { // +44 form, which the CRM needs; null if it isn't a usable number
+  const s = String(v || '').replace(/\(0\)/g, '').replace(/[^\d+]/g, '');
+  return /^\+44\d{9,10}$/.test(s) ? s : /^\+(?!44)\d{8,15}$/.test(s) ? s : /^00\d{8,15}$/.test(s) ? '+' + s.slice(2) : /^44\d{9,10}$/.test(s) ? '+' + s : /^0\d{9,10}$/.test(s) ? '+44' + s.slice(1) : null;
+};
 function contactPrefCard(p) {
   if (!p) return '';
   const cur = p.contact_preference === 'whatsapp_video' ? 'whatsapp' : (p.contact_preference || 'email');
   return `<div class="card" style="margin-top:16px"><h2>How we contact you</h2>
-    <p class="muted small" style="margin-top:0">Booking confirmations, changes and reminders come this way. Confirmations, changes and cancellations also come by email so you have a record.</p>
-    <div class="row" style="flex-wrap:wrap;gap:10px">${[['email', 'Email'], ['sms', 'Text message'], ['whatsapp', 'WhatsApp']].map(([v, l]) => `<label class="small" style="display:flex;gap:6px;align-items:center"><input type="radio" name="cp-pref" value="${v}" ${cur === v ? 'checked' : ''}> ${l}</label>`).join('')}
-      <input id="cp-phone" type="tel" placeholder="Mobile number" value="${esc(p.phone || '')}" style="max-width:200px"><button class="sm" data-act="pref-save">Save</button></div></div>`;
+    <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:24px">
+      <div><h3 style="margin:0 0 10px;font-size:14px">Your contact details</h3>
+        <div class="small"><b>Email</b></div>
+        <div style="margin:4px 0;overflow-wrap:anywhere">${esc(p.email || 'Not set')}</div>
+        <div class="muted small">You sign in with this address. To change it, please contact the team.</div>
+        <label class="small" for="cp-phone" style="display:block;margin-top:14px"><b>Mobile number</b></label>
+        <input id="cp-phone" type="tel" autocomplete="tel" aria-describedby="cp-phone-h" placeholder="07…" value="${esc(p.phone || '')}" style="width:100%;max-width:260px;margin:4px 0">
+        <div id="cp-phone-h" class="muted small">We use this number for both texts and WhatsApp.</div></div>
+      <fieldset style="border:0;margin:0;padding:0;min-width:0"><legend style="padding:0;margin:0 0 10px;font-size:14px;font-weight:700">How should we send your booking updates?</legend>
+        ${[['email', 'Email only'], ['sms', 'Email and text message'], ['whatsapp', 'Email and WhatsApp']].map(([v, l]) => `<label style="display:flex;gap:10px;align-items:center;padding:7px 0;cursor:pointer"><input type="radio" name="cp-pref" value="${v}" ${cur === v ? 'checked' : ''}> ${l}</label>`).join('')}
+        <div class="muted small" style="margin-top:4px">This covers confirmations, changes, cancellations and reminders. We always email you, so you have a record.</div></fieldset>
+    </div>
+    <div style="margin-top:16px"><button data-act="pref-save">Save</button></div></div>`;
+}
+// What's in the boxes, or null (with a message) if it can't be saved
+function prefValues() {
+  const pref = root.querySelector('input[name="cp-pref"]:checked')?.value || 'email', typed = root.querySelector('#cp-phone')?.value.trim() || '', phone = ukPhone(typed);
+  if (typed && !phone) { flash('Please check the mobile number.', true); return null; }
+  if (pref !== 'email' && !phone) { flash('Add your mobile number for texts or WhatsApp.', true); return null; }
+  return { contact_preference: pref, phone };
 }
 async function savePref() {
-  const p = S.data.subj, pref = root.querySelector('input[name="cp-pref"]:checked')?.value || 'email', phone = root.querySelector('#cp-phone')?.value.trim() || null;
-  if (pref !== 'email' && !phone) return flash('Add your mobile number for texts or WhatsApp.', true);
-  if (phone && phone.replace(/\D/g, '').length < 10) return flash('Please check the mobile number.', true);
-  await q(sb.from('people').update({ contact_preference: pref, phone }).eq('id', p.id));
-  await load(); return flash('Saved. We\'ll contact you by ' + PREF_LABEL[pref].toLowerCase() + '.');
+  const v = prefValues(); if (!v) return;
+  await q(sb.from('people').update(v).eq('id', S.data.subj.id));
+  await load(); return flash('Saved. We\'ll send your booking updates by ' + PREF_LABEL[v.contact_preference] + '.');
 }
 // ---- clients change their own booking (client and organisation portals; public.amend_booking) ----
 const AM_LEN = [30, 45, 60, 90, 120, 150, 180, 240, 300, 360, 420, 480];
