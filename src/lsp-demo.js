@@ -3,7 +3,7 @@
 // data and no sign-in. Nothing here talks to Supabase: `sb` is a stub, LOAD returns sample data and ACT
 // changes it in the browser only. Refreshing the page starts again.
 delete GUIDES_FOR.lsp; // the staff guides aren't for the public
-const DEMO_ME = { id: 'demo-jo', first_name: 'Jo', last_name: 'Demo', email: 'jo@example.com', roles: ['interpreter'], professions: ['interpreter'], interpreter_level: 'RSLI', on_demand_online: false, contact_preference: 'email', phone: '' };
+const DEMO_ME = { id: 'demo-jo', first_name: 'Jo', last_name: 'Demo', email: 'jo@example.com', roles: ['interpreter'], professions: ['interpreter'], interpreter_level: 'RSLI', services: ['onsite', 'remote'], on_demand_online: false, contact_preference: 'email', phone: '' };
 function demoData() {
   const iso = n => { const d = addDays(today(), n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
   const bk = (id, n, time, mins, o) => { const start_date = iso(n); return Object.assign({ id, reference: 'CBSL-' + id.toUpperCase(), start_date, start_time: time, starts_at: new Date(start_date + 'T' + time + ':00').toISOString(), duration_minutes: mins, support_type: 'interpreter', interpreters_needed: 1, status: 'confirmed', interpreter_id: DEMO_ME.id }, o); };
@@ -79,6 +79,7 @@ ACT = async (act, t) => {
   if (act === 'bank-save') return flash('Bank details can\'t be changed in the demo.', true);
   if (act === 'sb-accept') { D.subj.self_bill_agreed_at = new Date().toISOString(); draw(); return flash('Thank you. Self-billing is set up.'); }
   if (act === 'st-view') { const s = D.stmts.find(x => x.id === t.dataset.id); if (s) printDoc(s.statement_no, statementDoc(D, s)); return; }
+  if (act === 'work-save') { const v = workValues(); if (!v) return; D.subj.services = v; draw(); return flash('Saved. In the real dashboard, this decides which jobs you match.'); }
   if (act === 'pref-save') { const v = prefValues(); if (!v) return; Object.assign(D.subj, v); draw(); return flash('Saved. We\'ll send your booking updates by ' + PREF_LABEL[v.contact_preference] + '.'); }
 };
 boot = async () => { S.user = { id: DEMO_ME.id, email: DEMO_ME.email }; S.me = DEMO_ME; S.blocked = false; S.mfa = S.pw = null; await load(); };

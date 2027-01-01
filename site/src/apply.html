@@ -90,7 +90,7 @@ function steps(){var csw=T==='csw'||T==='note_taker',ip=T==='interpreter',nt=T==
     (ip?radios('interpreter_level','Are you registered or a trainee?',['RSLI','TSLI'],1,'RSLI: Registered Sign Language Interpreter. TSLI: Trainee Sign Language Interpreter.'):'')+
     boxes('lsp_type','What do you work as? Select all that apply',LSP_TYPES,1)+
     boxes('areas','Areas you are keen to work in',AREAS,1)+
-    boxes('work_types','How you would like to work',WORK,0)+
+    boxes('work_types','How you would like to work',WORK,1,'Tick all that suit you. We use this to decide which jobs to offer you.')+
     boxes('specialisms','Specialisms',SPEC,0)+
     inp('travel_radius','How far will you travel? (miles)','number',0,{im:'numeric',min:0})+'</div>'});
   s.push({k:'reg',n:'Registration',h:'<h3>Professional registration and memberships</h3><p class="sub">'+(ip?'For example your NRCPD registration, or ASLI membership.':'If you have any, for example ANP (Association of Notetaking Professionals) or NRCPD.')+'</p><div class="form">'+

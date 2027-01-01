@@ -83,10 +83,12 @@ Deno.serve(async (req) => {
       const f: Record<string, unknown> = {};
       for (const x of c.customFields ?? []) f[x.id] = x.value ?? x.field_value;
       const work = arr(f[CF.work]), areas = arr(f[CF.areas]), memb = arr(f[CF.memberships]);
-      const services = new Set<string>();
-      if (work.includes("In person") || areas.includes("Interpreting - Onsite")) services.add("onsite");
-      if (work.includes("Remote") || areas.includes("Interpreting - VRI")) services.add("remote");
-      if (work.includes("Instant video calls") || areas.includes("Interpreting - ODI")) services.add("on_demand");
+      // "How you would like to work" decides the services. It was optional until Jan 2027, so older
+      // applications without an answer fall back to the areas they ticked.
+      const services = new Set<string>(), noWork = !work.length;
+      if (work.includes("In person") || noWork && areas.includes("Interpreting - Onsite")) services.add("onsite");
+      if (work.includes("Remote") || noWork && areas.includes("Interpreting - VRI")) services.add("remote");
+      if (work.includes("Instant video calls") || noWork && areas.includes("Interpreting - ODI")) services.add("on_demand");
       const email = String(c.email).toLowerCase();
       const tags: string[] = c.tags ?? [];
       const type = String(f[CF.appType] || "");

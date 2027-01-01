@@ -30,6 +30,7 @@ WORKER_GUIDES['bookings'] = dict(
     rules=[('shield', None, 'Documents in date', 'You can\'t accept a job if your DBS, insurance, right to work or (for interpreters) NRCPD registration will have run out by then. Upload the new one in <b>Documents</b>.'),
            ('users', None, 'Two interpreters', 'Long or complex sessions can need two. You may see the other person\'s name in your schedule.'),
            ('key', 'TSLI', 'Trainee interpreters', 'Trainees aren\'t offered operations, mental health, legal or police work.'),
+           ('send', None, 'How you work', 'Tell us if you work in person, remotely or on instant video calls in <b>How you would like to work</b>. We use it to offer you the right jobs, and you can change it at any time.'),
            ('cal', None, 'Time off', 'Add dates you can\'t work in <b>Time off</b>, so we know you\'re unavailable.'),
            ('alert', None, 'Late cancellations', 'If a client cancels late, any cancellation pay you\'re due is added to your pay. You don\'t need to send anything.')],
     faq=[('I can\'t accept an offer', P('The offer tells you why. Usually a document has run out: upload the new one in <b>Documents</b> and the team will check it. If it says the job has been taken, someone else accepted first.')),
