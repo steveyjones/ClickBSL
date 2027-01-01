@@ -125,6 +125,10 @@ html,body{overflow:hidden!important;overscroll-behavior:none;max-width:100%}
 #cbsl button.sec{background:#fff;color:#0A1F44;box-shadow:inset 0 0 0 2px #0A1F44}
 #cbsl button.ghost{background:#fff;color:#0A1F44;border:1px solid #CBD2E4}
 #cbsl button.sm,#cbsl .btn.sm{border-radius:999px;padding:5px 12px}
+/* tall, left-aligned choice buttons (Help & support topics and ways to get help) are cards, not pills */
+#cbsl button[style*="text-align:left"]{border-radius:16px;line-height:1.35}
+#cbsl button.ghost[style*="text-align:left"]:not(:disabled):hover{border-color:#E5007D;box-shadow:inset 0 0 0 1px #E5007D}
+#cbsl .card a:not(.btn),#cbsl .msg a:not(.btn){color:#C8006D;font-weight:600}
 #cbsl .seg{background:#E6E9F4;border-radius:999px}
 #cbsl .seg button{border-radius:999px}
 #cbsl .seg button.on{background:#021A3F;color:#fff;box-shadow:none}
@@ -665,7 +669,7 @@ function supportCard(SD) {
   let body = '';
   if (U.step === 'topics') {
     body = `<p class="muted small" style="margin:8px 0 12px">What do you need help with? You can sign to us on a live video call, send a BSL video, or write.</p>
-      <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px">${supTopics(cfg).map(t => `<button class="ghost" style="text-align:left;padding:12px 14px" data-act="sup-topic" data-id="${esc(t.key)}">
+      <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px">${supTopics(cfg).map(t => `<button class="ghost" style="text-align:left;padding:12px 14px" data-act="sup-topic" data-id="${esc(t.key)}">
         <b>${esc(t.label)}</b><div class="small muted" style="font-weight:500;margin-top:2px">${esc(t.blurb || '')}</div>
         ${supOnlineFor(SD, t.key).length ? '<div class="small" style="color:#11673d;margin-top:4px">● Someone can sign with you now</div>' : ''}</button>`).join('')}</div>
       <p class="muted small" style="margin-top:12px">${esc(cfg.hours_note || '')}${cfg.email ? ` You can also email <a href="mailto:${esc(cfg.email)}">${esc(cfg.email)}</a>.` : ''}${cfg.whatsapp ? ` WhatsApp: <a href="https://wa.me/${esc(String(cfg.whatsapp).replace(/\D/g, ''))}" target="_blank" rel="noopener">${esc(cfg.whatsapp)}</a>.` : ''}</p>
