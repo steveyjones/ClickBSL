@@ -141,6 +141,10 @@ html,body{overflow:hidden!important;overscroll-behavior:none;max-width:100%}
 /* dropdowns: our own chevron, with room on the right so it isn't jammed against the edge */
 #cbsl select:not([multiple]):not([size]){-webkit-appearance:none;appearance:none;padding-right:40px;background-color:#fff;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23021A3F' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 16px center;background-size:12px 8px}
 #cbsl select:disabled{opacity:.6}
+/* tables: never break words letter by letter; a wide table scrolls sideways instead of squeezing */
+#cbsl td,#cbsl th{overflow-wrap:break-word}
+#cbsl td:first-child{min-width:110px}@media (min-width:701px){#cbsl td:first-child{min-width:130px}}
+#cbsl td button:not([style*="display:block"]),#cbsl td .btn{white-space:nowrap}
 #cbsl .todo{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:13px 16px;border-radius:14px;background:#F3F4F9;margin-top:10px}
 #cbsl .todo .t{flex:1 1 280px}#cbsl .todo .a{font-weight:700;font-size:15px}#cbsl .todo .d{font-size:13px;color:#4A5677;margin-top:2px}
 #cbsl .todo.hot{background:#FDE7F2;box-shadow:inset 4px 0 0 #E5007D}
@@ -1100,7 +1104,7 @@ function VIEW(D) {
       <label class="small">Interpreter level <select id="tn-level"><option value="">–</option>${LEVELS.map(([v, l]) => `<option value="${v}" ${pv('interpreter_level') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
       <label class="small">CSW / note-taker level <select id="tn-csw-level"><option value="">–</option>${CSW_LEVELS.map(v => `<option ${pv('csw_level') === v ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
       <div class="small"><b>CSW skills</b><br>${CSW_SKILLS.map(([v, l]) => `<label style="margin-right:10px;white-space:nowrap"><input type="checkbox" class="tn-cswskill" value="${v}" ${S.ui.pre && (S.ui.pre.csw_skills || []).includes(v) ? 'checked' : ''}> ${l}</label>`).join(' ')}</div>
-      <div class="small"><b>Services</b><br>${['onsite', 'remote', 'on_demand'].map(v => `<label style="margin-right:10px"><input type="checkbox" class="tn-svc" value="${v}" ${!S.ui.pre || S.ui.pre.services.includes(v) ? 'checked' : ''}> ${svc(v)}</label>`).join('')}${S.ui.pre && !S.ui.pre.services.length ? '<div class="muted">No answer yet. They can choose on their own dashboard.</div>' : ''}</div>
+      <div class="small"><b>Services</b><br>${['onsite', 'remote', 'on_demand'].map(v => `<label style="margin-right:10px"><input type="checkbox" class="tn-svc" value="${v}" ${S.ui.pre && S.ui.pre.services.includes(v) ? 'checked' : ''}> ${svc(v)}</label>`).join('')}${!S.ui.pre ? '<div class="muted">Tick only what they\'ve told you. Leave blank if you\'re not sure: they can choose on their own dashboard.</div>' : !S.ui.pre.services.length ? '<div class="muted">No answer yet. They can choose on their own dashboard.</div>' : ''}</div>
       <div class="small" style="grid-column:span 2"><b>Specialisms</b><br>${APPTS.map(v => `<label style="margin-right:10px"><input type="checkbox" class="tn-spec" value="${v}" ${S.ui.pre && S.ui.pre.specialisms.includes(v) ? 'checked' : ''}> ${label(v)}</label>`).join('')}</div>
       <div><button data-act="team-save">${S.ui.editId ? 'Save changes' : 'Save'}</button></div>${S.ui.editId ? rtwSection() : '<p class="muted small" style="grid-column:1/-1;margin:0">Save them first, then use <b>Edit</b> on their row to record their right-to-work check.</p>'}</div>` : ''}
     ${D.interpreters.length ? `<table><tr><th>Name</th><th>Works as</th><th>Services</th><th>NRCPD</th><th>DBS</th><th>Insurance</th><th>Right to work</th><th>On demand</th><th></th></tr>
