@@ -211,19 +211,23 @@ function statementDoc(D, s) {
 
 // How they'd like to work (people.services): the same question as the application form. It decides which jobs
 // they match on the Bookings dashboard. Shown near the top until it's answered, then lower down to change later.
+// Gender is optional: it's only used when a client asks for a female or male interpreter, and blank means not given.
 const WORK_WAYS = [['onsite', 'In person', 'You travel to the job'], ['remote', 'Remote', 'Booked jobs by video'], ['on_demand', 'Instant video calls', 'Calls you take when you switch On-demand to Online']];
 function workCard(me) {
   const cur = me.services || [], ask = !cur.length;
   return `<div class="card" id="lsp-work" style="margin:16px 0${ask ? ';border:2px solid #E6007E' : ''}"><h2>How you would like to work</h2>
     <fieldset style="border:0;margin:0;padding:0;min-width:0"><legend class="small" style="padding:0;margin:0 0 6px">${ask ? '<b>Please answer this so we can offer you the right jobs.</b> ' : ''}Tick all that suit you.</legend>
       ${WORK_WAYS.map(([v, l, h]) => `<label style="display:flex;gap:10px;align-items:center;padding:7px 0;cursor:pointer"><input type="checkbox" class="ww" value="${v}" ${cur.includes(v) ? 'checked' : ''}> <span><b>${l}</b> <span class="muted small">${h}</span></span></label>`).join('')}</fieldset>
+    <fieldset style="border:0;margin:14px 0 0;padding:0;min-width:0"><legend style="padding:0;margin:0 0 4px"><b>Your gender</b> <span class="muted small">(optional)</span></legend>
+      <div class="muted small" style="margin-bottom:4px">Some clients ask for a female or male interpreter. We only use this to match those requests.</div>
+      ${[['female', 'Female'], ['male', 'Male'], ['', 'Prefer not to say']].map(([v, l]) => `<label style="display:inline-flex;gap:8px;align-items:center;padding:7px 18px 7px 0;cursor:pointer"><input type="radio" name="wg" value="${v}" ${(me.gender || (ask ? null : '')) === v ? 'checked' : ''}> ${l}</label>`).join('')}</fieldset>
     <div class="row" style="margin-top:10px"><button data-act="work-save">Save</button><span class="muted small">You can change this at any time. It doesn't affect jobs you've already accepted.</span></div></div>`;
 }
 // What's ticked, or null (with a message) if nothing is
 function workValues() {
   const services = [...root.querySelectorAll('.ww:checked')].map(x => x.value);
   if (!services.length) { flash('Tick at least one way you would like to work.', true); return null; }
-  return services;
+  return { services, gender: root.querySelector('input[name="wg"]:checked')?.value || null };
 }
 
 function VIEW(D) {
@@ -286,9 +290,9 @@ function VIEW(D) {
 async function ACT(act, t) {
   if (act === 'pref-save') return savePref();
   if (act === 'work-save') {
-    const services = workValues(); if (!services) return;
+    const v = workValues(); if (!v) return;
     t.disabled = true;
-    const { data, error } = await sb.from('people').update({ services }).eq('id', S.data.subj.id).select('id');
+    const { data, error } = await sb.from('people').update(v).eq('id', S.data.subj.id).select('id');
     if (error || !(data || []).length) { t.disabled = false; return flash(error ? error.message : "Sorry, that didn't save. Please refresh the page and try again.", true); }
     await load(); return flash('Saved. We\'ll use this when we look for the right person for a job.');
   }

@@ -79,7 +79,7 @@ ACT = async (act, t) => {
   if (act === 'bank-save') return flash('Bank details can\'t be changed in the demo.', true);
   if (act === 'sb-accept') { D.subj.self_bill_agreed_at = new Date().toISOString(); draw(); return flash('Thank you. Self-billing is set up.'); }
   if (act === 'st-view') { const s = D.stmts.find(x => x.id === t.dataset.id); if (s) printDoc(s.statement_no, statementDoc(D, s)); return; }
-  if (act === 'work-save') { const v = workValues(); if (!v) return; D.subj.services = v; draw(); return flash('Saved. In the real dashboard, this decides which jobs you match.'); }
+  if (act === 'work-save') { const v = workValues(); if (!v) return; Object.assign(D.subj, v); draw(); return flash('Saved. In the real dashboard, this decides which jobs you match.'); }
   if (act === 'pref-save') { const v = prefValues(); if (!v) return; Object.assign(D.subj, v); draw(); return flash('Saved. We\'ll send your booking updates by ' + PREF_LABEL[v.contact_preference] + '.'); }
 };
 boot = async () => { S.user = { id: DEMO_ME.id, email: DEMO_ME.email }; S.me = DEMO_ME; S.blocked = false; S.mfa = S.pw = null; await load(); };

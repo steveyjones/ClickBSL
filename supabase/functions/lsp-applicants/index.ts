@@ -97,11 +97,14 @@ Deno.serve(async (req) => {
       const interp = tags.includes("lsp-app-interpreter") || /interpreter/i.test(type) || tags.some((t) => ["lsp-rsli", "lsp-tsli", "lsp-deaf-interpreter"].includes(t));
       const professions = [interp && "interpreter", csw && "csw", noteTaker && "note_taker"].filter(Boolean) as string[];
       const level = tags.includes("lsp-tsli") && !tags.includes("lsp-rsli") ? "TSLI" : tags.includes("lsp-rsli") && !tags.includes("lsp-tsli") ? "RSLI" : null;
+      // both tags means they applied twice with different answers, so leave it for staff to ask
+      const female = tags.includes("lsp-gender-female"), male = tags.includes("lsp-gender-male");
+      const gender = female && !male ? "female" : male && !female ? "male" : null;
       const added = interpSet.has(email);
       const status = tags.includes("lsp-status-rejected") ? "rejected" : tags.includes("lsp-status-on-hold") ? "on_hold" : added || tags.includes("lsp-status-approved") ? "approved" : "new";
       return {
         contact_id: c.id, email, first_name: c.firstName || c.firstNameRaw || "", last_name: c.lastName || c.lastNameRaw || "",
-        phone: c.phone || "", added: c.dateAdded, tags, status, interpreter_level: level, professions: professions.length ? professions : ["interpreter"],
+        phone: c.phone || "", added: c.dateAdded, tags, status, gender, interpreter_level: level, professions: professions.length ? professions : ["interpreter"],
         app_type: f[CF.appType] || "", app_ref: f[CF.appRef] || "", app_date: day(f[CF.appDate]), works_as: arr(f[CF.lspType]),
         base_postcode: String(f[CF.basePostcode] || c.postalCode || "").toUpperCase(),
         travel_radius: f[CF.travelRadius] != null && f[CF.travelRadius] !== "" ? Number(f[CF.travelRadius]) : null,

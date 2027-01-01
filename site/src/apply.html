@@ -91,6 +91,7 @@ function steps(){var csw=T==='csw'||T==='note_taker',ip=T==='interpreter',nt=T==
     boxes('lsp_type','What do you work as? Select all that apply',LSP_TYPES,1)+
     boxes('areas','Areas you are keen to work in',AREAS,1)+
     boxes('work_types','How you would like to work',WORK,1,'Tick all that suit you. We use this to decide which jobs to offer you.')+
+    radios('gender','Your gender',['Female','Male','Prefer not to say'],0,'Some clients ask for a female or male interpreter. We only use this to match those requests.')+
     boxes('specialisms','Specialisms',SPEC,0)+
     inp('travel_radius','How far will you travel? (miles)','number',0,{im:'numeric',min:0})+'</div>'});
   s.push({k:'reg',n:'Registration',h:'<h3>Professional registration and memberships</h3><p class="sub">'+(ip?'For example your NRCPD registration, or ASLI membership.':'If you have any, for example ANP (Association of Notetaking Professionals) or NRCPD.')+'</p><div class="form">'+

@@ -17,7 +17,7 @@ GUIDES['bookings'] = dict(
              where='Bookings page → <b>Bookings awaiting cover</b>. It also appears in CRM as a Booking record.'),
         dict(who='team', icon='search', short='Find a match', title='Find the right interpreter',
              body=P('Pick the booking in <b>Bookings awaiting cover</b>. The page ranks every interpreter, CSW and note-taker set up for that type of support, and explains why.')
-             + UL('<b>Higher:</b> offers that service, has that specialism, was asked for by name', '<b>Lower:</b> NRCPD not valid on the day', '<b>Blocked:</b> already booked at that time, marked unavailable, the client asked for a male or female interpreter, or a trainee interpreter (TSLI) for work they can\'t take: operations, mental health, legal or police'),
+             + UL('<b>Higher:</b> offers that service, has that specialism, was asked for by name', '<b>Lower:</b> NRCPD not valid on the day', '<b>Blocked:</b> already booked at that time, marked unavailable, the client asked for a female or male interpreter and they\'re recorded as the other, or a trainee interpreter (TSLI) for work they can\'t take: operations, mental health, legal or police'),
              where='Bookings page → select a booking → <b>matches table</b>'),
         dict(who='team', icon='send', short='Send offers', title='Send offers',
              body=P('Tick one or more interpreters and press <b>Send offers</b>. The booking moves to <b>Offered</b>. Each interpreter gets an email alert and sees the offer in their dashboard and the app.'),
