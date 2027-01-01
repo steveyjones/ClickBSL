@@ -79,6 +79,6 @@ ACT = async (act, t) => {
   if (act === 'bank-save') return flash('Bank details can\'t be changed in the demo.', true);
   if (act === 'sb-accept') { D.subj.self_bill_agreed_at = new Date().toISOString(); draw(); return flash('Thank you. Self-billing is set up.'); }
   if (act === 'st-view') { const s = D.stmts.find(x => x.id === t.dataset.id); if (s) printDoc(s.statement_no, statementDoc(D, s)); return; }
-  if (act === 'pref-save') { D.subj.contact_preference = root.querySelector('input[name="cp-pref"]:checked')?.value || 'email'; draw(); return flash('Saved. We\'ll contact you by ' + PREF_LABEL[D.subj.contact_preference].toLowerCase() + '.'); }
+  if (act === 'pref-save') { const v = prefValues(); if (!v) return; Object.assign(D.subj, v); draw(); return flash('Saved. We\'ll send your booking updates by ' + PREF_LABEL[v.contact_preference] + '.'); }
 };
 boot = async () => { S.user = { id: DEMO_ME.id, email: DEMO_ME.email }; S.me = DEMO_ME; S.blocked = false; S.mfa = S.pw = null; await load(); };

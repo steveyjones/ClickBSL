@@ -1,7 +1,8 @@
 // send-messages: sends due booking messages from public.messages (filled by the bookings trigger).
 // Runs every 2 minutes from cron. Each person gets their preferred channel (email, SMS or WhatsApp, through the CRM),
-// falling back WhatsApp -> SMS -> email if a channel fails, plus an app push if they use the app.
-// Confirmations, changes and cancellations also go by email as a record (app_settings.messages.email_copy).
+// falling back WhatsApp -> SMS -> email if the CRM refuses a channel, plus an app push if they use the app.
+// Everything also goes by email (app_settings.messages.email_copy), reminders included: the CRM accepts a text or WhatsApp
+// and only marks it failed afterwards (no number, no WhatsApp subscription, no approved template), so the fallback never sees it.
 // Test mode (app_settings.messages.mode = 'test') only sends to test_recipients; everyone else's are "held".
 // Reminders: 7 days, 48 hours and 15 minutes ("join now", remote only) before (app_settings.messages.reminder_minutes).
 // Document reminders (kind 'document', no booking): NRCPD, DBS or insurance expiring, queued daily by private.plan_document_reminders().
@@ -18,6 +19,11 @@ const label = (s: unknown) => String(s ?? "").replace(/_/g, " ").replace(/^./, (
 const PLATFORM: Record<string, string> = { clickbsl_video: "ClickBSL video", zoom: "Zoom", teams: "Microsoft Teams", google_meet: "Google Meet", phone: "Phone call" };
 const CHANGE: Record<string, string> = { time: "date or time", length: "length", place: "address", link: "video link", professional: "interpreter", service: "in person or remote", type: "appointment type", notes: "notes" };
 const DOC: Record<string, string> = { nrcpd: "NRCPD registration", dbs: "DBS certificate", insurance: "professional indemnity insurance", rtw: "permission to work in the UK" };
+// +44 form, which the CRM needs; null if it isn't a usable number
+function ukPhone(v: unknown): string | null {
+  const s = String(v ?? "").replace(/\(0\)/g, "").replace(/[^\d+]/g, "");
+  return /^\+\d{8,15}$/.test(s) ? s : /^00\d{8,15}$/.test(s) ? "+" + s.slice(2) : /^44\d{9,10}$/.test(s) ? "+" + s : /^0\d{9,10}$/.test(s) ? "+44" + s.slice(1) : null;
+}
 const hoursText = (mins: number) => mins < 60 ? `${mins} minutes` : `${Math.round(mins / 6) / 10} hour${mins === 60 ? "" : "s"}`;
 const ukDate = (d: string) => new Date(d + "T12:00:00Z").toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
 
@@ -231,15 +237,20 @@ Deno.serve(async () => {
         if (m.kind === "document" && person && person[`${m.detail?.doc}_expiry`] !== m.detail?.expiry) { await done({ status: "cancelled", error: "Document renewed" }); out.skipped++; continue; }
         const c = m.kind === "bank_details" ? bankContent(m) : isDoc ? docContent(m, cfg) : content(m, b, cfg);
         const via: string[] = [], errs: string[] = [];
-        const chain = route(m.channel || person?.contact_preference || b?.contact_preference, m, M.channels);
+        let chain = route(m.channel || person?.contact_preference || b?.contact_preference, m, M.channels);
         let cid = "";
         if (chain.length) cid = await contactId(m, person);
-        // texts need the number on the CRM contact itself
-        if (m.to_phone && chain.some((x) => x !== "email")) {
+        // the CRM texts the number on its own contact, so that must be the person's current number (they can change it in their dashboard)
+        if (chain.some((x) => x !== "email")) {
           try {
+            const want = ukPhone(person?.phone || m.to_phone);
+            if (!want) throw new Error("not a usable number");
             const cur = (await ghl("GET", `/contacts/${cid}`)).contact;
-            if (cur && !cur.phone) await ghl("PUT", `/contacts/${cid}`, { phone: m.to_phone });
-          } catch (e) { errs.push(`phone on CRM contact: ${(e as Error).message}`); }
+            if (!cur?.phone || (chain[0] !== "email" && ukPhone(cur.phone) !== want)) await ghl("PUT", `/contacts/${cid}`, { phone: want });
+          } catch (e) { // never text a number that may be out of date
+            errs.push(`phone on CRM contact: ${(e as Error).message}`);
+            chain = m.to_email && M.channels?.email !== false ? ["email"] : [];
+          }
         }
         for (const ch of chain) {
           try {
@@ -248,8 +259,8 @@ Deno.serve(async () => {
             via.push(ch); break;
           } catch (e) { errs.push(`${ch}: ${(e as Error).message}`); }
         }
-        // a written record by email for confirmations, changes and cancellations
-        if (via.length && via[0] !== "email" && M.email_copy !== false && m.to_email && M.channels?.email !== false && m.kind !== "reminder" && !isDoc) {
+        // always by email too
+        if (via.length && via[0] !== "email" && M.email_copy !== false && m.to_email && M.channels?.email !== false) {
           try { await ghl("POST", "/conversations/messages", { type: "Email", contactId: cid, subject: c.subject, html: c.html }, "2021-04-15"); via.push("email"); }
           catch (e) { errs.push(`email copy: ${(e as Error).message}`); }
         }

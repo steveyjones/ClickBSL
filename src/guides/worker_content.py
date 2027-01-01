@@ -14,7 +14,7 @@ WORKER_GUIDES['bookings'] = dict(
              body=P('The offer shows when, where, what the job is and what you\'ll be paid. The first to accept gets the job, so answer as soon as you can. Declining helps too, because we can ask someone else.'),
              where='Interpreter dashboard → <b>Job offers</b> → <b>Accept</b> or <b>Decline</b>'),
         dict(who='system', icon='bell', short='Before the day', title='It goes into your schedule',
-             body=P('You\'ll see the client\'s name, the time, and the address or joining link. Reminders come by email, text or WhatsApp, whichever you\'ve chosen:')
+             body=P('You\'ll see the client\'s name, the time, and the address or joining link. Reminders come by email, and by text or WhatsApp too if you\'ve chosen that:')
              + UL('<b>7 days before</b>', '<b>48 hours before</b>', '<b>Join now, 15 minutes before</b>: online sessions only, with the joining link')
              + P('If the job was booked at short notice, you only get the reminders still ahead of it.'),
              where='Interpreter dashboard → <b>My schedule</b> · <b>How we contact you</b>'),
