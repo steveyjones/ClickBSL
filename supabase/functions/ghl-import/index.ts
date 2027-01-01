@@ -1,7 +1,8 @@
 // ghl-import: GHL -> Supabase.
 // GHL workflows call this with a booking reference (?reference= in the URL, JSON { reference }, or customData.reference).
 // The function fetches the record from GHL itself, so a caller can only trigger an import of a real
-// GHL record, never push its own data in.
+// GHL record, never push its own data in. A call without the job key is also ignored unless the GHL record has changed
+// since its last import, and never learns whether a booking exists.
 import { createClient } from 'npm:@supabase/supabase-js@2.46.1';
 
 const LOC = 'igY5C7yCUh8I0RGTFMWz';
@@ -35,6 +36,8 @@ async function ghl(method: string, path: string, body?: unknown) {
 }
 
 Deno.serve(async req => {
+  const { data: keyOk } = await db.rpc('job_key_ok', { p_key: req.headers.get('x-job-key') ?? '' });
+  const reply = (b: unknown, status: number) => keyOk === true ? json(b, status) : json({ ok: true });
   let p: Record<string, unknown> = {};
   try { p = await req.json(); } catch { /* empty */ }
   const cd = (p.customData ?? p.custom_data ?? {}) as Record<string, unknown>;
@@ -48,9 +51,15 @@ Deno.serve(async req => {
       const found = await ghl('POST', '/objects/custom_objects.bookings/records/search', { locationId: LOC, page: 1, pageLimit: 20, query: ref });
       rec = (found.records || []).find((r: any) => r.properties?.booking_reference === ref) || null;
     }
-    if (!rec) return json({ ok: false, error: 'booking not found in GHL' }, 404);
+    if (!rec) return reply({ ok: false, error: 'booking not found in GHL' }, 404);
     // Search results can lag behind recent edits, so read the record itself for current values.
     const fresh = await ghl('GET', `/objects/custom_objects.bookings/records/${rec.id}?locationId=${LOC}`);
+    const changed = fresh.record?.updatedAt ?? rec.updatedAt;
+    if (keyOk !== true && changed) {
+      const { data: last } = await db.from('sync_log').select('at').eq('direction', 'from_ghl').eq('object', 'bookings').eq('ghl_id', rec.id).eq('ok', true).order('at', { ascending: false }).limit(1).maybeSingle();
+      // five minutes' grace, so an edit made while an import was running is never missed
+      if (last && new Date(changed).getTime() < new Date(last.at).getTime() - 5 * 60e3) return json({ ok: true });
+    }
     const pr = fresh.record?.properties || rec.properties || {};
 
     const row: Record<string, unknown> = { reference: ref, ghl_record_id: rec.id };
@@ -83,10 +92,10 @@ Deno.serve(async req => {
     const { data: saved, error } = await db.from('bookings').upsert(row, { onConflict: 'reference' }).select('id').single();
     if (error) throw error;
     await db.from('sync_log').insert({ direction: 'from_ghl', object: 'bookings', platform_id: saved.id, ghl_id: rec.id, ok: true });
-    return json({ ok: true, id: saved.id });
+    return reply({ ok: true, id: saved.id }, 200);
   } catch (e) {
     await db.from('sync_log').insert({ direction: 'from_ghl', object: 'bookings', ghl_id: null, ok: false, error: String(e), payload: { reference: ref } });
-    return json({ ok: false, error: String(e) }, 500);
+    return reply({ ok: false, error: String(e) }, 500);
   }
 });
 const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { 'content-type': 'application/json' } });

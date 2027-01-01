@@ -212,7 +212,10 @@ function route(pref: string | null, m: any, ch: any): string[] {
   return order.filter(has);
 }
 
-Deno.serve(async () => {
+Deno.serve(async (req) => {
+  // only the system's own calls carry this key (private.call_fn adds it); anyone else is refused
+  const { data: keyOk } = await db.rpc("job_key_ok", { p_key: req.headers.get("x-job-key") ?? "" });
+  if (keyOk !== true) return new Response(JSON.stringify({ error: "not allowed" }), { status: 403, headers: { "Content-Type": "application/json" } });
   const out = { sent: 0, held: 0, failed: 0, skipped: 0 };
   try {
     const { data: s } = await db.from("app_settings").select("key, value").in("key", ["messages", "portal_urls"]);

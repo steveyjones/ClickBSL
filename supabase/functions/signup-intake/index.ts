@@ -94,6 +94,15 @@ async function ghl(method: string, path: string, body?: unknown) {
   return t ? JSON.parse(t) : {};
 }
 
+// the CRM contact of someone who already works with us, without changing it; made from our own record if there isn't one
+// deno-lint-ignore no-explicit-any
+async function workerContact(p: any, email: string) {
+  if (p.ghl_contact_id) return { id: p.ghl_contact_id };
+  const found = await ghl("GET", `/contacts/search/duplicate?locationId=${LOCATION_ID}&email=${encodeURIComponent(email)}`);
+  if (found?.contact?.id) return found.contact;
+  return (await ghl("POST", "/contacts/upsert", { locationId: LOCATION_ID, country: "GB", email, firstName: p.first_name || undefined, lastName: p.last_name || undefined, phone: p.phone || undefined, source: "ClickBSL portal" })).contact;
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: cors });
   if (req.method !== "POST") return json({ ok: false, errors: ["POST only"] }, 405);
@@ -156,7 +165,20 @@ Deno.serve(async (req) => {
 
   // 1. person (client routes only; organisation enquiries and interpreter applicants live in GHL until approved)
   const clientRoute = ["home", "payg", "work", "talk", "book"].includes(route);
-  const { data: existing } = await db.from("people").select("id, ghl_contact_id, first_name, last_name").eq("email", email).maybeSingle();
+  const { data: existing } = await db.from("people").select("id, ghl_contact_id, first_name, last_name, phone, roles").eq("email", email).maybeSingle();
+  // Someone who already works with us: this public form never changes their CRM details, because crm-people-sync copies those
+  // (registration, DBS and insurance dates, postcode) onto their record. The answers go in the note for the team to check.
+  const isWorker = (p: { roles?: string[] | null } | null) => (p?.roles ?? []).includes("interpreter");
+  let worker = isWorker(existing) ? existing : null;
+  if (!worker) {
+    // the CRM contact with this email can belong to a worker whose own record has a different email
+    const { contact } = await ghl("GET", `/contacts/search/duplicate?locationId=${LOCATION_ID}&email=${encodeURIComponent(email)}`).catch((e) => { console.error("worker check", String(e)); return {}; });
+    if (contact?.id) {
+      const { data: linked } = await db.from("people").select("id, ghl_contact_id, first_name, last_name, phone, roles").eq("ghl_contact_id", contact.id).contains("roles", ["interpreter"]).limit(1).maybeSingle();
+      worker = linked;
+    }
+  }
+  const knownWorker = !!worker;
   // An email that's already on file but with a different name is not linked automatically (it could be a shared or mistyped
   // address): the booking/sign-up is saved without a client and flagged for the bookings team to check.
   const norm = (v: unknown) => String(v ?? "").toLowerCase().replace(/[^a-z]/g, "");
@@ -195,6 +217,7 @@ Deno.serve(async (req) => {
   if (route === "work") add("AtW status", ATW[d("atw_status")]);
   add("Name", `${d("first_name")} ${d("last_name")}`); add("Email", email); add("Mobile", phone);
   if (nameClash) add("CHECK", `This email is already on file for ${[existing!.first_name, existing!.last_name].filter(Boolean).join(" ")}, so this ${route === "book" ? "booking" : "sign-up"} was NOT linked to them. Check who it's for and link it by hand.`);
+  if (knownWorker) add("CHECK", "This person already works with us, so their contact details, documents and dates were NOT changed. Check with them before updating anything.");
   add("Contact by", pref);
   if (route === "home") add("Delivery address", [d("addr1"), d("addr2"), d("town"), d("postcode").toUpperCase()].filter(Boolean).join(", "));
   if (route === "work") add("Home address", [d("address"), d("town"), d("postcode").toUpperCase()].filter(Boolean).join(", "));
@@ -318,9 +341,9 @@ Deno.serve(async (req) => {
     const addr = route === "home" ? { address1: [d("addr1"), d("addr2")].filter(Boolean).join(", "), city: d("town"), postalCode: d("postcode").toUpperCase() }
       : route === "work" ? { address1: d("address"), city: d("town"), postalCode: d("postcode").toUpperCase() }
       : route === "lsp" ? { address1: d("address") || undefined, city: d("town") || undefined, postalCode: d("postcode").toUpperCase(), dateOfBirth: d("dob") || undefined } : {};
-    const r = await ghl("POST", "/contacts/upsert", { locationId: LOCATION_ID, country: "GB", firstName: d("first_name"), lastName: d("last_name"), email, source: route === "org" ? "clickbsl.com organisation enquiry" : route === "lsp" ? "clickbsl.com interpreter application" : route === "book" ? "clickbsl.com booking" : "clickbsl.com sign-up", companyName: d("organisation") || undefined, customFields, ...addr });
+    const r = knownWorker ? { contact: await workerContact(worker, email) } : await ghl("POST", "/contacts/upsert", { locationId: LOCATION_ID, country: "GB", firstName: d("first_name"), lastName: d("last_name"), email, source: route === "org" ? "clickbsl.com organisation enquiry" : route === "lsp" ? "clickbsl.com interpreter application" : route === "book" ? "clickbsl.com booking" : "clickbsl.com sign-up", companyName: d("organisation") || undefined, customFields, ...addr });
     const cid = r.contact?.id;
-    if (cid && phone && !r.contact?.phone) {
+    if (cid && phone && !knownWorker && !r.contact?.phone) {
       try { await ghl("PUT", `/contacts/${cid}`, { phone }); } catch (e) { console.error("crm phone", String(e)); } // another contact may already have this number
     }
     if (cid) {
@@ -333,7 +356,7 @@ Deno.serve(async (req) => {
         note += `\n\nDocument links (valid ${route === "lsp" ? "1 year" : "30 days"}):\n` + (urls || []).map((u) => u.signedUrl).join("\n");
       }
       await ghl("POST", `/contacts/${cid}/notes`, { body: note });
-      if (lspFiles.length) {
+      if (lspFiles.length && !knownWorker) {
         // Attach documents to the contact's file fields (same call GHL forms use). Supabase keeps the master copy either way.
         const up = new FormData();
         for (const { key, file } of lspFiles) up.append(`${LSP_FILES[key].field}_${crypto.randomUUID()}`, file, file.name);

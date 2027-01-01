@@ -32,7 +32,10 @@ function value(kind: string, v: any): string | number | null {
   return String(v).trim();
 }
 
-Deno.serve(async () => {
+Deno.serve(async (req) => {
+  // only the system's own calls carry this key (private.call_fn adds it); anyone else is refused
+  const { data: keyOk } = await db.rpc("job_key_ok", { p_key: req.headers.get("x-job-key") ?? "" });
+  if (keyOk !== true) return new Response(JSON.stringify({ error: "not allowed" }), { status: 403, headers: { "Content-Type": "application/json" } });
   const records: any[] = [];
   for (let page = 1; page <= 20; page++) {
     const r = await crm("POST", `/objects/${KEY}/records/search`, { locationId: LOC, page, pageLimit: 100, query: "" });

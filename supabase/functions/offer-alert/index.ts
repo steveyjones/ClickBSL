@@ -20,6 +20,9 @@ async function ghl(method: string, path: string, body?: unknown, version = '2021
 }
 
 Deno.serve(async req => {
+  // only the system's own calls carry this key (private.call_fn adds it); anyone else is refused
+  const { data: keyOk } = await db.rpc("job_key_ok", { p_key: req.headers.get("x-job-key") ?? "" });
+  if (keyOk !== true) return new Response(JSON.stringify({ error: "not allowed" }), { status: 403, headers: { "Content-Type": "application/json" } });
   const p = await req.json().catch(() => ({}));
   const id = String(p.id || '');
   if (!/^[0-9a-f-]{36}$/.test(id)) return json({ ok: false, error: 'bad request' }, 400);
