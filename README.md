@@ -9,6 +9,7 @@ The five ClickBSL portals that run inside GoHighLevel (ClickBSL sub-account), wi
 | Interpreter portal | Interpreters / CSWs | `pages/interpreter-portal.html` | `ghl-snippets/interpreter-portal.html` |
 | Client portal | Clients, bookers | `pages/client-portal.html` | `ghl-snippets/client-portal.html` |
 | Organisation portal | Employers, NHS, schools, councils (people with `organisation_id` + `org_admin`) | `pages/organisation-portal.html` | `ghl-snippets/organisation-portal.html` |
+| Interpreter guides (bookings, timesheets, the app) | Interpreters, CSWs, note-takers | `pages/interpreter-guide-*.html` (no client charges or margin; content in `src/guides/worker_content.py`) | none: open from the Interpreter dashboard with `?guide=bookings`, `timesheets` or `app` |
 | Interpreter portal demo | Anyone (website visitors) | `pages/interpreter-demo.html` | `ghl-snippets/interpreter-demo.html` |
 
 ## How updates work

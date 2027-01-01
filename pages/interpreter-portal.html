@@ -1159,6 +1159,23 @@ async function ACT(act, t) {
 }
 
 
+// ---- Interpreter guides (pages/interpreter-guide-*.html): opened on top of this page with ?guide=, no sign-in needed.
+// The staff guides have client charges and margin in them, so this dashboard never links to those.
+const WORKER_GUIDES = ['bookings', 'timesheets', 'app'];
+WORKER_GUIDES.forEach(k => { GUIDE_URL[k] = location.pathname + '?guide=' + k; });
+(async () => {
+  const k = new URLSearchParams(location.search).get('guide');
+  if (!WORKER_GUIDES.includes(k)) return;
+  const box = document.createElement('div');
+  try {
+    const res = await fetch(`https://raw.githubusercontent.com/steveyjones/ClickBSL/main/pages/interpreter-guide-${k}.html?v=${Date.now()}`, { cache: 'no-store' });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    box.innerHTML = await res.text();
+    document.body.appendChild(box);
+  } catch (e) { flash("Sorry, that guide couldn't load. Please refresh the page.", true); }
+})();
+
+
 boot();
 })();
 </script>
