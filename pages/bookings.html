@@ -1177,12 +1177,13 @@ async function wfLoad(id) {
   const [docs, files] = await Promise.all([
     q(sb.from('compliance_documents').select('*').eq('person_id', id).neq('status', 'rejected').order('submitted_at', { ascending: false })),
     q(sb.from('worker_files').select('*').eq('person_id', id).order('added_at', { ascending: false })), loadRtw(id)]);
+  const more = await sb.from('person_details').select('*').eq('person_id', id).maybeSingle().then(r => r.error ? null : r.data || {});
   const paths = [...docs, ...files].map(x => x.file_path), urls = {};
   if (paths.length) { const { data } = await sb.storage.from('compliance').createSignedUrls(paths, 3600); (data || []).forEach(u => { if (u.signedUrl) urls[u.path] = u.signedUrl; }); }
-  const W = S.ui.wf; if (W && W.id === id) Object.assign(W, { docs, files, urls, ready: true });
+  const W = S.ui.wf; if (W && W.id === id) Object.assign(W, { docs, files, urls, more, ready: true });
 }
 function wfClose() { const id = S.ui.wf && S.ui.wf.id; S.ui.wf = null; S.ui.editId = null; S.ui.pre = null; draw(); root.querySelector(`[data-act="wf-open"][data-id="${id}"]`)?.focus({ preventScroll: true }); }
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && S.ui.wf && !S.ui.wf.add && !S.ui.wf.busy && S.ui.wf.tab !== 'rtw') wfClose(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && S.ui.wf && !S.ui.wf.add && !S.ui.wf.edit && !S.ui.wf.busy && S.ui.wf.tab !== 'rtw') wfClose(); });
 function wfRow(title, sub, badge, url, name) {
   return `<div class="wf-r"><div class="wf-t"><b>${esc(title)}</b><div class="muted small" style="overflow-wrap:anywhere">${esc(sub)}</div></div><div class="wf-s">${badge || ''}</div><div class="wf-l">${url ? `<a class="btn wf-b" href="${esc(url)}" target="_blank" rel="noopener" aria-label="Open ${esc(name)}">Open</a> <a class="btn wf-b" href="${esc(url + '&download=' + encodeURIComponent(name))}" aria-label="Download ${esc(name)}">Download</a>` : '<span class="muted small">file missing</span>'}</div></div>`;
 }
@@ -1210,7 +1211,25 @@ function wfDetails(p) {
   const d = x => x ? esc(x) : '<span class="muted">Not held</span>', l = (a, f) => a && a.length ? esc(a.map(f).join(', ')) : d('');
   const rows = [['Email', d(p.email)], ['Mobile', d(p.phone)], ['Base postcode', d(p.base_postcode)], ['Travel radius', p.travel_radius_miles ? esc(p.travel_radius_miles) + ' miles' : d('')], ['Services', l(p.services, svc)], ['Specialisms', l(p.specialisms, label)],
     ['Gender', p.gender ? esc(label(p.gender)) : d('')], ['Interpreter level', d(p.interpreter_level)], ['CSW / note-taker level', d(p.csw_level)], ['CSW skills', l(p.csw_skills, cswSkill)], ['NRCPD number', d(p.nrcpd_number)]];
-  return `<table style="margin-top:12px">${rows.map(([k, v]) => `<tr><td class="muted" style="width:200px">${k}</td><td>${v}</td></tr>`).join('')}</table><button class="sm" data-act="team-edit" data-id="${p.id}">Edit details</button>`;
+  return `<table style="margin-top:12px">${rows.map(([k, v]) => `<tr><td class="muted" style="width:200px">${k}</td><td>${v}</td></tr>`).join('')}</table><button class="sm" data-act="team-edit" data-id="${p.id}">Edit details</button>${wfMore()}`;
+}
+// person_details: staff-only extras with no box on the team form. Saving sends nothing and doesn't go to the CRM.
+const WF_MORE = [['availability', 'Availability'], ['work_areas', 'Work areas they want'], ['dbs_update_service', 'On the DBS Update Service'], ['dbs_level', 'DBS level'], ['referees', 'Referees', 1], ['notes', 'Notes', 1]];
+function wfMore() {
+  const W = S.ui.wf, M = W.more; if (!W.ready || !M) return '';
+  const yn = v => v === 'yes' ? 'Yes' : v === 'no' ? 'No' : '', show = v => v ? `<span style="white-space:pre-line;overflow-wrap:anywhere">${esc(v)}</span>` : '<span class="muted">Not held</span>';
+  return `<h3 style="margin:22px 0 2px">More details</h3><p class="muted small" style="margin:0 0 8px">Only staff can see these. Check availability with them before you rely on it.</p>
+    ${W.edit ? `<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">${WF_MORE.map(([k, l, long]) => `<label class="small" ${long ? 'style="grid-column:1/-1"' : ''}>${l}<br>${k === 'dbs_update_service' ? `<select id="wm-${k}" style="width:100%">${[['', 'Not known'], ['yes', 'Yes'], ['no', 'No']].map(([v, t]) => `<option value="${v}" ${(M[k] || '') === v ? 'selected' : ''}>${t}</option>`).join('')}</select>`
+      : long ? `<textarea id="wm-${k}" rows="4" maxlength="${k === 'notes' ? 2000 : 1000}" style="width:100%">${esc(M[k] || '')}</textarea>` : `<input id="wm-${k}" maxlength="${k === 'dbs_level' ? 100 : 500}" value="${esc(M[k] || '')}" style="width:100%">`}</label>`).join('')}</div>
+      <div class="row" style="margin-top:10px"><button class="sm" data-act="wm-save">Save</button><button class="sm sec" data-act="wm-edit">Cancel</button></div>`
+      : `<table>${WF_MORE.map(([k, l]) => `<tr><td class="muted" style="width:200px">${l}</td><td>${show(k === 'dbs_update_service' ? yn(M[k]) : M[k])}</td></tr>`).join('')}</table><button class="sm" data-act="wm-edit">Edit more details</button>`}`;
+}
+async function wmSave(t) {
+  const W = S.ui.wf, row = { person_id: W.id }; WF_MORE.forEach(([k]) => { row[k] = root.querySelector('#wm-' + k).value.trim() || null; });
+  t.disabled = true;
+  const { data, error } = await sb.from('person_details').upsert(row).select().single();
+  if (error) { t.disabled = false; return flash(error.message, true); }
+  if (S.ui.wf === W) { W.more = data; W.edit = false; draw(); } return flash('Details saved.');
 }
 function wfCard(D) {
   const W = S.ui.wf, p = W && D.interpreters.find(x => x.id === W.id); if (!p) return '';
@@ -1347,7 +1366,9 @@ async function ACT(act, t) {
     return draw();
   }
   if (act === 'wf-close') return wfClose();
-  if (act === 'wf-tab') { S.ui.wf.tab = t.dataset.id; S.ui.wf.add = null; return draw(); }
+  if (act === 'wf-tab') { S.ui.wf.tab = t.dataset.id; S.ui.wf.add = null; S.ui.wf.edit = false; return draw(); }
+  if (act === 'wm-edit') { S.ui.wf.edit = !S.ui.wf.edit; return draw(); }
+  if (act === 'wm-save') return wmSave(t);
   if (act === 'wf-add') { S.ui.wf.add = S.ui.wf.add ? null : { kind: 'cv' }; return draw(); }
   if (act === 'wf-kind') { S.ui.wf.add.kind = t.value; const f = root.querySelector('#wf-file'); draw(); const g = root.querySelector('#wf-file'); if (f && g && f.files.length) g.files = f.files; return; }
   if (act === 'wf-save') return wfSave(t);
@@ -1582,6 +1603,10 @@ function nbKeep() { const N = S.ui.nb; if (!N) return; N.vals = N.vals || {}; ro
 const nbPerson = p => [p.first_name, p.last_name].filter(Boolean).join(' ');
 const nbKey = p => `${nbPerson(p) || '(no name)'} · ${p.email || p.phone || 'no contact'}`;
 function nbClient() { const N = S.ui.nb; return Array.isArray(N.clients) ? N.clients.find(p => nbKey(p) === nv('nb-client')) : null; }
+function nbMore(c) { // staff-only extras about this client (person_details)
+  const m = (S.ui.nb.more || []).find(x => x.person_id === c.id); if (!m) return '';
+  return [['Job', m.job_title], ['Workplace', m.workplace_address], ["Manager's phone", m.manager_phone], ['Second manager', m.second_manager]].filter(x => x[1]).map(([l, v]) => `<div class="muted">${l}: ${esc(v)}</div>`).join('');
+}
 function nbDraft() {
   const date = nv('nb-date'), time = nv('nb-time');
   return { id: 'new', service: nv('nb-service') || 'remote', support_type: nv('nb-support') || 'interpreter', appointment_type: nv('nb-appt') || 'other', booking_purpose: (PURPOSES[nv('nb-appt') || 'other'] || []).some(x => x[0] === nv('nb-purpose')) ? nv('nb-purpose') : null,
@@ -1606,7 +1631,7 @@ function nbCard(D) {
     <div style="${f3}">
       <label class="small" style="grid-column:1/-1">Client on file<br><input id="nb-client" list="nb-clients" data-change="nb-recalc" placeholder="Start typing a name or email, or leave empty for a new caller" value="${esc(nv('nb-client'))}" style="width:100%;max-width:560px">
         <datalist id="nb-clients">${(N.clients || []).map(p => `<option value="${esc(nbKey(p))}">${esc(p.organisation || '')}</option>`).join('')}</datalist></label>
-      ${c ? `<div class="small" style="grid-column:1/-1"><span class="b g">On file</span> ${esc(nbPerson(c))} · ${esc(c.email || '')}${c.phone ? ' · ' + esc(c.phone) : ''}${c.organisation ? ' · ' + esc(c.organisation) : ''}</div>`
+      ${c ? `<div class="small" style="grid-column:1/-1"><span class="b g">On file</span> ${esc(nbPerson(c))} · ${esc(c.email || '')}${c.phone ? ' · ' + esc(c.phone) : ''}${c.organisation ? ' · ' + esc(c.organisation) : ''}${nbMore(c)}</div>`
         : `<input id="nb-first" placeholder="First name (new caller)" value="${esc(nv('nb-first'))}"><input id="nb-last" placeholder="Last name" value="${esc(nv('nb-last'))}">
            <input id="nb-email" type="email" placeholder="Email" value="${esc(nv('nb-email'))}"><input id="nb-phone" type="tel" placeholder="Mobile" value="${esc(nv('nb-phone'))}">
            <input id="nb-org" placeholder="Organisation (optional)" value="${esc(nv('nb-org'))}">
@@ -1661,6 +1686,8 @@ async function NB_ACT(act, t) {
     const { data, error } = await sb.from('people').select('id,first_name,last_name,email,phone,organisation,organisation_id,contact_preference,roles').overlaps('roles', ['client', 'booker']).order('first_name').limit(5000);
     if (!S.ui.nb) return;
     S.ui.nb.clients = error ? [] : data || [];
+    S.ui.nb.more = await sb.from('person_details').select('person_id,job_title,workplace_address,manager_phone,second_manager').then(r => r.error ? [] : r.data || []);
+    if (!S.ui.nb) return;
     if (error) flash("Couldn't load clients: " + error.message, true);
     draw(); root.querySelector('#nb-client')?.focus(); return;
   }
