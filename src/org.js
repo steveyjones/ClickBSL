@@ -50,7 +50,7 @@ function VIEW(D) {
       ${tile('Spend to date', gbp(ytdSpend), D.team.length + ' people in your team')}
       ${tile('Contract remaining', f ? gbp(f.amount_remaining) : '–', f ? funded(f) + '% used · ends ' + fdatey(f.end_date) + (Number(f.amount_reserved || 0) ? ' · ' + gbp(f.amount_reserved) + ' held for booked sessions' : '') : 'no contract budget on file', f ? (fundAlert(f) === 'overbooked' ? 'r' : fundAlert(f) ? 'a' : 'g') : '')}
     </div>
-    <div class="seg" style="margin-bottom:16px">${ORG_TABS.map(([k, l]) => `<button class="${tab === k ? 'on' : ''}" data-act="tab" data-tab="${k}">${l}</button>`).join('')}</div>`;
+    <div class="seg mainnav" style="margin-bottom:16px">${ORG_TABS.map(([k, l]) => `<button class="${tab === k ? 'on' : ''}" data-act="tab" data-tab="${k}">${l}</button>`).join('')}</div>`;
 
   return staffBar + head + (tab === 'book' ? bookView(D) : tab === 'team' ? teamView(D) : tab === 'spend' ? spendView(D) : tab === 'help' ? supportCard(D.support) : bookingsView(D, up));
 }

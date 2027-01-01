@@ -88,6 +88,68 @@ html,body{overflow:hidden!important;overscroll-behavior:none;max-width:100%}
 #cbsl #sup-card .grid{grid-template-columns:1fr!important}#cbsl #sup-card .grid>button{width:100%;min-height:64px}#cbsl #sup-card .sup-call{min-height:84px;font-size:17px}
 #cbsl #sup-card .row>button{flex:1 1 auto;min-height:48px}
 #cbsl .ov{padding:0}#cbsl .ov-box{height:100%;border-radius:0;border:0;padding-top:0;padding-bottom:calc(24px + env(safe-area-inset-bottom))}#cbsl .ov-head{margin:0 -14px;padding:12px 14px 10px}}
+/* ===== Navy and pink look (Jan 2027): navy side menu, navy tiles, pink for the thing to do first ===== */
+#cbsl{background:#F3F4F9;color:#0A1F44}
+#cbsl .top{background:#021A3F;color:#fff;border-bottom:0;box-shadow:none}
+#cbsl .top .who{color:#C9D3EA}
+#cbsl .top button.ghost{background:transparent;color:#fff;border-color:#4A5F8E}
+#cbsl .wordmark{font-weight:800;font-size:22px;color:#fff;letter-spacing:-.01em;white-space:nowrap}#cbsl .wordmark b{color:#FF3D9A;font-weight:800}
+#cbsl .app{display:flex;min-height:100%;align-items:stretch}
+#cbsl .side{flex:0 0 250px;width:250px;background:#021A3F;color:#fff;padding:22px 14px 18px;display:flex;flex-direction:column;gap:2px;position:sticky;top:0;height:100vh;height:100dvh;overflow-y:auto;overscroll-behavior:contain}
+#cbsl .side-top{padding:2px 12px 14px}
+#cbsl .side-who{font-size:12px;color:#9FB0D6;font-weight:600;margin-top:4px}
+#cbsl .side-lab{font-size:11px;letter-spacing:.08em;color:#7F93C2;font-weight:700;padding:14px 12px 6px;text-transform:uppercase}
+#cbsl .side nav{display:flex;flex-direction:column;gap:2px}
+#cbsl .side a,#cbsl .side nav button,#cbsl .side .seg button{display:flex!important;align-items:center;gap:8px;width:100%;text-align:left;padding:9px 12px!important;border-radius:12px!important;background:transparent!important;color:#C9D3EA!important;text-decoration:none;font-weight:600;font-size:14px;border:0!important;box-shadow:none!important;white-space:normal}
+#cbsl .side a:hover,#cbsl .side nav button:hover{color:#fff!important;background:#0B2452!important}
+#cbsl .side a.on,#cbsl .side nav button.on{background:#0B2452!important;color:#fff!important;box-shadow:inset 3px 0 0 #E5007D!important}
+#cbsl .side .seg{display:flex!important;flex-direction:column;background:transparent!important;padding:0!important;margin:0!important;gap:2px;border-radius:0}
+#cbsl .side .tabn{margin-left:auto;background:#E5007D}
+#cbsl .side-guides a{font-size:13px;font-weight:500;padding:7px 12px!important}
+#cbsl .side-foot{margin-top:auto;padding:16px 4px 0;display:flex;gap:8px;flex-wrap:wrap}
+#cbsl .side-foot button{background:transparent;color:#C9D3EA;border:1px solid #2B4577;border-radius:99px;padding:6px 14px;font-size:12px}
+#cbsl .app>.wrap{flex:1;min-width:0;max-width:1400px;margin:0;padding:30px 40px 60px}
+#cbsl h1{font-size:30px;font-weight:800;letter-spacing:-.01em}
+#cbsl h2{font-size:17px;font-weight:800}
+#cbsl .card{border:0;border-radius:18px;padding:20px 22px;box-shadow:0 1px 2px rgba(2,26,63,.04)}
+#cbsl .tiles{grid-template-columns:repeat(auto-fit,minmax(160px,1fr))}
+#cbsl .tile{background:#021A3F;color:#fff;border:0!important;border-radius:18px;padding:18px 20px}
+#cbsl .tile .l{color:#C9D3EA;text-transform:none;letter-spacing:0;font-size:13px}
+#cbsl .tile .v{color:#fff;font-size:28px}
+#cbsl .tile .s{color:#C9D3EA;font-size:13px}
+#cbsl .tile.rag-g .s{color:#7EE2B8;font-weight:700}
+#cbsl .tile.rag-a .s{color:#FFD27A;font-weight:700}
+#cbsl .tile.rag-r{background:#E5007D}#cbsl .tile.rag-r .l,#cbsl .tile.rag-r .s{color:#FFE0EF;font-weight:700}
+#cbsl .tile[data-act]:hover{outline:3px solid #FF8CC4}
+#cbsl button,#cbsl .btn{background:#021A3F;border-radius:999px;padding:9px 18px}
+#cbsl button.mag,#cbsl .btn.mag{background:#E5007D}
+#cbsl button.sec{background:#fff;color:#0A1F44;box-shadow:inset 0 0 0 2px #0A1F44}
+#cbsl button.ghost{background:#fff;color:#0A1F44;border:1px solid #CBD2E4}
+#cbsl button.sm,#cbsl .btn.sm{border-radius:999px;padding:5px 12px}
+#cbsl .seg{background:#E6E9F4;border-radius:999px}
+#cbsl .seg button{border-radius:999px}
+#cbsl .seg button.on{background:#021A3F;color:#fff;box-shadow:none}
+#cbsl .bar i{background:#E5007D}
+#cbsl .sw.on{background:#E5007D}
+#cbsl .b.m{background:#FDE7F2;color:#C8006D}
+#cbsl tr.sel td{background:#FDE7F2}
+#cbsl input,#cbsl select,#cbsl textarea{border-color:#CBD2E4;border-radius:12px}
+#cbsl .todo{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:13px 16px;border-radius:14px;background:#F3F4F9;margin-top:10px}
+#cbsl .todo .t{flex:1 1 280px}#cbsl .todo .a{font-weight:700;font-size:15px}#cbsl .todo .d{font-size:13px;color:#4A5677;margin-top:2px}
+#cbsl .todo.hot{background:#FDE7F2;box-shadow:inset 4px 0 0 #E5007D}
+#cbsl .pill{display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:600;background:#fff;border-radius:999px;padding:8px 14px}
+#cbsl .pill i{width:8px;height:8px;border-radius:50%;background:#10B981;display:inline-block}#cbsl .pill.warn i{background:#E8A317}#cbsl .pill.off i{background:#9AA8BF}
+@media (min-width:901px){#cbsl .match{top:24px}}
+@media (max-width:900px){
+#cbsl .app{flex-direction:column}
+#cbsl .side{position:sticky;top:0;z-index:6;width:auto;flex:0 0 auto;height:auto;padding:10px 12px;flex-direction:row;flex-wrap:wrap;align-items:center;gap:6px;overflow:visible}
+#cbsl .side-top{padding:0;flex:1}#cbsl .side-who,#cbsl .side-lab,#cbsl .side-dash,#cbsl .side-guides{display:none!important}
+#cbsl .side-foot{margin:0;padding:0}
+#cbsl .side-sec{order:5;flex:0 0 100%;flex-direction:row!important;overflow-x:auto;-webkit-overflow-scrolling:touch;gap:4px}
+#cbsl .side-sec .seg{flex-direction:row!important;flex-wrap:nowrap!important}
+#cbsl .side-sec button,#cbsl .side-sec .seg button{width:auto!important;white-space:nowrap!important;padding:7px 12px!important}
+#cbsl .app>.wrap{padding:16px}
+#cbsl .tile.rag-r,#cbsl .tile{padding:14px 16px}}
 </style>
 <div id="cbsl"><div class="wrap"><p class="muted">Loading…</p></div></div>
 <script>
@@ -349,10 +411,35 @@ const GUIDE_URL = {"timesheets": "https://link.clickmovements.com/preview/Za9l8w
 const GUIDE_LABEL = { bookings: 'How bookings work', timesheets: 'How timesheets work', applications: 'How applications work', app: 'How the app works', finance: 'How finance works', support: 'How Help & support works' };
 const GUIDES_FOR = { finance: ['finance', 'timesheets', 'bookings'], ops: ['bookings', 'support', 'timesheets', 'applications', 'app'], mgmt: ['finance', 'bookings', 'support', 'timesheets', 'applications', 'app'], lsp: ['timesheets', 'bookings', 'app'] };
 const guideBar = () => (S.user && S.me && GUIDES_FOR[PORTAL]) ? `<div class="guides"><span>Guides</span>${GUIDES_FOR[PORTAL].map(k => `<a href="${GUIDE_URL[k]}" target="_blank" rel="noopener">${GUIDE_LABEL[k]}</a>`).join('')}</div>` : '';
+// the side menu: other dashboards (staff only), this dashboard's sections, guides
+const DASHES = [['ops', 'Bookings', ['ops', 'admin', 'finance'], 'bookings'], ['finance', 'Finance', ['finance', 'admin'], 'finance'], ['mgmt', 'Management', ['admin', 'ops', 'finance'], 'management'],
+  ['lsp', 'Interpreter', ['interpreter', 'admin', 'ops', 'finance'], 'interpreter'], ['client', 'Client', ['client', 'booker', 'admin', 'ops', 'finance'], 'client'], ['org', 'Organisation', ['booker', 'admin', 'ops', 'finance'], 'organisation']];
+const DASH_URL = { finance: 'https://pages.clickbsl.com/preview/S1pWZvPsrtTmht75jL5J' }; // used when app_settings.portal_urls has no link for it
+const dashName = () => (DASHES.find(d => d[0] === PORTAL) || [])[1] || TITLE;
+function sideMenu() {
+  const mine = S.me.roles || [], urls = S.portalUrls || {}, blocks = S.portalBlocks || {};
+  const dashes = isStaff() ? DASHES.filter(([k, , roles, u]) => k === PORTAL || (roles.some(r => mine.includes(r)) && (urls[u] || DASH_URL[k]) && !(blocks[k] || []).includes(S.me.id))) : [];
+  const g = GUIDES_FOR[PORTAL] || [];
+  return `<aside class="side" aria-label="Menu"><div class="side-top"><div class="wordmark">Click<b>BSL</b></div><div class="side-who">${esc([S.me.first_name, S.me.last_name].filter(Boolean).join(' ') || S.user.email)} · ${esc(dashName())}</div></div>
+    ${dashes.length > 1 ? `<div class="side-lab">Dashboards</div><nav class="side-dash">${dashes.map(([k, l, , u]) => k === PORTAL ? `<a class="on" aria-current="page">${l}</a>` : `<a href="${esc(urls[u] || DASH_URL[k])}">${l}</a>`).join('')}</nav>` : ''}
+    <div class="side-lab">${dashes.length > 1 ? 'In ' + esc(dashName()) : 'Menu'}</div><nav class="side-sec" id="side-sec"></nav>
+    ${g.length ? `<div class="side-lab">Guides</div><nav class="side-guides">${g.map(k => `<a href="${GUIDE_URL[k]}" target="_blank" rel="noopener">${GUIDE_LABEL[k]}</a>`).join('')}</nav>` : ''}
+    <div class="side-foot"><button class="ghost sm" data-act="refresh">Refresh</button><button class="ghost sm" data-act="signout">Sign out</button></div></aside>`;
+}
+// after each draw: the dashboard's own tabs (.mainnav) move into the side menu; a dashboard without tabs lists its sections
+function fillSide() {
+  const box = root.querySelector('#side-sec'); if (!box) return;
+  const nav = root.querySelector('.wrap .mainnav');
+  if (nav) { nav.style.margin = '0'; box.appendChild(nav); return; }
+  const heads = [...root.querySelectorAll('.wrap .card > h2:first-child, .wrap .card > .row:first-child h2')].filter(h => !h.closest('.ov') && h.textContent.trim()).slice(0, 14);
+  heads.forEach((h, i) => { h.closest('.card').id = h.closest('.card').id || 'sec-' + i; });
+  box.innerHTML = `<button class="on" data-act="side-jump" data-to="">Overview</button>` + heads.map(h => `<button data-act="side-jump" data-to="${esc(h.closest('.card').id)}">${esc(h.textContent.trim().slice(0, 40))}</button>`).join('');
+}
 function frame(body) {
-  return `<div class="top"><img src="${LOGO}" alt="ClickBSL"><div class="pt">${esc(TITLE)}</div><div class="sp"></div>`
+  if (S.user && S.me && S.data && !S.mfa && !S.pw && hasAccess()) return `<div class="app">${sideMenu()}<div class="wrap">${flashHtml()}${body}</div></div>`;
+  return `<div class="top"><span class="wordmark">Click<b>BSL</b></span><div class="pt">${esc(TITLE.replace(/^ClickBSL /, ''))}</div><div class="sp"></div>`
     + (S.user ? `<div class="who">${esc(S.me ? [S.me.first_name, S.me.last_name].filter(Boolean).join(' ') : S.user.email)}</div><button class="ghost sm" data-act="refresh">Refresh</button><button class="ghost sm" data-act="signout">Sign out</button>` : '')
-    + `</div>${guideBar()}<div class="wrap">${flashHtml()}${body}</div>`;
+    + `</div><div class="wrap">${flashHtml()}${body}</div>`;
 }
 // Staff portals open on the password screen: password, then the authenticator code (two steps)
 const STAFF_PORTAL = ['ops', 'mgmt', 'finance'].includes(PORTAL);
@@ -389,7 +476,8 @@ async function boot() {
   // app_settings.portal_blocks = { "<portal key>": [person ids] } turns a portal off for one person even if their roles allow it
   S.blocked = false;
   if (S.me) {
-    try { const b = await q(sb.from('app_settings').select('value').eq('key', 'portal_blocks')); S.blocked = ((b[0]?.value || {})[PORTAL] || []).includes(S.me.id); } catch (e) { S.blocked = false; }
+    try { const b = await q(sb.from('app_settings').select('key,value').in('key', ['portal_blocks', 'portal_urls'])); const v = k => (b.find(r => r.key === k) || {}).value || {};
+      S.portalBlocks = v('portal_blocks'); S.portalUrls = v('portal_urls'); S.blocked = (S.portalBlocks[PORTAL] || []).includes(S.me.id); } catch (e) { S.blocked = false; }
   }
   if (!hasAccess()) { S.data = null; return draw(); }
   // Staff (ops, finance, admin) need the authenticator-app step as well as the email code
@@ -447,6 +535,7 @@ function draw() {
   if (!S.data) { root.innerHTML = frame('<p class="muted">Loading…</p>'); return; }
   const y = root.scrollTop, ov = root.querySelector('.ov-box'), oy = ov ? ov.scrollTop : 0, at = ov && ov.contains(document.activeElement) ? document.activeElement : null;
   root.innerHTML = frame(VIEW(S.data));
+  fillSide();
   // wide tables scroll sideways on phones instead of squashing the page
   root.querySelectorAll('table').forEach(t => { if (!t.parentElement.classList.contains('tscroll')) { const w = document.createElement('div'); const n = t.rows[0]?.cells.length || 0; w.className = 'tscroll' + (n >= 6 ? ' wide wider' : n >= 4 ? ' wide' : ''); t.replaceWith(w); w.appendChild(t); } });
   root.scrollTop = y;
@@ -521,6 +610,7 @@ root.addEventListener('click', async e => {
     }
     if (act === 'signout') { await sb.auth.signOut(); S.user = S.me = S.data = S.mfa = S.pw = null; S.ui = {}; return draw(); }
     if (act === 'refresh') { return load(); }
+    if (act === 'side-jump') { root.querySelectorAll('#side-sec button').forEach(b => b.classList.toggle('on', b === t)); const el = t.dataset.to && root.querySelector('#' + CSS.escape(t.dataset.to)); if (el) el.scrollIntoView({ block: 'start' }); else root.scrollTop = 0; return; }
     if (READONLY() && !['sel', 'pick', 'period', 'cancel', 'keep', 'tab', 'svc', 'book-for', 'sup-topic', 'sup-back'].includes(act)) return flash('Staff view is read-only. Sign in as the person to make changes.', true);
     if (await supportAct(act, t, e)) return;
     await ACT(act, t, e);
@@ -955,7 +1045,7 @@ function targetsView(D) {
 
 function VIEW(D) {
   const tab = S.ui.mtab || 'overview';
-  const tabs = `<div class="seg" style="margin-bottom:14px;flex-wrap:wrap">${[['overview', 'Overview'], ['scorecard', 'Weekly scorecard'], ['targets', 'KPI targets'], ...(D.fin ? [['directors', 'Directors']] : [])].map(([k, l]) => `<button data-act="mtab" data-t="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+  const tabs = `<div class="seg mainnav" style="margin-bottom:14px;flex-wrap:wrap">${[['overview', 'Overview'], ['scorecard', 'Weekly scorecard'], ['targets', 'KPI targets'], ...(D.fin ? [['directors', 'Directors']] : [])].map(([k, l]) => `<button data-act="mtab" data-t="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
   if (tab === 'scorecard') return `${tabs}<h1>Management</h1>${scorecardView(D)}`;
   if (tab === 'targets') return `${tabs}<h1>Management</h1>${targetsView(D)}`;
   if (tab === 'directors' && D.fin) return `${tabs}${directorsView(D)}`;
@@ -976,7 +1066,11 @@ function overviewView(D) {
   const fundAct = D.funding.filter(f => ['active', 'low'].includes(f.status) && f.amount_remaining != null);
   const fundLeft = fundAct.reduce((s, f) => s + Number(f.amount_remaining || 0), 0);
   const gbpShort = v => v >= 1e6 ? '£' + (v / 1e6).toFixed(2) + 'm' : v >= 1e4 ? '£' + Math.round(v / 1e3) + 'k' : gbp(Math.round(v));
-  const fillRag = cur.fill == null ? '' : cur.fill >= 90 ? 'g' : cur.fill >= 75 ? 'a' : 'r';
+  const T = D.targets || {}, fillT = Number(T.fill?.target ?? 90);
+  const fillRag = cur.fill == null ? '' : cur.fill >= fillT ? 'g' : cur.fill >= fillT - 15 ? 'a' : 'r';
+  // revenue target: the weekly KPI target, scaled to the period shown (week, month or year)
+  const revWk = Number(T.revenue?.target || 0), revT = revWk ? Math.round(revWk * (P.to - P.from) / (7 * 864e5)) : 0;
+  const revPct = revT ? Math.round(100 * cur.revenue / revT) : null;
   const bySvc = {}, byStatus = {};
   for (const b of cur.live) { bySvc[b.service] = (bySvc[b.service] || 0) + Number(b.charge_total || 0); }
   for (const b of D.bookings.filter(b => inP(b, P.from, P.to))) byStatus[b.status] = (byStatus[b.status] || 0) + 1;
@@ -1002,8 +1096,8 @@ function overviewView(D) {
   <div class="tiles">
     ${tile('Bookings', num(cur.n), delta(cur.n, prev.n))}
     ${tile('Hours booked', hrs(cur.mins), delta(cur.mins, prev.mins))}
-    ${tile('Revenue (booked)', gbp(cur.revenue), delta(cur.revenue, prev.revenue))}
-    ${tile('Fill rate', cur.fill == null ? '–' : cur.fill + '%', 'target 90%', fillRag)}
+    ${tile('Revenue (booked)', gbp(cur.revenue), revT ? `${revPct}% of ${gbp(revT)} target · ${delta(cur.revenue, prev.revenue)}` : delta(cur.revenue, prev.revenue), revT ? (revPct >= 100 ? 'g' : 'a') : '')}
+    ${tile('Fill rate', cur.fill == null ? '–' : cur.fill + '%', 'target ' + fillT + '%', fillRag)}
     ${tile('Cancellations', num(cur.cancelled), cur.n + cur.cancelled ? Math.round(100 * cur.cancelled / (cur.n + cur.cancelled)) + '% of bookings' : '', cur.cancelled ? 'a' : 'g')}
     ${tile('Funding alerts', alerts.length, `${gbpShort(fundLeft)} left on ${fundAct.length} active award${fundAct.length === 1 ? '' : 's'} (whole award terms, up to 3 years)`, alerts.length ? 'a' : 'g')}
     ${tile('Owed to ClickBSL', gbp(owed), `${gbp(sentOwed)} on sent invoices · ${gbp(notSent)} not sent yet`, owed ? 'a' : 'g')}

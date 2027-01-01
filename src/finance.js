@@ -23,8 +23,10 @@ async function LOAD() {
   // bank details for pay (interpreters, CSWs, note-takers), masked; full numbers are only fetched for the Revolut file
   const bank = await sb.rpc('finance_bank_details_list').then(r => r.error ? null : (r.data || []));
   // award letters (finance only; null = the letter store isn't there)
+  // the daily Xero check's last result (null = not available to this account)
+  const xero = await sb.rpc('finance_xero_status').then(r => r.error ? null : r.data);
   const letters = await sb.from('award_letters').select('*').order('letter_date', { ascending: false, nullsFirst: false }).order('added_at').then(r => r.error ? null : r.data);
-  return { ledger, invoices, runs, statements, funding, people, cfg, ready, events, history, cards, versions, orgs, bank, edits, letters };
+  return { ledger, invoices, runs, statements, funding, people, cfg, ready, events, history, cards, versions, orgs, bank, edits, letters, xero };
 }
 
 const FIN = () => S.data.cfg.finance || {};
@@ -41,7 +43,7 @@ function VIEW(D) {
   const tab = S.ui.ftab || 'overview';
   const tabs = [['overview', 'Overview'], ['ready', `Ready to invoice${D.ready.filter(r => r.payer.kind !== 'prepaid').length ? ' (' + new Set(D.ready.filter(r => r.payer.kind !== 'prepaid').map(r => r.payer.key)).size + ')' : ''}`],
     ['invoices', 'Invoices'], ['pay', 'Interpreter pay'], ['atw', 'Access to Work'], ['plans', 'Minutes & plans'], ['adjust', 'Adjustments'], ['prices', 'Timesheet rules'], ['cards', 'Rate cards & pay'], ['exports', 'Exports'], ['settings', 'Settings']];
-  const bar = `<div class="seg" style="margin-bottom:14px;flex-wrap:wrap">${tabs.map(([k, l]) => `<button data-act="ftab" data-t="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+  const bar = `<div class="seg mainnav" style="margin-bottom:14px;flex-wrap:wrap">${tabs.map(([k, l]) => `<button data-act="ftab" data-t="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
   const body = { overview: overviewView, ready: readyView, invoices: invoicesView, pay: payView, atw: atwView, plans: plansView, adjust: adjustView, prices: pricesView, cards: cardsView, exports: exportsView, settings: settingsView }[tab](D);
   if (tab === 'cards') setTimeout(() => pcCalc(), 0);
   return bar + body + alPanel(D);
@@ -56,35 +58,69 @@ function monthFigures(D, m) {
   const packCash = D.events.filter(e => e.outcome === 'ok' && e.received_at.slice(0, 10) >= a && e.received_at.slice(0, 10) <= z).reduce((s, e) => s + Number(e.amount || 0), 0);
   return { revenue, cost, margin: revenue - cost, pct: revenue ? Math.round(100 * (revenue - cost) / revenue) : null, cash: invCash + packCash };
 }
+const marginTarget = D => Number((D.cfg.kpi_targets || {}).margin?.target ?? 35);
+// the daily Xero check (edge function xero-check), shown at the top of Finance
+function xeroPill(D) {
+  const x = D.xero; if (!x) return '';
+  if (!x.connected) return '<span class="pill off" title="The daily check compares our invoices with Xero. It starts once Xero is connected."><i></i>Xero check not connected</span>';
+  if (!x.checked_at) return '<span class="pill warn"><i></i>Xero connected, not checked yet</span>';
+  const at = new Date(x.checked_at), tm = at.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }), day = daysTo(ymd(at)) === 0 ? tm : fdate(ymd(at)) + ' ' + tm;
+  if (x.error) return `<span class="pill warn" title="${esc(x.error)}"><i></i>Xero couldn't be read ${day}</span>`;
+  return x.differences ? `<span class="pill warn"><i></i>Xero checked ${day}: ${x.differences} to look at</span>` : `<span class="pill"><i></i>Xero matches · checked ${day}</span>`;
+}
+// the AtW award an invoice draws on (by ATW reference, else the client's AtW award)
+const invFunding = (D, i) => D.funding.find(f => f.funding_type === 'atw' && i.atw_reference && f.atw_reference === i.atw_reference) || D.funding.find(f => f.funding_type === 'atw' && f.holder_id && f.holder_id === i.person_id && !['expired'].includes(f.status));
 function overviewView(D) {
-  const m = S.ui.fmonth || thisMonth(), f = monthFigures(D, m);
-  const readyAmt = D.ready.filter(r => r.payer.kind !== 'prepaid').reduce((s, r) => s + Number(r.amount), 0);
-  const owedPay = D.ledger.filter(l => l.entry_type === 'interpreter_payout' && ['pending', 'invoiced'].includes(l.status)).reduce((s, l) => s + (l.direction === 'debit' ? -1 : 1) * Number(l.amount), 0);
+  const m = S.ui.fmonth || thisMonth(), f = monthFigures(D, m), mt = marginTarget(D);
+  const readyRows = D.ready.filter(r => r.payer.kind !== 'prepaid'), readyAmt = readyRows.reduce((s, r) => s + Number(r.amount), 0);
+  const readyPayers = new Set(readyRows.map(r => r.payer.key)).size;
+  const sum = xs => xs.reduce((s, l) => s + (l.direction === 'debit' ? -1 : 1) * Number(l.amount), 0);
+  const owedPay = sum(D.ledger.filter(l => l.entry_type === 'interpreter_payout' && ['pending', 'invoiced'].includes(l.status)));
+  const unrun = D.ledger.filter(l => l.entry_type === 'interpreter_payout' && l.status === 'pending' && !l.pay_statement_id), unrunAmt = sum(unrun);
+  const payPeople = new Set(unrun.map(l => l.person_id).filter(Boolean)).size;
   const open = D.invoices.filter(i => ['sent', 'part_paid'].includes(i.status));
-  const overdue = open.filter(i => i.due_date && daysTo(i.due_date) < 0);
+  const overdue = open.filter(i => i.due_date && daysTo(i.due_date) < 0).sort((a, b) => a.due_date < b.due_date ? -1 : 1);
+  const lateAmt = overdue.reduce((s, i) => s + owing(i), 0);
   const drafts = D.invoices.filter(i => i.status === 'draft');
+  const atwDrafts = drafts.filter(i => i.payer_kind === 'atw'), atwHeldN = atwDrafts.filter(atwHeld).length, otherDrafts = drafts.filter(i => i.payer_kind !== 'atw');
+  const bankNew = (D.bank || []).filter(b => b.updated_at && (Date.now() - new Date(b.updated_at)) < 14 * 864e5).sort((a, b) => a.updated_at < b.updated_at ? 1 : -1);
   const months = Array.from({ length: 6 }, (_, k) => { const d = new Date(m + '-15'); d.setMonth(d.getMonth() - k); return ymd(d).slice(0, 7); });
   const age = [['Not due yet', i => !i.due_date || daysTo(i.due_date) >= 0], ['1–30 days late', i => daysTo(i.due_date) < 0 && daysTo(i.due_date) >= -30], ['31–60 days late', i => daysTo(i.due_date) < -30 && daysTo(i.due_date) >= -60], ['Over 60 days late', i => daysTo(i.due_date) < -60]];
-  return `<div class="row" style="justify-content:space-between;align-items:flex-end"><h1 style="margin:0">Finance</h1>
-    <label class="small">Month <input type="month" value="${m}" data-change="fmonth"></label></div>
-  <div class="tiles" style="margin-top:12px">
-    ${tile('Revenue', money(f.revenue), monthName(m))}
-    ${tile('Interpreter costs', money(f.cost), 'approved pay')}
-    ${tile('Gross margin', money(f.margin), f.pct == null ? '' : f.pct + '%', f.pct == null ? '' : f.pct >= 25 ? 'g' : f.pct >= 15 ? 'a' : 'r')}
-    ${tile('Cash in', money(f.cash), 'invoices paid + minutes bought')}
+  const todo = (hot, a, d, btn) => `<div class="todo ${hot ? 'hot' : ''}"><div class="t"><div class="a">${a}</div><div class="d">${d}</div></div>${btn}</div>`;
+  const go = (t, l, mag) => `<button class="${mag ? 'mag' : 'sec'}" data-act="ftab" data-t="${t}">${l}</button>`;
+  const todos = [
+    ...bankNew.map(b => todo(true, `${esc(pname(D, b.person_id))}'s bank details changed ${daysTo(b.updated_at.slice(0, 10)) === 0 ? 'today' : fdate(b.updated_at.slice(0, 10))}`,
+      `Changed by ${esc(b.updated_by_name || 'them')}. Make sure the change is genuine before the next pay run. They were emailed to confirm it.`, go('pay', 'Check change', true))),
+    atwHeldN ? todo(true, `${atwHeldN} Access to Work invoice${atwHeldN === 1 ? ' needs' : 's need'} fixing before ${atwHeldN === 1 ? 'it' : 'they'} can go`, 'The checks found a problem, such as a missing reference or an award that has run out.', go('atw', 'See what to fix', true)) : '',
+    atwDrafts.length - atwHeldN ? todo(false, `${atwDrafts.length - atwHeldN} Access to Work invoice${atwDrafts.length - atwHeldN === 1 ? ' is' : 's are'} ready to send`, `${money(atwDrafts.filter(i => !atwHeld(i)).reduce((s, i) => s + Number(i.total), 0))} · checked against each award`, go('atw', 'Review and send', true)) : '',
+    readyAmt ? todo(false, `${money(readyAmt)} of approved work to invoice`, `${readyPayers} payer${readyPayers === 1 ? '' : 's'} · approved sessions not on an invoice yet`, go('ready', 'Create invoices')) : '',
+    otherDrafts.length ? todo(false, `${otherDrafts.length} draft invoice${otherDrafts.length === 1 ? '' : 's'} not sent`, money(otherDrafts.reduce((s, i) => s + Number(i.total), 0)), go('invoices', 'Look and send')) : '',
+    overdue.length ? todo(false, `${overdue.length} invoice${overdue.length === 1 ? ' is' : 's are'} overdue`, `${money(lateAmt)} · oldest is ${esc(overdue[0].payer_name || '')}, ${-daysTo(overdue[0].due_date)} days late`, go('invoices', 'See invoices')) : '',
+    unrunAmt ? todo(false, `${money(unrunAmt)} of approved pay isn't in a pay run yet`, `${payPeople ? payPeople + ' ' + (payPeople === 1 ? 'person' : 'people') + ' · ' : ''}make the pay run, then the Revolut file`, go('pay', 'Open pay')) : '',
+  ].filter(Boolean);
+  const atwRows = atwDrafts.slice().sort((a, b) => Number(atwHeld(b)) - Number(atwHeld(a)));
+  const fleft = i => { const fa = invFunding(D, i); if (!fa || fa.amount_remaining == null) return '<span class="muted">–</span>'; const v = fundAvail(fa), low = v < 0 || fundAlert(fa);
+    return `<span style="${low ? 'color:#C8006D;font-weight:700' : ''}">${gbp(Number(fa.amount_remaining).toFixed(2))}${low ? ' · ' + (v < 0 ? 'overbooked' : fundAlert(fa) === 'ending' ? 'ends ' + fdatey(fa.end_date) : 'nearly out') : ''}</span>${Number(fa.amount_reserved || 0) ? `<div class="muted small">${gbp(v.toFixed(2))} after booked sessions</div>` : ''}`; };
+  return `<div class="row" style="justify-content:space-between;align-items:flex-end"><div><div class="muted small" style="font-weight:600">${new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</div><h1 style="margin:0">Finance</h1></div>
+    <div class="row" style="gap:10px">${xeroPill(D)}<label class="small">Month <input type="month" value="${m}" data-change="fmonth"></label><button class="mag" data-act="ied-open">+ New invoice</button></div></div>
+  <div class="tiles" style="margin-top:16px">
+    ${tile('Ready to invoice', money(readyAmt), readyAmt ? readyPayers + ' payer' + (readyPayers === 1 ? '' : 's') : 'nothing waiting')}
+    ${tile('Owed to us', money(open.reduce((s, i) => s + owing(i), 0)), overdue.length ? money(lateAmt) + ' overdue' : 'none overdue', overdue.length ? 'a' : 'g')}
+    ${tile('Owed to interpreters', money(owedPay), 'approved, not yet paid')}
+    ${tile('Margin, ' + monthName(m), f.pct == null ? '–' : f.pct + '%', f.pct == null ? 'no approved work yet' : (f.pct >= mt ? 'above' : 'below') + ' ' + mt + '% target', f.pct == null ? '' : f.pct >= mt ? 'g' : 'a')}
   </div>
-  <div class="tiles">
-    ${tile('Ready to invoice', money(readyAmt), 'approved, not invoiced', readyAmt ? 'a' : 'g')}
-    ${tile('Draft invoices', drafts.length, drafts.length ? money(drafts.reduce((s, i) => s + Number(i.total), 0)) + ' not sent' : 'none', drafts.length ? 'a' : '')}
-    ${tile('Unpaid invoices', money(open.reduce((s, i) => s + owing(i), 0)), overdue.length ? overdue.length + ' overdue' : 'none overdue', overdue.length ? 'r' : 'g')}
-    ${tile('Owed to interpreters', money(owedPay), 'approved, not yet paid', owedPay ? 'a' : 'g')}
-  </div>
+  <div class="card"><h2>Do these first</h2>${todos.length ? todos.join('') : '<div class="empty">Nothing waiting. Everything is up to date.</div>'}</div>
+  ${atwRows.length ? `<div class="card" style="margin-top:16px"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Access to Work invoices to send</h2><span class="muted small">Funding left already takes off the sessions on each invoice</span></div>
+    <table style="margin-top:8px"><tr><th>Client</th><th>ATW reference</th><th>Sessions</th><th>Amount</th><th>Funding left</th><th>Check</th><th></th></tr>
+    ${atwRows.slice(0, 6).map(i => `<tr><td><b>${esc(i.payer_name)}</b></td><td>${esc(i.atw_reference || '–')}</td><td class="small">${fdatey(i.period_start)} – ${fdatey(i.period_end)}</td><td><b>${money(i.total)}</b></td><td>${fleft(i)}</td>
+      <td>${atwHeld(i) ? '<span class="b r">Needs fixing</span>' : '<span class="b g">Ready</span>'}</td><td style="text-align:right"><button class="sm sec" data-act="ftab" data-t="atw">Open</button></td></tr>`).join('')}</table>
+    ${atwRows.length > 6 ? `<p class="muted small">+ ${atwRows.length - 6} more on the <a href="#" data-act="ftab" data-t="atw">Access to Work</a> tab.</p>` : ''}</div>` : ''}
   <div class="grid g2" style="margin-top:16px">
-    <div class="card"><h2>Last 6 months</h2><table><tr><th>Month</th><th>Revenue</th><th>Costs</th><th>Margin</th></tr>
-      ${months.map(k => { const x = monthFigures(D, k); return `<tr><td><b>${monthName(k)}</b></td><td>${money(x.revenue)}</td><td>${money(x.cost)}</td><td>${money(x.margin)}${x.pct == null ? '' : ` <span class="muted small">${x.pct}%</span>`}</td></tr>`; }).join('')}</table>
-      <p class="muted small">Revenue and costs are counted on the session date, once the timesheet is approved.</p></div>
+    <div class="card"><h2>Last 6 months</h2><table><tr><th>Month</th><th>Revenue</th><th>Costs</th><th>Margin</th><th>Cash in</th></tr>
+      ${months.map(k => { const x = monthFigures(D, k); return `<tr><td><b>${monthName(k)}</b></td><td>${money(x.revenue)}</td><td>${money(x.cost)}</td><td>${money(x.margin)}${x.pct == null ? '' : ` <span class="small" style="${x.pct < mt ? 'color:#C8006D;font-weight:700' : 'color:#5a6b86'}">${x.pct}%</span>`}</td><td>${money(x.cash)}</td></tr>`; }).join('')}</table>
+      <p class="muted small">Revenue and costs are counted on the session date, once the timesheet is approved. Cash in is invoices paid and minutes bought.</p></div>
     <div class="card"><h2>Who owes us</h2><table>${age.map(([l, fn]) => { const xs = open.filter(fn); return `<tr><td>${l}</td><td>${xs.length} invoice${xs.length === 1 ? '' : 's'}</td><td><b>${money(xs.reduce((s, i) => s + owing(i), 0))}</b></td></tr>`; }).join('')}</table>
-      ${overdue.length ? `<h3 style="margin:14px 0 6px">Chase list</h3><table>${overdue.sort((a, b) => a.due_date < b.due_date ? -1 : 1).slice(0, 10).map(i => `<tr><td><b>${esc(i.payer_name)}</b><div class="muted small">${esc(i.invoice_number ? 'INV ' + i.invoice_number : '')} · ${esc(i.payer_email || '')}</div></td><td>${money(owing(i))}</td><td>${invBadge(i)}</td></tr>`).join('')}</table>` : ''}
+      ${overdue.length ? `<h3 style="margin:14px 0 6px">Chase list</h3><table>${overdue.slice(0, 10).map(i => `<tr><td><b>${esc(i.payer_name)}</b><div class="muted small">${esc(i.invoice_number ? 'INV ' + i.invoice_number : '')} · ${esc(i.payer_email || '')}</div></td><td>${money(owing(i))}</td><td>${invBadge(i)}</td></tr>`).join('')}</table>` : ''}
       <p class="muted small">The CRM sends automatic reminders before and after the due date. Card payments update here by themselves; bank transfers need <b>Mark paid</b> on the Invoices tab.</p></div>
   </div>`;
 }
