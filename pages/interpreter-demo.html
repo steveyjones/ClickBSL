@@ -401,7 +401,7 @@ function viewAsBar(V, what) {
   if (!V.viewAs) return '';
   return `<div class="msg" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;background:#fde0ef"><b>Staff view</b> Viewing as
     <select data-change="view-as">${V.people.map(p => `<option value="${p.id}" ${V.subject && p.id === V.subject.id ? 'selected' : ''}>${esc(fullName(p))}</option>`).join('')}</select>
-    <span class="small">Read-only: this is exactly what this ${what} sees.</span></div>`;
+    <span class="small">Read-only: this is what this ${what} sees, except the Dashboards list on the left, which only staff see.</span></div>`;
 }
 const READONLY = () => S.data?.V?.viewAs;
 

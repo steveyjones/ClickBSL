@@ -28,7 +28,7 @@ const ORG_TABS = [['bookings', 'Bookings'], ['book', 'Book support'], ['team', '
 function VIEW(D) {
   const staffBar = D.staff ? `<div class="msg" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;background:#fde0ef"><b>Staff view</b> Organisation
       <select data-change="org">${D.orgs.map(o => `<option value="${o.id}" ${D.org && o.id === D.org.id ? 'selected' : ''}>${esc(o.name)}</option>`).join('')}</select>
-      <span class="small">Read-only: this is what the organisation's bookers see.</span></div>` : '';
+      <span class="small">Read-only: this is what the organisation's bookers see, except the Dashboards list on the left, which only staff see.</span></div>` : '';
   if (D.notAdmin) return '<div class="card"><div class="empty">Your account isn\'t set up to manage bookings for your organisation. Ask your organisation\'s main contact or the ClickBSL team.</div></div>';
   if (!D.org) return staffBar + '<div class="card"><div class="empty">No organisations on file yet.</div></div>';
   const tab = S.ui.tab || 'bookings';
