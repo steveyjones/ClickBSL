@@ -220,6 +220,9 @@ var db = createClient(Deno.env.get("SUPABASE_URL"), Deno.env.get("SUPABASE_SERVI
 var ghl = ghlClient(Deno.env.get("GHL_TOKEN"));
 var TABLES = ["bookings", "funding_accounts", "ledger_entries", "organisations"];
 Deno.serve(async (req) => {
+  // only the system's own calls carry this key (private.call_fn adds it); anyone else is refused
+  const { data: keyOk } = await db.rpc("job_key_ok", { p_key: req.headers.get("x-job-key") ?? "" });
+  if (keyOk !== true) return new Response(JSON.stringify({ error: "not allowed" }), { status: 403, headers: { "Content-Type": "application/json" } });
   const p = await req.json().catch(() => ({}));
   const table = String(p.table || "");
   const rowId = String(p.id || p.record?.id || "");

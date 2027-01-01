@@ -6,8 +6,11 @@ const MODES: Record<string, string> = { call: "phone call", meet: "face-to-face 
 
 Deno.serve(async (req) => {
   try {
-    const { id } = await req.json();
     const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+    // only the system's own calls carry this key (private.call_fn adds it); anyone else is refused
+    const { data: keyOk } = await db.rpc("job_key_ok", { p_key: req.headers.get("x-job-key") ?? "" });
+    if (keyOk !== true) return new Response(JSON.stringify({ error: "not allowed" }), { status: 403, headers: { "Content-Type": "application/json" } });
+    const { id } = await req.json();
     const { data: call } = await db.from("calls").select("id,status,mode,client_name,support_type").eq("id", id).maybeSingle();
     if (!call || call.status !== "waiting") return json({ skipped: true });
     const type = ["csw", "note_taker"].includes(call.support_type) ? call.support_type : "interpreter";
