@@ -9,7 +9,7 @@ async function LOAD() {
     q(sb.from('availability').select('*').eq('interpreter_id', me).gte('ends_at', new Date().toISOString()).order('starts_at')),
     q(sb.from('people').select('*').eq('id', me).single()),
     q(sb.from('timesheets').select('id,booking_id,interpreter_id,start_time,end_time,break_minutes,worked_minutes,miles,travel_minutes,notes,status,client_confirmed_at,client_note,submitted_at,decided_at,decided_by,reject_reason, expenses:timesheet_expenses(*), booking:my_bookings(reference,start_date,start_time,service,client_name,deaf_person_name)').eq('interpreter_id', me).order('submitted_at', { ascending: false }).limit(50)),
-    q(sb.from('compliance_documents').select('id,kind,number,expiry,status,note,submitted_at,decided_at').eq('person_id', me).order('submitted_at', { ascending: false }).limit(10)),
+    q(sb.from('compliance_documents').select('id,kind,number,expiry,status,note,submitted_at,decided_at').eq('person_id', me).order('submitted_at', { ascending: false }).limit(50)),
     q(sb.from('pay_statements').select('*').eq('interpreter_id', me).in('status', ['issued', 'paid']).order('issued_at', { ascending: false }).limit(24)),
   ]);
   if (sheets.length) {
@@ -152,9 +152,14 @@ const isTsli = p => p && PROFS(p).includes('interpreter') && p.interpreter_level
 const DOC_ST = { pending: '<span class="b a">Being checked</span>', accepted: '<span class="b g">Accepted</span>', rejected: '<span class="b r">Sent back</span>' };
 // an accepted document past its expiry date shows as expired, matching docRag
 const docExpired = d => d.status === 'accepted' && d.expiry && daysTo(d.expiry) < 0;
+// the date on record is still good, but every copy we hold has run out and no newer one is waiting to be checked
+function docCopyNeeded(docs, kind, date) {
+  const held = (docs || []).filter(d => (d.kind === kind || (kind === 'nrcpd' && d.kind === 'rsli')) && d.status !== 'rejected');
+  return daysTo(date) >= 0 && held.length > 0 && held.every(docExpired);
+}
 function docUpload(D) {
-  const list = D.docs || [];
-  const rsliWait = list.some(d => d.kind === 'rsli' && d.status === 'pending');
+  const list = (D.docs || []).slice(0, 10);
+  const rsliWait = (D.docs || []).some(d => d.kind === 'rsli' && d.status === 'pending');
   return `${isTsli(D.subj) ? `<div style="margin:12px 0 0;padding:10px 12px;border-radius:12px;background:#eef4ff" class="small">${rsliWait ? '<b>Your RSLI badge is being checked.</b> You\'ll be offered all types of work once the team accepts it.' : '<b>Qualified as an RSLI?</b> Choose <b>New NRCPD badge: I\'m now an RSLI</b> below and upload your new badge. Once the team checks it, you can be offered all types of work.'}</div>` : ''}
     <h3 style="margin:16px 0 6px">Upload a renewed document</h3>
     <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px">
@@ -213,8 +218,9 @@ function VIEW(D) {
   const monthMins = D.jobs.filter(b => startOf(b) && startOf(b) >= mStart && startOf(b) < mEnd).reduce((s, b) => s + (b.actual_minutes || b.duration_minutes || 0), 0);
   const sent = new Set((D.sheets || []).filter(t => t.status !== 'rejected').map(t => t.booking_id));
   const toSheet = D.jobs.filter(b => endOf(b) && endOf(b) < now && ['confirmed', 'in_progress', 'timesheet_in'].includes(b.status) && !sent.has(b.id));
-  const docs = [...(PROFS(me).includes('interpreter') ? [['NRCPD registration', me.nrcpd_expiry]] : []), ['DBS check', me.dbs_expiry], ['Insurance', me.insurance_expiry], ...(me.rtw_expiry ? [['Right to work', me.rtw_expiry]] : [])];
-  const docBad = docs.filter(([, d]) => docRag(d)[0] !== 'g').length;
+  const docs = [...(PROFS(me).includes('interpreter') ? [['NRCPD registration', me.nrcpd_expiry, 'nrcpd', 'card']] : []), ['DBS check', me.dbs_expiry, 'dbs', 'certificate'], ['Insurance', me.insurance_expiry, 'insurance', 'certificate'], ...(me.rtw_expiry ? [['Right to work', me.rtw_expiry, 'rtw', 'document']] : [])]
+    .map(([k, date, kind, word]) => [k, date, date && docCopyNeeded(D.docs, kind, date) ? `New ${word} needed` : '']);
+  const docBad = docs.filter(([, d, need]) => need || docRag(d)[0] !== 'g').length;
 
   return viewAsBar(D.V, 'interpreter') + `<div class="row" style="justify-content:space-between"><div><h1>Hi ${esc(me.first_name || '')}</h1><div class="muted">${now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })} · ${profLabel(me)}${PROFS(me).includes('csw') && me.csw_level ? ' (' + esc(me.csw_level) + ')' : ''}</div></div>
     <div class="toggle">On-demand: ${me.on_demand_online ? 'Online' : 'Offline'} <button class="sw ${me.on_demand_online ? 'on' : ''}" data-act="online" aria-label="Toggle on-demand availability"></button></div></div>
@@ -246,7 +252,7 @@ function VIEW(D) {
       <td>${TS_BADGE(t)}${t.status === 'rejected' && t.reject_reason ? '<div class="small muted">' + esc(t.reject_reason) + '</div>' : ''}</td></tr>`).join('')}</table>
     <p class="muted small">Pay is an estimate from the current rate card until the bookings team approves it.</p></div>` : ''}
   <div class="grid g2" style="margin-top:16px">
-    <div class="card"><h2>Documents</h2>${PROFS(me).some(x => x !== 'interpreter') ? `<p class="small" style="margin:0 0 8px"><b>Works as:</b> ${profLabel(me)}${(me.csw_skills || []).length ? ' · CSW skills: ' + me.csw_skills.map(cswSkill).map(esc).join(', ') : ''}<br><span class="muted">To change these, ask the bookings team.</span></p>` : ''}<table>${docs.map(([k, d]) => { const [r, txt] = docRag(d); return `<tr><td><b>${k}</b></td><td><span class="b ${r}">${esc(txt)}</span></td></tr>`; }).join('')}</table>
+    <div class="card"><h2>Documents</h2>${PROFS(me).some(x => x !== 'interpreter') ? `<p class="small" style="margin:0 0 8px"><b>Works as:</b> ${profLabel(me)}${(me.csw_skills || []).length ? ' · CSW skills: ' + me.csw_skills.map(cswSkill).map(esc).join(', ') : ''}<br><span class="muted">To change these, ask the bookings team.</span></p>` : ''}<table>${docs.map(([k, d, need]) => { const [r, txt] = docRag(d); return `<tr><td><b>${k}</b></td><td><span class="b ${r}">${esc(txt)}</span>${need ? ` <span class="b a">${need}</span>` : ''}</td></tr>`; }).join('')}</table>
       ${docUpload(D)}</div>
     <div class="card"><h2>Time off</h2>
       <div class="row" style="margin-bottom:10px"><label class="small">From <input id="av-from" type="date"></label><label class="small">To <input id="av-to" type="date"></label><input id="av-note" placeholder="Note (optional)" style="flex:1;min-width:120px"><button data-act="add-off">Add</button></div>
